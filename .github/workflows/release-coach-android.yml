@@ -58,14 +58,14 @@ jobs:
             exit 1
           fi
 
-      # The version code is the run number plus 1, so it only grows and every upload is newer than the last
-      # one. The +1 keeps the first automatic upload above version code 1, the 1.0.0 build in review (the
-      # developer, 2026-11-23: the first automatic upload is 1.0.1, version code 2). The version name is the
+      # The version code is the run number plus 2, so it only grows and every upload is newer than the last
+      # one. The +2 keeps the automatic uploads above version code 4, the build uploaded by hand to Play
+      # (1.0.1). The version name is the
       # coach app's versionNameProp. The forced update's MIN_ANDROID_BUILD is set by hand on the coach server
       # when a release needs it.
       - name: Work out the version
         run: |
-          VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))
+          VERSION_CODE=$((GITHUB_RUN_NUMBER + 2))
           VERSION_NAME=$(grep -m1 'versionNameProp = ' app/coachAndroidApp/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
