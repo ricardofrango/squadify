@@ -1,8 +1,8 @@
 name: Deploy production
 
 # Runs on every push to main, which is a merge of develop into main (the production release). Deploys the
-# clubs server, the coach server and the web client to Railway's production environment via the Railway
-# CLI (the web client built here first, by deploy-web.yml). Merges to develop deploy to staging, as before.
+# coach server to Railway's production environment via the Railway CLI. The clubs server and the web apps
+# aren't released to production yet. Merges to develop deploy to staging, as before.
 # The coach Android app goes to Google Play from release-coach-android.yml on the same push.
 #
 # Requires a Railway PROJECT TOKEN (Railway dashboard -> Project Settings -> Tokens), scoped to the
@@ -26,11 +26,11 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: squadify_dev
+          POSTGRES_DB: squadcall_dev
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d squadify_dev"
+          --health-cmd "pg_isready -U postgres -d squadcall_dev"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -51,17 +51,5 @@ jobs:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy clubs server
-        run: railway up --service server --ci
-
       - name: Deploy coach server
-        run: railway up --service "Squadify Coach BE" --ci
-
-  # The web client is built here in Actions and Railway only serves it (deploy-web.yml), since
-  # Railway's own build of it ran out of time.
-  deploy-web-production:
-    needs: test
-    uses: ./.github/workflows/deploy-web.yml
-    with:
-      environment: production
-    secrets: inherit
+        run: railway up --service "Squadcall Coach BE" --ci
