@@ -2,6 +2,7 @@ package com.sportssoftw.squadcall.presentation.routes
 
 import com.sportssoftw.squadcall.domain.access.AccessPolicy
 import com.sportssoftw.squadcall.domain.repository.UserRepository
+import com.sportssoftw.squadcall.domain.service.TransactionManager
 import com.sportssoftw.squadcall.domain.usecase.CreateExportGrantUseCase
 import com.sportssoftw.squadcall.domain.usecase.ExportAgeGroupUseCase
 import com.sportssoftw.squadcall.domain.usecase.ImportAgeGroupUseCase
@@ -52,6 +53,7 @@ fun Route.ageGroupImportRoutes(sources: ImportSources, importEnabled: Boolean) {
     val exportBundle by inject<ExportAgeGroupUseCase>()
     val importAgeGroup by inject<ImportAgeGroupUseCase>()
     val users by inject<UserRepository>()
+    val transactionManager by inject<TransactionManager>()
     val accessPolicy by inject<AccessPolicy>()
     val listImportable by inject<ListImportableAgeGroupsUseCase>()
     // The other server's replies are JSON: the client reads them into the bundle and the list.
@@ -71,7 +73,7 @@ fun Route.ageGroupImportRoutes(sources: ImportSources, importEnabled: Boolean) {
             val request = call.receive<ListSourceAgeGroupsRequest>()
             val source = request.sourceUrl.trim().trimEnd('/')
             if (source !in sources.allowed) throw ValidationException("This server doesn't import from $source: set IMPORT_SOURCES on this server to that address")
-            if (source in sources.crossEnvironment) requirePlatformAdmin(currentUserId, users, sources.platformAdminEmails)
+            if (source in sources.crossEnvironment) requirePlatformAdmin(currentUserId, users, transactionManager, sources.platformAdminEmails)
             accessPolicy.requireEditClub(currentUserId, request.clubId, "Only club admins or coordinators can import an age group")
             val response = client.get("$source/v1/export/age-groups") { header(EXPORT_GRANT_HEADER, request.grant) }
             if (!response.status.isSuccess()) throw ValidationException("The other server refused the list (${response.status.value})")
@@ -84,7 +86,7 @@ fun Route.ageGroupImportRoutes(sources: ImportSources, importEnabled: Boolean) {
             val request = call.receive<ImportAgeGroupRequest>()
             val source = request.sourceUrl.trim().trimEnd('/')
             if (source !in sources.allowed) throw ValidationException("This server doesn't import from $source: set IMPORT_SOURCES on this server to that address")
-            if (source in sources.crossEnvironment) requirePlatformAdmin(currentUserId, users, sources.platformAdminEmails)
+            if (source in sources.crossEnvironment) requirePlatformAdmin(currentUserId, users, transactionManager, sources.platformAdminEmails)
             val response = client.get("$source/v1/export/age-groups/${request.sourceAgeGroupId}/bundle") {
                 header(EXPORT_GRANT_HEADER, request.grant)
             }
@@ -111,8 +113,14 @@ private const val EXPORT_GRANT_HEADER = "X-Export-Grant"
 // The age group import is off on this server (its feature flag, §82): the import is refused, and the apps hide it.
 private const val IMPORT_OFF = "The age group import is not available on this server"
 
-private suspend fun requirePlatformAdmin(userId: String, users: UserRepository, adminEmails: Set<String>) {
-    val user = users.findById(userId)
+private suspend fun requirePlatformAdmin(
+    userId: String,
+    users: UserRepository,
+    transactionManager: TransactionManager,
+    adminEmails: Set<String>,
+) {
+    // The user table is read in a transaction (Exposed needs one to run the query).
+    val user = transactionManager.runInTransaction { users.findById(userId) }
     val admin = user != null && user.status == UserStatus.ACTIVE && (user.isPlatformAdmin || user.email.lowercase() in adminEmails)
     if (!admin) throw ForbiddenException("Only a platform admin can import from another environment")
 }
