@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.agegroupdetails
 
+import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.StaffNotInPlanNotice
 import com.sportssoftw.squadcall.presentation.ui.components.StatsNotInPlanMessage
@@ -545,6 +546,7 @@ internal fun AgeGroupMatchesTab(
     val upcoming = details.upcomingMatches.filter { teamFilter == null || it.teamId == teamFilter }
     val results = details.recentResults.filter { teamFilter == null || it.match.teamId == teamFilter }
 
+    val ourLogoUrl = ourSideLogoUrl(details.ageGroup.logoUrl, details.club.logoUrl)
     LazyColumn(modifier, state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (details.teams.isEmpty()) {
             item { EmptyCard(stringResource(Res.string.msg_no_upcoming_matches), stringResource(Res.string.ag_no_matches_no_teams)) }
@@ -570,7 +572,7 @@ internal fun AgeGroupMatchesTab(
                 MatchListEntry(it.match, MatchScore(it.match.id, it.ourScore, it.opponentScore), teamsById[it.match.teamId]?.name)
             }),
             opponentsById = opponentsById,
-            clubLogoUrl = details.club.logoUrl,
+            clubLogoUrl = ourLogoUrl,
             onOpenMatch = onOpenMatch,
             onSchedule = if (details.canManageMatch) onSchedule else null
         )

@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.livematch
 
+import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.safeBottomPadding
 import com.sportssoftw.squadcall.presentation.ui.components.safeTopPadding
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
@@ -279,7 +280,7 @@ private fun PreKickoffContent(state: LiveMatchUiState.Idle, actions: LiveMatchAc
 
     // The two sides, home first as on the scoreboard (ours first on neutral ground), and the kickoff time.
     val ourFirst = details.match.venue.ourSideFirst()
-    val ours = ScoreSide(details.team.name, details.clubLogoUrl, 0)
+    val ours = ScoreSide(details.team.name, ourSideLogoUrl(details.ageGroup.logoUrl, details.clubLogoUrl), 0)
     val theirs = ScoreSide(details.opponent.shortName ?: details.opponent.name, details.opponent.logoUrl, 0)
     val kickoff = details.match.dateTime.toLocalDateTime(TimeZone.currentSystemDefault())
     val kickoffLabel = "${shortDateLabel(kickoff.date)} · ${kickoff.hour.toString().padStart(2, '0')}:${kickoff.minute.toString().padStart(2, '0')}"
@@ -626,10 +627,11 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
     // on neutral ground. A side's score, crest or name opens its sheet, where Goal logs one for it.
     val ourFirst = details.match.venue.ourSideFirst()
     val ourName = details.team.name
+    val ourLogoUrl = ourSideLogoUrl(details.ageGroup.logoUrl, details.clubLogoUrl)
     val theirName = details.opponent.shortName ?: details.opponent.name
     val ours = ScoreSide(
-        ourName, details.clubLogoUrl, state.score.ourScore,
-        if (scoreEnabled) { { actionSheet = ActionSheet.TeamActions(ourName, details.clubLogoUrl, isOpponent = false) } } else null
+        ourName, ourLogoUrl, state.score.ourScore,
+        if (scoreEnabled) { { actionSheet = ActionSheet.TeamActions(ourName, ourLogoUrl, isOpponent = false) } } else null
     )
     val theirs = ScoreSide(
         theirName, details.opponent.logoUrl, state.score.opponentScore,
@@ -1282,7 +1284,7 @@ private fun SummaryContent(state: LiveMatchUiState.Idle, onNavigateBack: () -> U
     val cancelled = details.match.status == MatchStatus.CANCELLED
     val (ourGoals, theirGoals) = summaryGoals(details, state.events)
     val ourFirst = details.match.venue.ourSideFirst()
-    val us = SummarySide(details.team.name, details.clubLogoUrl)
+    val us = SummarySide(details.team.name, ourSideLogoUrl(details.ageGroup.logoUrl, details.clubLogoUrl))
     val them = SummarySide(details.opponent.shortName ?: details.opponent.name, details.opponent.logoUrl)
     val (home, away) = if (ourFirst) us to them else them to us
     val (homeGoals, awayGoals) = if (ourFirst) ourGoals to theirGoals else theirGoals to ourGoals

@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.matchdetails
 
+import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.weekdayDateLabel
 import com.sportssoftw.squadcall.presentation.ui.components.longDateLabel
 import com.sportssoftw.squadcall.presentation.ui.components.safeSidesPadding
@@ -326,7 +327,7 @@ private fun StatusBand(details: MatchDetails) {
     val nameStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
     val nameColor = Color.White.copy(alpha = if (status == MatchStatus.CANCELLED) 0.55f else 1f)
     // Home on the left, as football reads a score; our club at home or on neutral ground.
-    val us = BandSide(details.team.name, details.clubLogoUrl, details.score.ourScore)
+    val us = BandSide(details.team.name, ourSideLogoUrl(details.ageGroup.logoUrl, details.clubLogoUrl), details.score.ourScore)
     val them = BandSide(details.opponent.shortName ?: details.opponent.name, details.opponent.logoUrl, details.score.opponentScore)
     val (left, right) = if (details.match.venue.ourSideFirst()) us to them else them to us
     Row(
