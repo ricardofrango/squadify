@@ -60,6 +60,11 @@ kotlin {
         commonMain {
             kotlin.srcDir(generateSquadcallConfig)
         }
+        // webpack.config.d/production.js uses the terser plugin. Since Kotlin 2.4.20 webpack runs from
+        // Kotlin's shared npm tooling, so the config doesn't find the plugin through webpack any more:
+        // it's installed with the app (TECHNICAL_DECISIONS.md §13).
+        jsMain.dependencies { implementation(devNpm("terser-webpack-plugin", "5.3.17")) }
+        wasmJsMain.dependencies { implementation(devNpm("terser-webpack-plugin", "5.3.17")) }
     }
 }
 
