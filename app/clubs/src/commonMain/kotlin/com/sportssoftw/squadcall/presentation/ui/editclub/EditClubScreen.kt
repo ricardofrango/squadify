@@ -5,7 +5,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.besideRail
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
 import com.sportssoftw.squadcall.presentation.ui.components.useNavigationRail
-import com.sportssoftw.squadcall.presentation.ui.components.isLandscapeLayout
+import com.sportssoftw.squadcall.presentation.ui.components.isLandscapeLayoutIgnoringKeyboard
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
 import com.sportssoftw.squadcall.presentation.ui.theme.ChromeAccent
 import androidx.compose.ui.text.input.ImeAction
@@ -305,7 +305,8 @@ private fun EditClubContent(
     val selectedTab = idle?.selectedTab ?: EDIT_CLUB_TAB_DETAILS
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val landscape = isLandscapeLayout
+        // Members has a search field: the keyboard mustn't switch its layout (TECHNICAL_DECISIONS.md §11.5).
+        val landscape = isLandscapeLayoutIgnoringKeyboard()
         val rail = useNavigationRail()
         Row(Modifier.fillMaxSize()) {
             if (rail && idle != null) DetailRail(tabs, selectedTab, onTabSelected)
