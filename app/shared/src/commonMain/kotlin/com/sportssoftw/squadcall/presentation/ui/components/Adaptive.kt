@@ -12,6 +12,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -68,6 +69,18 @@ val BoxWithConstraintsScope.isWide: Boolean get() = maxWidth >= MediumWidth
  * window. The screens that save height here (side-by-side panes, a shorter header) use this.
  */
 val BoxWithConstraintsScope.isLandscapeLayout: Boolean get() = maxWidth > maxHeight && maxWidth >= MediumWidth
+
+/**
+ * [isLandscapeLayout] for a full-screen form, against the window's height, which the keyboard never
+ * changes. The Android apps take the keyboard off the whole app at the root (`imePadding()` in their
+ * activities), so a screen's own height drops as it opens: an unfolded foldable upright turned "wider than
+ * tall", the form moved to the other layout, lost its focus and the keyboard closed (TECHNICAL_DECISIONS.md §11.5).
+ */
+@Composable
+fun BoxWithConstraintsScope.isLandscapeLayoutIgnoringKeyboard(): Boolean {
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return maxWidth > windowHeight && maxWidth >= MediumWidth
+}
 
 /**
  * Fills the width it's given, up to [max], centred beyond that. For a scrolling column, put it after

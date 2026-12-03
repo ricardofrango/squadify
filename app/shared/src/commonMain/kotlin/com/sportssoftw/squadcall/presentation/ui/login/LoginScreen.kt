@@ -3,7 +3,7 @@ package com.sportssoftw.squadcall.presentation.ui.login
 import kotlin.time.TimeSource
 import kotlin.time.TimeMark
 import kotlin.time.Duration.Companion.seconds
-import com.sportssoftw.squadcall.presentation.ui.components.isLandscapeLayout
+import com.sportssoftw.squadcall.presentation.ui.components.isLandscapeLayoutIgnoringKeyboard
 import com.sportssoftw.squadcall.presentation.ui.components.keyboardOnShortWindow
 import com.sportssoftw.squadcall.presentation.ui.components.safeTopPadding
 import com.sportssoftw.squadcall.presentation.navigation.Screen
@@ -332,12 +332,11 @@ private fun LoginContent(
             )
             .safeTopPadding()
     ) {
-        // The layout is chosen on the space without the keyboard, and the keyboard's padding goes inside
-        // it. Measured with the keyboard, an unfolded foldable upright turned wider than tall as the
-        // keyboard opened: the form moved to the other layout, lost its focus, the keyboard closed and the
-        // layout went back, so nothing could be typed (TECHNICAL_DECISIONS.md §11.5).
+        // The layout is chosen without the keyboard. Measured with it, an unfolded foldable upright turned
+        // wider than tall as the keyboard opened: the form moved to the other layout, lost its focus, the
+        // keyboard closed and the layout went back, so nothing could be typed (TECHNICAL_DECISIONS.md §11.5).
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val sideBySide = isLandscapeLayout
+            val sideBySide = isLandscapeLayoutIgnoringKeyboard()
             Box(Modifier.fillMaxSize().imePadding()) {
                 if (sideBySide) {
                     // Lying down (and on wide screens), side by side: the brand on the dark left half,
