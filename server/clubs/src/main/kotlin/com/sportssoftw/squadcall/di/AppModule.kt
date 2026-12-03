@@ -92,9 +92,9 @@ val appModule = module {
         val matchRepository = get<MatchRepository>()
         val opponentRepository = get<OpponentRepository>()
         val publicImageLinks = get<PublicImageLinks>()
-        FirebaseAdminPushNotificationService(ServerConfig.firebaseServiceAccountJson, clubLogoUrl = { clubId ->
-            val logoUrl = transactionManager.runInTransaction { clubRepository.getClubById(clubId)?.logoUrl }
-            GetPublicClubLogoUseCase.publicUrl(ServerConfig.publicBaseUrl, clubId, logoUrl)
+        FirebaseAdminPushNotificationService(ServerConfig.firebaseServiceAccountJson, teamLogoUrl = { link ->
+            val logoUrl = transactionManager.runInTransaction { clubRepository.getClubById(link.clubId)?.logoUrl }
+            GetPublicClubLogoUseCase.publicUrl(ServerConfig.publicBaseUrl, link.clubId, logoUrl)
         }, opponentLogoUrl = { matchId ->
             val opponent = transactionManager.runInTransaction {
                 matchRepository.getMatchById(matchId)?.let { opponentRepository.getOpponentById(it.opponentId) }
