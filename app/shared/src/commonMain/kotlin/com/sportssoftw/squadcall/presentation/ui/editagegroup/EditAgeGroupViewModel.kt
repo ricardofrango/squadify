@@ -66,7 +66,10 @@ sealed class EditAgeGroupUiState {
         // saved but the crest didn't, so Save tries the crest again.
         val showsCrest: Boolean = false,
         val crest: LogoDraft = LogoDraft(),
-        val crestSaveFailed: Boolean = false
+        val crestSaveFailed: Boolean = false,
+        // The fields were saved on this screen (a crest then failed, keeping it open): leaving must reload
+        // what's behind, which shows the name and years.
+        val fieldsSaved: Boolean = false
     ) : EditAgeGroupUiState() {
         val inverted: Boolean get() = form.twoYears && form.startYear < form.endYear
 
@@ -183,7 +186,10 @@ class EditAgeGroupViewModel(
                 // The fields are saved: only the crest is left for the next Save.
                 val saved = current.form.copy(name = current.form.name.trim())
                 _state.update {
-                    (it as? EditAgeGroupUiState.Idle)?.copy(isSubmitting = false, original = saved, form = saved, crestSaveFailed = true, submitError = message) ?: it
+                    (it as? EditAgeGroupUiState.Idle)?.copy(
+                        isSubmitting = false, original = saved, form = saved, crestSaveFailed = true, submitError = message,
+                        fieldsSaved = it.fieldsSaved || current.fieldsChanged
+                    ) ?: it
                 }
                 return@launch
             }

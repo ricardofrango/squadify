@@ -17,6 +17,9 @@ import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
 import com.sportssoftw.squadcall.presentation.ui.components.ClubCrest
 import com.sportssoftw.squadcall.presentation.ui.components.LogoPickerHeader
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.sportssoftw.squadcall.model.ageGroupClubName
 import squadcall.app.shared.generated.resources.edit_age_group_crest_hint
 import com.sportssoftw.squadcall.presentation.ui.theme.ChromeAccent
@@ -117,9 +120,14 @@ fun EditAgeGroupScreen(
         LaunchedEffect(Unit) { viewModel.saved.collect { onAgeGroupUpdated() } }
         LaunchedEffect(Unit) { viewModel.deleted.collect { onAgeGroupDeleted() } }
 
+        // The fields saved but a crest didn't (the screen stayed open): leaving reloads what's behind.
+        val fieldsSaved = (state as? EditAgeGroupUiState.Idle)?.fieldsSaved == true
+        val leave = if (fieldsSaved) onAgeGroupUpdated else onNavigateBack
+        NavigationBackHandler(state = rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = fieldsSaved, onBackCompleted = onAgeGroupUpdated)
+
         EditAgeGroupContent(
             state = state,
-            onNavigateBack = onNavigateBack,
+            onNavigateBack = leave,
             onRetry = { viewModel.load(ageGroupId) },
             onChange = { transform -> viewModel.updateForm(transform) },
             onSave = { viewModel.save(ageGroupId) },

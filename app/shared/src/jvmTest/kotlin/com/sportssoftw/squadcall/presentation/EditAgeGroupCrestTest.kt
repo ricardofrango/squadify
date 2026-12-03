@@ -152,6 +152,24 @@ class EditAgeGroupCrestTest {
     }
 
     @Test
+    fun backAfterSavedFieldsReloadsWhatsBehind() = runTest {
+        // A crest-only failure changed nothing behind: plain back.
+        val crestOnly = viewModel(FakeAgeGroups(crest = null).apply { failUpload = true })
+        crestOnly.onCrestPicked(byteArrayOf(9))
+        crestOnly.save("ag1")
+        assertFalse(crestOnly.idle.fieldsSaved)
+
+        // The fields saved and the crest didn't: back must reload Age group details, even after a failed retry.
+        val vm = viewModel(FakeAgeGroups(crest = null).apply { failUpload = true })
+        vm.updateForm { it.copy(name = "Povoense - Sub 12") }
+        vm.onCrestPicked(byteArrayOf(9))
+        vm.save("ag1")
+        assertTrue(vm.idle.fieldsSaved)
+        vm.save("ag1")
+        assertTrue(vm.idle.fieldsSaved)
+    }
+
+    @Test
     fun noCrestInTheClubsApp() = runTest {
         assertFalse(viewModel(FakeAgeGroups(crest = null), clubs).idle.showsCrest)
         assertTrue(viewModel(FakeAgeGroups(crest = null)).idle.showsCrest)
