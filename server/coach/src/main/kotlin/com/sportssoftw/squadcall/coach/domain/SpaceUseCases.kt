@@ -208,6 +208,8 @@ class AddAgeGroupsUseCase(
 class GetSpacesUseCase(
     private val clubRepository: ClubRepository,
     private val ageGroupRepository: AgeGroupRepository,
+    private val teamRepository: TeamRepository,
+    private val matchRepository: MatchRepository,
     private val opponentRepository: OpponentRepository,
     private val transactionManager: TransactionManager,
     private val plans: CoachPlans,
@@ -221,18 +223,59 @@ class GetSpacesUseCase(
                 val ageGroups = ageGroupRepository.getAgeGroupsByClub(space.id)
                     .filter { isOwner || ageGroupRepository.getUserRoleInAgeGroup(userId, it.id) != null }
                 val plan = plans.planOf(space.id)
-                val lockedAgeGroups = plans.lockedAgeGroups(space.id, plan)
-                val locked = ageGroups.filter { it.id in lockedAgeGroups || (!isOwner && userId in plans.lockedStaff(it.id, plan)) }
+                val items = spaceAgeGroupItems(
+                    teamRepository, matchRepository, opponentRepository, plans, space, ageGroups, isOwner, userId, plan
+                )
                 val thisSeason = if (isOwner) coachSeasons.currentOrNull(space.id)?.let { season -> ageGroups.count { it.seasonId == season.id } } ?: 0 else 0
                 val left = if (isOwner) PlanLimits.ageGroups(plan)?.let { (it - thisSeason).coerceAtLeast(0) } else null
                 SpaceAgeGroups(
-                    space, isOwner, ageGroups, plan, locked.map { it.id }, thisSeason, left,
+                    space, isOwner, ageGroups, plan, items.filter { it.locked }.map { it.ageGroup.id }, thisSeason, left,
                     canAddAgeGroups = isOwner && (left == null || left > 0),
                     showsAds = plans.showsAds(plan),
                     ownerName = ownerName(clubRepository, space.id),
-                    opponents = opponentRepository.getOpponentsByClub(space.id).size
+                    opponents = opponentRepository.getOpponentsByClub(space.id).size,
+                    items = items
                 )
             }
+    }
+}
+
+// Enough of a space's coming games to find each age group's next one.
+private const val UPCOMING_GAMES = 200
+
+/**
+ * The age groups as the coach sees them in [space] (`/spaces` and `/spaces/{id}`), in [ageGroups]' order:
+ * each with its active teams' names, its next game (the soonest not yet played, its opponent's name) and
+ * whether the plan locks it for [userId].
+ */
+private suspend fun spaceAgeGroupItems(
+    teamRepository: TeamRepository,
+    matchRepository: MatchRepository,
+    opponentRepository: OpponentRepository,
+    plans: CoachPlans,
+    space: Club,
+    ageGroups: List<AgeGroup>,
+    isOwner: Boolean,
+    userId: String,
+    plan: SpacePlan
+): List<SpaceAgeGroup> {
+    val lockedAgeGroups = plans.lockedAgeGroups(space.id, plan)
+    val teams = teamRepository.getTeamsByClub(space.id).filter { it.active }
+    val ageGroupOfTeam = teams.associate { it.id to it.ageGroupId }
+    val opponents = opponentRepository.getOpponentsByClub(space.id).associateBy { it.id }
+    // The soonest game of each age group's teams that isn't played yet (the list is soonest first).
+    val nextMatches = matchRepository.getUpcomingMatchesByClub(space.id, UPCOMING_GAMES)
+        .groupBy { ageGroupOfTeam[it.teamId] }
+        .mapValues { (_, matches) -> matches.first() }
+    return ageGroups.map { ageGroup ->
+        SpaceAgeGroup(
+            ageGroup = ageGroup,
+            teams = teams.filter { it.ageGroupId == ageGroup.id }.map { it.name }.sorted(),
+            nextMatch = nextMatches[ageGroup.id]?.let { match ->
+                SpaceNextMatch(match.id, match.dateTime, opponents[match.opponentId]?.name.orEmpty())
+            },
+            locked = ageGroup.id in lockedAgeGroups || (!isOwner && userId in plans.lockedStaff(ageGroup.id, plan))
+        )
     }
 }
 
@@ -266,18 +309,9 @@ class GetSpaceDetailsUseCase(
         val ageGroups = ageGroupRepository.getAgeGroupsByClub(space.id)
             .filter { isOwner || ageGroupRepository.getUserRoleInAgeGroup(userId, it.id) != null }
         val plan = plans.planOf(space.id)
-        val lockedAgeGroups = plans.lockedAgeGroups(space.id, plan)
         val season = coachSeasons.currentOrNull(space.id)
         val thisSeason = season?.let { s -> ageGroups.count { it.seasonId == s.id } } ?: 0
         val left = if (isOwner) PlanLimits.ageGroups(plan)?.let { (it - thisSeason).coerceAtLeast(0) } else null
-
-        val teams = teamRepository.getTeamsByClub(space.id).filter { it.active }
-        val ageGroupOfTeam = teams.associate { it.id to it.ageGroupId }
-        val opponents = opponentRepository.getOpponentsByClub(space.id).associateBy { it.id }
-        // The soonest game of each age group's teams that isn't played yet (the list is soonest first).
-        val nextMatches = matchRepository.getUpcomingMatchesByClub(space.id, UPCOMING_GAMES)
-            .groupBy { ageGroupOfTeam[it.teamId] }
-            .mapValues { (_, matches) -> matches.first() }
 
         SpaceDetails(
             space = space,
@@ -286,25 +320,13 @@ class GetSpaceDetailsUseCase(
             plan = plan,
             seasonName = season?.name,
             seasonId = season?.id,
-            ageGroups = ageGroups.map { ageGroup ->
-                SpaceAgeGroup(
-                    ageGroup = ageGroup,
-                    teams = teams.filter { it.ageGroupId == ageGroup.id }.map { it.name }.sorted(),
-                    nextMatch = nextMatches[ageGroup.id]?.let { match ->
-                        SpaceNextMatch(match.id, match.dateTime, opponents[match.opponentId]?.name.orEmpty())
-                    },
-                    locked = ageGroup.id in lockedAgeGroups || (!isOwner && userId in plans.lockedStaff(ageGroup.id, plan))
-                )
-            },
+            ageGroups = spaceAgeGroupItems(
+                teamRepository, matchRepository, opponentRepository, plans, space, ageGroups, isOwner, userId, plan
+            ),
             ageGroupsLeft = left,
             canAddAgeGroups = isOwner && (left == null || left > 0),
             showsAds = plans.showsAds(plan)
         )
-    }
-
-    private companion object {
-        // Enough of the space's coming games to find each age group's next one.
-        const val UPCOMING_GAMES = 200
     }
 }
 
