@@ -297,3 +297,7 @@ data class DeleteSpaceRequest(val currentPassword: String)
 /** Leaving a space (a staff member only): their own current password. */
 @Serializable
 data class LeaveSpaceRequest(val currentPassword: String)
+
+/** Leaving one age group (a staff member only): their own current password. */
+@Serializable
+data class LeaveAgeGroupRequest(val currentPassword: String)

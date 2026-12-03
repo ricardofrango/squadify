@@ -442,3 +442,18 @@ class LeaveSpaceUseCase(
         transactionManager.runInTransaction { spaceMembership.leave(userId, spaceId) }
     }
 }
+
+/**
+ * A staff member leaves one age group, after their own password (the owner can't; see [SpaceMembershipRepository]).
+ * Off their last age group of the space, they leave the space too. One transaction.
+ */
+class LeaveAgeGroupUseCase(
+    private val spaceMembership: SpaceMembershipRepository,
+    private val currentPasswordGuard: CurrentPasswordGuard,
+    private val transactionManager: TransactionManager
+) {
+    suspend operator fun invoke(userId: String, ageGroupId: String, currentPassword: String) {
+        currentPasswordGuard.verify(userId, currentPassword)
+        transactionManager.runInTransaction { spaceMembership.leaveAgeGroup(userId, ageGroupId) }
+    }
+}

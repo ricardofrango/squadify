@@ -1,7 +1,9 @@
 package com.sportssoftw.squadcall.coach.routes
 
+import com.sportssoftw.squadcall.coach.data.SpaceMembershipRepository
 import com.sportssoftw.squadcall.coach.domain.CoachPlans
 import com.sportssoftw.squadcall.coach.domain.CoachSeasons
+import com.sportssoftw.squadcall.coach.domain.LeaveAgeGroupUseCase
 import com.sportssoftw.squadcall.domain.access.AccessPolicy
 import com.sportssoftw.squadcall.domain.service.TransactionManager
 import com.sportssoftw.squadcall.domain.usecase.AddPlayersToAgeGroupUseCase
@@ -37,6 +39,7 @@ import com.sportssoftw.squadcall.model.CreatePlayersRequest
 import com.sportssoftw.squadcall.model.CreateTeamRequest
 import com.sportssoftw.squadcall.model.CreateTeamsRequest
 import com.sportssoftw.squadcall.model.ErrorResponse
+import com.sportssoftw.squadcall.model.LeaveAgeGroupRequest
 import com.sportssoftw.squadcall.model.Paging
 import com.sportssoftw.squadcall.model.UpdateAgeGroupRequest
 import com.sportssoftw.squadcall.model.UpdateOpponentRequest
@@ -89,6 +92,8 @@ private fun Route.ageGroupRoutes() {
     val coachPlans by inject<CoachPlans>()
     val accessPolicy by inject<AccessPolicy>()
     val transactionManager by inject<TransactionManager>()
+    val leaveAgeGroup by inject<LeaveAgeGroupUseCase>()
+    val spaceMembership by inject<SpaceMembershipRepository>()
 
     route("/age-groups") {
         get {
@@ -126,7 +131,21 @@ private fun Route.ageGroupRoutes() {
                 val userId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
                 val details = getAgeGroupDetails(userId, ageGroupId)
                 // The plan's answer for the Members tab and Invite staff: no room for more staff.
-                call.respond(details.copy(staffFullOnPlan = transactionManager.runInTransaction { coachPlans.staffFullOn(details.club.id, ageGroupId) }))
+                call.respond(
+                    transactionManager.runInTransaction {
+                        details.copy(
+                            staffFullOnPlan = coachPlans.staffFullOn(details.club.id, ageGroupId),
+                            canLeaveAgeGroup = spaceMembership.canLeaveAgeGroup(userId, ageGroupId)
+                        )
+                    }
+                )
+            }
+            // A staff member leaves this age group, after their password (the owner can't).
+            post("/leave") {
+                val ageGroupId = call.parameters["ageGroupId"] ?: return@post call.respond(HttpStatusCode.BadRequest)
+                val userId = call.userId ?: return@post call.respond(HttpStatusCode.Unauthorized)
+                leaveAgeGroup(userId, ageGroupId, call.receive<LeaveAgeGroupRequest>().currentPassword)
+                call.respond(HttpStatusCode.NoContent)
             }
             route("/players") {
                 // With `limit`, a page (`offset`) searched on `q`; without, all of them.
