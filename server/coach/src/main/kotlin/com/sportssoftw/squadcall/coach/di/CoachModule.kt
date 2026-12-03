@@ -329,7 +329,7 @@ val coachModule = module {
     factory { CreateOpponentUseCase(get(), get(), get(), get()) }
     factory { GetOpponentsUseCase(get(), get(), get(), get()) }
     factory { GetOpponentListUseCase(get(), get(), get(), get(), get()) }
-    factory { GetOpponentDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { GetOpponentDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { UpdateOpponentUseCase(get(), get(), get(), get()) }
 
     // Matches, call-ups, the live game, the record and report, and stats: the shared use cases.

@@ -3,6 +3,7 @@ package com.sportssoftw.squadcall.domain.usecase
 import com.sportssoftw.squadcall.domain.access.AccessPolicy
 import com.sportssoftw.squadcall.domain.access.GameScope
 import com.sportssoftw.squadcall.domain.access.allowed
+import com.sportssoftw.squadcall.domain.repository.AgeGroupRepository
 import com.sportssoftw.squadcall.domain.repository.ClubRepository
 import com.sportssoftw.squadcall.domain.repository.MatchEventRepository
 import com.sportssoftw.squadcall.domain.repository.MatchRepository
@@ -25,6 +26,7 @@ class GetOpponentDetailsUseCase(
     private val matchRepository: MatchRepository,
     private val matchEventRepository: MatchEventRepository,
     private val teamRepository: TeamRepository,
+    private val ageGroupRepository: AgeGroupRepository,
     private val seasonRepository: SeasonRepository,
     private val accessPolicy: AccessPolicy,
     private val transactionManager: TransactionManager
@@ -41,6 +43,13 @@ class GetOpponentDetailsUseCase(
         val matches = matchRepository.getMatchesByOpponent(opponentId)
         val started = matches.filter { it.status in STARTED }.map { it.id }
         val teamIds = matches.map { it.teamId }.toSet()
+        val teams = teamRepository.getTeamsByClub(opponent.clubId).filter { it.id in teamIds }
+        val ageGroupIds = teams.map { it.ageGroupId }.toSet()
+        // The coach app draws our side of each game with its age group's crest.
+        val ageGroupLogoUrls = ageGroupRepository.getAgeGroupsByClub(opponent.clubId)
+            .filter { it.id in ageGroupIds }
+            .mapNotNull { ageGroup -> ageGroup.logoUrl?.let { ageGroup.id to it } }
+            .toMap()
 
         OpponentDetails(
             opponent = opponent,
@@ -48,7 +57,8 @@ class GetOpponentDetailsUseCase(
             clubLogoUrl = club.logoUrl,
             matches = matches,
             scores = matchEventRepository.getScoresByMatches(started).values.toList(),
-            teams = teamRepository.getTeamsByClub(opponent.clubId).filter { it.id in teamIds },
+            teams = teams,
+            ageGroupLogoUrls = ageGroupLogoUrls,
             seasons = seasonRepository.getSeasonsByClub(opponent.clubId),
             canEdit = canEdit,
             canDelete = canDelete
