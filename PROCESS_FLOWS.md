@@ -1539,12 +1539,13 @@ graph TD
     D --> E["Club name; every match against them, newest first (getMatchesByOpponent)"]
     E --> G["Scores of the LIVE / HALF_TIME / FINISHED ones, in one query (getScoresByMatches)"]
     G --> H["The teams of those matches; the club's seasons"]
-    H --> Z(["Return OpponentDetails: opponent, clubName, matches, scores, teams, seasons, canEdit"])
+    H --> I["Crests of those teams' age groups, the ones that have one (getAgeGroupsByClub)"]
+    I --> Z(["Return OpponentDetails: opponent, clubName, matches, scores, teams, seasons, canEdit, ageGroupLogoUrls"])
 ```
 
 `GET /opponents/{opponentId}` feeds Opponent details (design 38f). The client works out the head-to-head
 for whichever season is picked from `matches`, `scores` and each team's season, so changing season needs no
-request. `getScoresByMatches` reads the goal events of all the matches at once instead of one query per match.
+request. `getScoresByMatches` reads the goal events of all the matches at once instead of one query per match. `ageGroupLogoUrls` (age group id → crest) is our side of each game in the coach app (`TECHNICAL_DECISIONS.md` §57); the clubs app keeps `clubLogoUrl`.
 
 ### 6.4b Delete Opponent (`DeleteOpponentUseCase`, `DELETE /v1/opponents/{id}`)
 
@@ -2065,7 +2066,7 @@ graph TD
 
 Not a route — a shared orchestrator called by §7.1 (a match created), §7.1c (a match's schedule edited), §8.0, §8.1, and §8.2 after their own transaction has already committed, so it opens a transaction of its own purely to read the data the push needs (see `TECHNICAL_DECISIONS.md` §24). Wrapped in a top-level try/catch that logs and swallows any exception (a not-found match, a repository throwing, a push send failing) — this must never propagate back to the use case that triggered it, the same "best-effort" contract as `EmailService`/`PushNotificationService` elsewhere. Recipients are **every active club member**, not scoped to the match's own age group — deliberately broader than the view/edit permissions the rest of the match domain enforces (§7–§8.2); see the developer's note on this in `TECHNICAL_DECISIONS.md` §24. Originally scoped to just the five live-match moments (hence the class's earlier name, `NotifyMatchEventUseCase`) — renamed once the three schedule-change events made "live match" no longer an accurate description of everything it sends.
 
-**The club's logo on a push** (`TECHNICAL_DECISIONS.md` §57). When the push's club has a logo and the server knows its public URL, the notification carries the public logo address (§3.4c) as its image. Android shows it in the background, and the app sets it as the large icon in the foreground. Without one, the push is unchanged.
+**Our side's picture on a push** (`TECHNICAL_DECISIONS.md` §57). The push service asks for it with the push's link (`teamLogoUrl`). On the clubs server it's the club's logo; on the coach server (`CoachPushTeamLogo`) the crest of the link's age group, found through its team or match when the link doesn't name it, else the space's logo. When there is one and the server knows its public URL, the notification carries its public address (§3.4c, or `/v1/public/age-groups/{id}/logo/{imageId}.png` for a crest) as its image. Android shows it in the background, and the app sets it as the large icon in the foreground. Without one, the push is unchanged.
 
 **A match's notification** (`TECHNICAL_DECISIONS.md` §57). Every push goes as FCM data only (`PushMessage`), and the app draws it. A match's pushes become one chat-style notification per match, "<team> vs <opponent>", one line per event. Lines from our team (kickoff, half-time, second half, full-time, schedule changes, a goal with no scorer) carry the club's logo. Our goal credited to a player is a line from the scorer, with their photo through a signed link that runs out after 24 hours. Their goal (or our own goal) is a line from the opponent, with their logo. Every goal line reads "Goal! A 2 - 1 B".
 
