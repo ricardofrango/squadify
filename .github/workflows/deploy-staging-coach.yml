@@ -33,7 +33,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6
       - uses: android-actions/setup-android@v4
-      - run: ./gradlew :app:shared:testAndroidHostTest :app:coach:testAndroidHostTest --no-daemon
+      - run: ./gradlew :app:shared:testAndroidHostTest :app:shared:jvmTest :app:coach:testAndroidHostTest --no-daemon
 
   firebase-distribute-coach-android-staging:
     needs: test

@@ -92,9 +92,9 @@ val appModule = module {
         val matchRepository = get<MatchRepository>()
         val opponentRepository = get<OpponentRepository>()
         val publicImageLinks = get<PublicImageLinks>()
-        FirebaseAdminPushNotificationService(ServerConfig.firebaseServiceAccountJson, clubLogoUrl = { clubId ->
-            val logoUrl = transactionManager.runInTransaction { clubRepository.getClubById(clubId)?.logoUrl }
-            GetPublicClubLogoUseCase.publicUrl(ServerConfig.publicBaseUrl, clubId, logoUrl)
+        FirebaseAdminPushNotificationService(ServerConfig.firebaseServiceAccountJson, teamLogoUrl = { link ->
+            val logoUrl = transactionManager.runInTransaction { clubRepository.getClubById(link.clubId)?.logoUrl }
+            GetPublicClubLogoUseCase.publicUrl(ServerConfig.publicBaseUrl, link.clubId, logoUrl)
         }, opponentLogoUrl = { matchId ->
             val opponent = transactionManager.runInTransaction {
                 matchRepository.getMatchById(matchId)?.let { opponentRepository.getOpponentById(it.opponentId) }
@@ -148,6 +148,7 @@ val appModule = module {
     factory { GetPublicClubLogoUseCase(get(), get(), get()) }
     single { PublicImageLinks(ServerConfig.publicBaseUrl, ServerConfig.jwtSecret) }
     factory { GetPublicOpponentLogoUseCase(get(), get(), get()) }
+    factory { GetPublicAgeGroupLogoUseCase(get(), get(), get()) }
     factory { GetPublicPlayerPhotoUseCase(get(), get(), get(), get()) }
     factory { UploadOpponentLogoUseCase(get(), get(), get(), get(), get()) }
     factory { DeleteOpponentLogoUseCase(get(), get(), get(), get(), get()) }
@@ -228,7 +229,7 @@ val appModule = module {
     factory { CreateOpponentUseCase(get(), get(), get(), get()) }
     factory { GetOpponentsUseCase(get(), get(), get(), get()) }
     factory { GetOpponentListUseCase(get(), get(), get(), get(), get()) }
-    factory { GetOpponentDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { GetOpponentDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { UpdateOpponentUseCase(get(), get(), get(), get()) }
     factory { RegisterFcmTokenUseCase(get(), get()) }
     factory { RemoveFcmTokenUseCase(get(), get()) }

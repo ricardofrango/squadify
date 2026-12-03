@@ -40,14 +40,17 @@ fun ClubLogo(
     background: Color,
     initialsColor: Color,
     contentScale: ContentScale = ContentScale.Fit,
-    initialsStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    initialsStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+    // An image just picked on a form, shown before it's uploaded.
+    picked: ByteArray? = null
 ) {
-    var failed by remember(logoUrl) { mutableStateOf(false) }
+    val baseUrl = koinInject<AppConfig>().baseUrl
+    val model: Any? = picked ?: logoUrl?.let { baseUrl + it }
+    var failed by remember(model) { mutableStateOf(false) }
     Box(modifier.size(size).clip(shape).background(background), contentAlignment = Alignment.Center) {
-        if (logoUrl != null && !failed) {
-            val baseUrl = koinInject<AppConfig>().baseUrl
+        if (model != null && !failed) {
             AsyncImage(
-                model = baseUrl + logoUrl,
+                model = model,
                 contentDescription = null,
                 contentScale = contentScale,
                 onError = { failed = true },

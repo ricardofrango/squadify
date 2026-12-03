@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.domain.usecase
 
+import com.sportssoftw.squadcall.domain.repository.AgeGroupRepository
 import com.sportssoftw.squadcall.domain.repository.OpponentRepository
 import com.sportssoftw.squadcall.domain.repository.PlayerRepository
 import com.sportssoftw.squadcall.domain.service.ImageStorage
@@ -18,6 +19,22 @@ class GetPublicOpponentLogoUseCase(
         val opponent = transactionManager.runInTransaction { opponentRepository.getOpponentById(opponentId) } ?: throw NotFoundException("Logo not found")
         if (opponent.logoUrl != OpponentLogos.url(opponentId, imageId)) throw NotFoundException("Logo not found")
         return imageStorage.get(OpponentLogos.key(opponentId, imageId)) ?: throw NotFoundException("Logo not found")
+    }
+}
+
+/**
+ * An age group's current crest, our side of a match's notification in the coach app
+ * (`/v1/public/age-groups/{ageGroupId}/logo/{imageId}.png`).
+ */
+class GetPublicAgeGroupLogoUseCase(
+    private val ageGroupRepository: AgeGroupRepository,
+    private val transactionManager: TransactionManager,
+    private val imageStorage: ImageStorage
+) {
+    suspend operator fun invoke(ageGroupId: String, imageId: String): ByteArray {
+        val ageGroup = transactionManager.runInTransaction { ageGroupRepository.getAgeGroupById(ageGroupId) } ?: throw NotFoundException("Logo not found")
+        if (ageGroup.logoUrl != AgeGroupLogos.url(ageGroupId, imageId)) throw NotFoundException("Logo not found")
+        return imageStorage.get(AgeGroupLogos.key(ageGroupId, imageId)) ?: throw NotFoundException("Logo not found")
     }
 }
 

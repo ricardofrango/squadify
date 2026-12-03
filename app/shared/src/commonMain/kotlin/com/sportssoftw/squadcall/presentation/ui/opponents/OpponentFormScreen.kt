@@ -17,6 +17,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
 import com.sportssoftw.squadcall.presentation.ui.components.isWide
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
+import com.sportssoftw.squadcall.presentation.ui.components.LogoPickerHeader
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +76,6 @@ import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.btn_create_opponent
 import squadcall.app.shared.generated.resources.btn_creating_opponent
 import squadcall.app.shared.generated.resources.btn_open_in_maps
-import squadcall.app.shared.generated.resources.label_add_logo
 import squadcall.app.shared.generated.resources.label_contact_email_placeholder
 import squadcall.app.shared.generated.resources.label_contact_phone_field
 import squadcall.app.shared.generated.resources.label_contact_phone_placeholder
@@ -94,11 +94,6 @@ import squadcall.app.shared.generated.resources.label_optional_placeholder
 import squadcall.app.shared.generated.resources.label_stadium_address_field
 import squadcall.app.shared.generated.resources.label_stadium_name_field
 import squadcall.app.shared.generated.resources.msg_opponent_logo_hint
-import squadcall.app.shared.generated.resources.label_change_logo
-import squadcall.app.shared.generated.resources.btn_remove_logo
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.readBytes
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -294,44 +289,17 @@ private fun OpponentFormContent(
     }
 }
 
-/**
- * The logo (or initials) with "Add logo" / "Change logo" and "Remove". The picker opens the platform's
- * gallery; the image is shown straight away and saved with the form.
- */
+/** The opponent's logo (or initials) with "Add logo" / "Change logo" and "Remove". */
 @Composable
 private fun LogoHeader(state: OpponentFormUiState, onLogoPicked: (ByteArray) -> Unit, onRemoveLogo: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val picker = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
-        if (file != null) scope.launch { onLogoPicked(file.readBytes()) }
-    }
-    val enabled = !state.submitting
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    LogoPickerHeader(
+        logo = state.logo,
+        enabled = !state.submitting,
+        hint = stringResource(Res.string.msg_opponent_logo_hint),
+        onLogoPicked = onLogoPicked,
+        onRemoveLogo = onRemoveLogo
+    ) {
         OpponentLogo(state.form.name.ifBlank { "?" }, state.form.shortName, logoUrl = state.logo.shownUrl, size = 64.dp, picked = state.logo.picked)
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(if (state.logo.hasLogo) Res.string.label_change_logo else Res.string.label_add_logo),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                    color = if (enabled) PitchGreen else PitchGreen.copy(alpha = 0.4f),
-                    modifier = Modifier.clickable(enabled = enabled) { picker.launch() }.padding(vertical = 4.dp)
-                )
-                if (state.logo.hasLogo) {
-                    Text(" · ", color = DeepCarbon.copy(alpha = 0.3f))
-                    Text(
-                        stringResource(Res.string.btn_remove_logo),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (enabled) AlertRed else AlertRed.copy(alpha = 0.4f),
-                        modifier = Modifier.clickable(enabled = enabled, onClick = onRemoveLogo).padding(vertical = 4.dp)
-                    )
-                }
-            }
-            Text(
-                stringResource(Res.string.msg_opponent_logo_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = DeepCarbon.copy(alpha = 0.5f)
-            )
-        }
     }
 }
 

@@ -15,6 +15,7 @@ import com.sportssoftw.squadcall.coach.data.ExposedAccountDeletionRepository
 import com.sportssoftw.squadcall.coach.data.ExposedSpacePlanRepository
 import com.sportssoftw.squadcall.coach.data.SpacePlanRepository
 import com.sportssoftw.squadcall.coach.domain.CoachPlans
+import com.sportssoftw.squadcall.coach.domain.CoachPushTeamLogo
 import com.sportssoftw.squadcall.coach.domain.GoogleSubscriptions
 import com.sportssoftw.squadcall.coach.domain.HandleGoogleNotificationUseCase
 import com.sportssoftw.squadcall.coach.domain.VerifyGooglePurchaseUseCase
@@ -176,17 +177,15 @@ val coachModule = module {
     single<ClubMatchesBus> { KotlinFlowClubMatchesBus() }
     // Pushes, through the coach's own Firebase project, to the space's owner and the
     // age group's staff. Its devices' tokens come through the shared fcmTokenRoutes.
-    // Its picture is the space's logo, as on the clubs server.
+    // Our side's picture is the age group's crest, else the space's logo (CoachPushTeamLogo).
     single<PushNotificationService> {
         val clubRepository = get<ClubRepository>()
         val transactionManager = get<TransactionManager>()
         val matchRepository = get<MatchRepository>()
         val opponentRepository = get<OpponentRepository>()
         val publicImageLinks = get<PublicImageLinks>()
-        FirebaseAdminPushNotificationService(CoachConfig.firebaseServiceAccountJson, clubLogoUrl = { spaceId ->
-            val logoUrl = transactionManager.runInTransaction { clubRepository.getClubById(spaceId)?.logoUrl }
-            GetPublicClubLogoUseCase.publicUrl(CoachConfig.publicBaseUrl, spaceId, logoUrl)
-        }, opponentLogoUrl = { matchId ->
+        val teamLogo = CoachPushTeamLogo(get(), get(), matchRepository, clubRepository, transactionManager, publicImageLinks, CoachConfig.publicBaseUrl)
+        FirebaseAdminPushNotificationService(CoachConfig.firebaseServiceAccountJson, teamLogoUrl = { link -> teamLogo(link) }, opponentLogoUrl = { matchId ->
             val opponent = transactionManager.runInTransaction {
                 matchRepository.getMatchById(matchId)?.let { opponentRepository.getOpponentById(it.opponentId) }
             }
@@ -235,6 +234,7 @@ val coachModule = module {
     single { PublicImageLinks(CoachConfig.publicBaseUrl, CoachConfig.jwtSecret) }
     factory { GetPublicClubLogoUseCase(get(), get(), get()) }
     factory { GetPublicOpponentLogoUseCase(get(), get(), get()) }
+    factory { GetPublicAgeGroupLogoUseCase(get(), get(), get()) }
     factory { GetPublicPlayerPhotoUseCase(get(), get(), get(), get()) }
     // No player or parent accounts: emails given with a player are refused.
     single<PlayerContacts> { PlayerContacts.None }
@@ -329,7 +329,7 @@ val coachModule = module {
     factory { CreateOpponentUseCase(get(), get(), get(), get()) }
     factory { GetOpponentsUseCase(get(), get(), get(), get()) }
     factory { GetOpponentListUseCase(get(), get(), get(), get(), get()) }
-    factory { GetOpponentDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { GetOpponentDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { UpdateOpponentUseCase(get(), get(), get(), get()) }
 
     // Matches, call-ups, the live game, the record and report, and stats: the shared use cases.

@@ -130,4 +130,25 @@ class CoachImagesTest {
         assertEquals(HttpStatusCode.NoContent, api.post("/v1/users/me/delete") { json(ana, DeleteAccountRequest("password1")) }.status)
         listOf(ruiPhoto, ritaPhoto, opponentLogo, crest, anaPhoto).forEach { assertFalse(stored(it).exists(), it) }
     }
+
+    @Test
+    fun aCrestIsPublicOnlyWhileCurrent() = testApplication {
+        application { module() }
+        val api = jsonClient()
+        val ana = api.signUp()
+        val setup = api.post("/v1/space") {
+            json(ana, SetUpSpaceRequest("Ana's team", SportType.FOOTBALL, AgeGroupItemRequest("Sub-12", 2015, 2015), "Sub-12 A"))
+        }.body<SpaceSetup>()
+        val ageGroupId = setup.ageGroup.id
+        val first = api.upload("/v1/age-groups/$ageGroupId/logo", ana).body<LogoResponse>().logoUrl
+        val second = api.upload("/v1/age-groups/$ageGroupId/logo", ana).body<LogoResponse>().logoUrl
+
+        // Notifications fetch it without signing in: only the current crest, only under its own age group.
+        val current = api.get("/v1/public$second")
+        assertEquals(HttpStatusCode.OK, current.status)
+        assertEquals("image/png", current.headers["Content-Type"])
+        assertEquals(HttpStatusCode.NotFound, api.get("/v1/public$first").status)
+        val imageFile = second.substringAfterLast("/")
+        assertEquals(HttpStatusCode.NotFound, api.get("/v1/public/age-groups/00000000-0000-0000-0000-000000000000/logo/$imageFile").status)
+    }
 }

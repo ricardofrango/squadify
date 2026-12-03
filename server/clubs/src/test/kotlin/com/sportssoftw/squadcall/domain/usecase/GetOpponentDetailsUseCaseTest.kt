@@ -14,6 +14,7 @@ import com.sportssoftw.squadcall.domain.repository.UserRepository
 import com.sportssoftw.squadcall.domain.service.TransactionManager
 import com.sportssoftw.squadcall.exception.ForbiddenException
 import com.sportssoftw.squadcall.exception.NotFoundException
+import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.ClubRole
 import com.sportssoftw.squadcall.model.ClubStatus
@@ -55,7 +56,7 @@ class GetOpponentDetailsUseCaseTest {
         userRepository, teamRepository, playerRepository, ageGroupRepository, transactionManager, clubPermissionRepository
     )
     private val useCase = GetOpponentDetailsUseCase(
-        opponentRepository, clubRepository, matchRepository, matchEventRepository, teamRepository, seasonRepository,
+        opponentRepository, clubRepository, matchRepository, matchEventRepository, teamRepository, ageGroupRepository, seasonRepository,
         ClubAccessPolicy(checkUserPermissionUseCase), transactionManager
     )
 
@@ -83,6 +84,11 @@ class GetOpponentDetailsUseCaseTest {
             Team("t3", clubId, "ag3", "s1", "Sub-17 A", active = true)
         )
         coEvery { seasonRepository.getSeasonsByClub(clubId) } returns emptyList()
+        coEvery { ageGroupRepository.getAgeGroupsByClub(clubId) } returns listOf(
+            AgeGroup("ag1", clubId, "Povoense - Sub 15", "s1", 2011, 2011, logoUrl = "/age-groups/ag1/logo/a.png"),
+            AgeGroup("ag2", clubId, "Povoense - Sub 13", "s1", 2013, 2013),
+            AgeGroup("ag3", clubId, "Povoense - Sub 17", "s1", 2009, 2009, logoUrl = "/age-groups/ag3/logo/c.png")
+        )
     }
 
     private fun asRole(role: ClubRole?): String {
@@ -102,6 +108,14 @@ class GetOpponentDetailsUseCaseTest {
         // Only the teams of those matches.
         assertEquals(setOf("t1", "t2"), result.teams.map { it.id }.toSet())
         assertFalse(result.canEdit)
+    }
+
+    @Test
+    fun ageGroupCrestsOfTheListedTeams() = runBlocking<Unit> {
+        val result = useCase(asRole(ClubRole.MEMBER), opponent.id)
+
+        // ag2 has no crest; ag3's team plays no game against them.
+        assertEquals(mapOf("ag1" to "/age-groups/ag1/logo/a.png"), result.ageGroupLogoUrls)
     }
 
     @Test

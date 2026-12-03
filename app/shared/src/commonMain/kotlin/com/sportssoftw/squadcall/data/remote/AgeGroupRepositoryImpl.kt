@@ -10,10 +10,12 @@ import com.sportssoftw.squadcall.model.AgeGroupDetails
 import com.sportssoftw.squadcall.model.AgeGroupSeasonRecord
 import com.sportssoftw.squadcall.model.AgeGroupStaffMember
 import com.sportssoftw.squadcall.model.CreateAgeGroupsRequest
+import com.sportssoftw.squadcall.model.LogoResponse
 import com.sportssoftw.squadcall.model.UpdateAgeGroupRequest
 import io.ktor.client.*
 import io.ktor.client.request.*
 import io.ktor.http.*
+import io.ktor.http.content.ByteArrayContent
 
 class AgeGroupRepositoryImpl(
     private val httpClient: HttpClient,
@@ -63,5 +65,14 @@ class AgeGroupRepositoryImpl(
             contentType(ContentType.Application.Json)
             setBody(request)
         }.handleResponse<Unit>()
+    }
+
+    override suspend fun uploadAgeGroupLogo(ageGroupId: String, bytes: ByteArray): String =
+        httpClient.put("${appConfig.baseUrl}/age-groups/$ageGroupId/logo") {
+            setBody(ByteArrayContent(bytes, ContentType.Application.OctetStream))
+        }.handleResponse<LogoResponse>().logoUrl
+
+    override suspend fun deleteAgeGroupLogo(ageGroupId: String) {
+        httpClient.delete("${appConfig.baseUrl}/age-groups/$ageGroupId/logo").handleResponse<Unit>()
     }
 }

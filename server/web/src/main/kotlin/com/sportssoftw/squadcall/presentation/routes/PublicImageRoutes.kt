@@ -1,6 +1,7 @@
 package com.sportssoftw.squadcall.presentation.routes
 
 import com.sportssoftw.squadcall.domain.usecase.GetPublicClubLogoUseCase
+import com.sportssoftw.squadcall.domain.usecase.GetPublicAgeGroupLogoUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetPublicOpponentLogoUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetPublicPlayerPhotoUseCase
 import io.ktor.http.ContentType
@@ -14,11 +15,12 @@ import io.ktor.server.routing.get
 import org.koin.ktor.ext.inject
 
 // The only images served without signing in, for push notifications (Android downloads a
-// notification's image itself): a club's and an opponent's current logo, and -- behind a signed,
+// notification's image itself): a club's, an age group's (its crest) and an opponent's current logo, and -- behind a signed,
 // expiring link -- a goal scorer's photo. See GetPublicClubLogoUseCase and PublicImageLinks.
 fun Route.publicImageRoutes() {
     val getPublicClubLogoUseCase by inject<GetPublicClubLogoUseCase>()
     val getPublicOpponentLogoUseCase by inject<GetPublicOpponentLogoUseCase>()
+    val getPublicAgeGroupLogoUseCase by inject<GetPublicAgeGroupLogoUseCase>()
     val getPublicPlayerPhotoUseCase by inject<GetPublicPlayerPhotoUseCase>()
 
     get("/public/clubs/{clubId}/logo/{file}") {
@@ -34,6 +36,14 @@ fun Route.publicImageRoutes() {
         val opponentId = call.parameters["opponentId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
         val imageId = call.parameters["file"]?.removeSuffix(".png") ?: return@get call.respond(HttpStatusCode.BadRequest)
         val bytes = getPublicOpponentLogoUseCase(opponentId, imageId)
+        call.response.header(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
+        call.respondBytes(bytes, ContentType.Image.PNG)
+    }
+
+    get("/public/age-groups/{ageGroupId}/logo/{file}") {
+        val ageGroupId = call.parameters["ageGroupId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
+        val imageId = call.parameters["file"]?.removeSuffix(".png") ?: return@get call.respond(HttpStatusCode.BadRequest)
+        val bytes = getPublicAgeGroupLogoUseCase(ageGroupId, imageId)
         call.response.header(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
         call.respondBytes(bytes, ContentType.Image.PNG)
     }

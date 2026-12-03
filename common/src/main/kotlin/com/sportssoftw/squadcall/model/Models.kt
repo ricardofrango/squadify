@@ -984,7 +984,9 @@ data class OpponentDetails(
     // DeleteOpponentUseCase's gate: shows Delete (with its games) on Edit opponent.
     val canDelete: Boolean = false,
     // Our club's logo path, for the match rows; null without one.
-    val clubLogoUrl: String? = null
+    val clubLogoUrl: String? = null,
+    // Each listed team's age group crest, by age group id (the coach app's "our side"); absent without one.
+    val ageGroupLogoUrls: Map<String, String> = emptyMap()
 )
 
 @Serializable

@@ -12,6 +12,7 @@ import kotlinx.datetime.LocalDate
 import org.junit.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -46,6 +47,18 @@ class PublicImageLinksTest {
         assertFalse(links.isValidPhotoLink("p-1", imageId, expOf(url) + 3600, sigOf(url)))
         // Another server's secret signs differently.
         assertFalse(PublicImageLinks("https://api.example.com", "other", clock).isValidPhotoLink("p-1", imageId, expOf(url), sigOf(url)))
+    }
+
+    @Test
+    fun aCrestLinkIsItsPublicPath() {
+        assertEquals(
+            "https://api.example.com/v1/public/age-groups/ag-1/logo/$imageId.png",
+            links.ageGroupLogo("ag-1", "/age-groups/ag-1/logo/$imageId.png")
+        )
+        assertNull(links.ageGroupLogo("ag-1", null))
+        // Another age group's crest is never handed out under this one.
+        assertNull(links.ageGroupLogo("ag-1", "/age-groups/ag-2/logo/$imageId.png"))
+        assertNull(PublicImageLinks(null, "secret", clock).ageGroupLogo("ag-1", "/age-groups/ag-1/logo/$imageId.png"))
     }
 
     @Test

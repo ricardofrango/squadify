@@ -65,7 +65,7 @@ import com.sportssoftw.squadcall.coach.domain.CoachAds
 import com.sportssoftw.squadcall.coach.presentation.ads.rememberPrivacyOptions
 import com.sportssoftw.squadcall.coach.presentation.ui.space.AgeGroupCrest
 import com.sportssoftw.squadcall.coach.presentation.ui.space.SpaceLogo
-import com.sportssoftw.squadcall.coach.presentation.ui.space.clubColor
+import com.sportssoftw.squadcall.presentation.ui.components.clubColor
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.ClubStatus

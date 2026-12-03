@@ -402,6 +402,7 @@ The developer, 2026-10-27: a lighter, separate product for a coach on their own,
     - [x] Adding players in the coach app (the developer, 2026-11-09: the club's eligible-players list doesn't fit a coach's own space): an age group's "Add players" opens Create players straight away, the new players go into that age group (`CreatePlayersRequest.addToAgeGroup`, in the same transaction on the server, `PROCESS_FLOWS.md` §5.1), and the birth date can't be before 1 January of the age group's oldest birth year (a 2015 age group takes 2015, 2016, 2017…). The clubs app is unchanged: a coordinator may create players of any age (`sharedScreens(createPlayersInAgeGroup)`, on in the coach app only).
     - [x] **Spaces instead of a list of age groups** (the developer, 2026-11-09, `TECHNICAL_DECISIONS.md` §72): age groups named after the club they play for, with its crest; one opponents list per space; sport per space.
         - [x] An age group's crest (`age_groups.logo_url`).
+        - [x] Our team's crest on games (2026-12-03, `TECHNICAL_DECISIONS.md` §57): our side of a game (match lists, Match details, the live game, Opponent details) and its notifications show the age group's crest in the coach app; the owner changes or removes it on Edit age group.
         - [x] Space details: its age groups (teams, next game) and its opponents.
         - [x] The spaces list as Home ("Os meus espaços").
         - [x] The age-group wizard (club, birth years, teams).

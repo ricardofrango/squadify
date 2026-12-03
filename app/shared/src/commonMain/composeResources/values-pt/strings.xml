@@ -908,6 +908,8 @@
     <string name="edit_age_group_size_helper">O valor por omissão para as novas equipas. As equipas existentes mantêm o seu; altere-o em Editar equipa.</string>
     <string name="edit_age_group_failed">Não foi possível guardar o escalão. Tente novamente.</string>
     <string name="edit_age_group_load_failed">Não foi possível carregar este escalão.</string>
+    <string name="edit_age_group_crest_hint">O emblema do clube por que este escalão joga.</string>
+    <string name="edit_age_group_crest_failed">Guardado, mas não foi possível guardar o emblema. Tente novamente.</string>
     <plurals name="edit_age_group_shut_out">
         <item quantity="one">%1$d jogador deste escalão nasceu antes de %2$d. Retire-o primeiro do plantel ou mantenha um ano de nascimento mais antigo.</item>
         <item quantity="other">%1$d jogadores deste escalão nasceram antes de %2$d. Retire-os primeiro do plantel ou mantenha um ano de nascimento mais antigo.</item>
