@@ -65,7 +65,6 @@ import com.sportssoftw.squadcall.coach.domain.CoachAds
 import com.sportssoftw.squadcall.coach.presentation.ads.rememberPrivacyOptions
 import com.sportssoftw.squadcall.coach.presentation.ui.space.AgeGroupCrest
 import com.sportssoftw.squadcall.coach.presentation.ui.space.SpaceLogo
-import com.sportssoftw.squadcall.presentation.ui.components.clubColor
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.ClubStatus
@@ -81,7 +80,6 @@ import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallMark
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
 import com.sportssoftw.squadcall.presentation.ui.components.displayName
-import com.sportssoftw.squadcall.presentation.ui.components.initialsOf
 import com.sportssoftw.squadcall.presentation.ui.components.readableWidth
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
@@ -284,15 +282,15 @@ private fun CoachHomeContent(
                     item(key = "own") {
                         OwnSpaceCard(
                             space = uiState.ownSpace,
-                            defaultName = stringResource(Res.string.coach_home_default_space_name, uiState.userName.orEmpty()).takeIf { uiState.userName != null },
+                            defaultName = uiState.user?.fullName?.takeIf { it.isNotEmpty() }?.let { stringResource(Res.string.coach_home_default_space_name, it) },
                             onOpen = uiState.ownSpace?.let { own -> { onOpenSpace(own.space.id) } },
                             onCreateAgeGroups = onCreateAgeGroups
                         )
                     }
-                    if (uiState.otherSpaces.isNotEmpty()) {
+                    if (uiState.sections.shared.isNotEmpty()) {
                         item(key = "shared-header") { ListHeader(stringResource(Res.string.coach_home_shared_spaces)) }
-                        items(uiState.otherSpaces, key = { it.space.id }) { space ->
-                            SharedSpaceCard(space, onClick = { onOpenSpace(space.space.id) })
+                        items(uiState.sections.shared, key = { it.item.ageGroup.id }) { card ->
+                            SharedAgeGroupCard(card, onClick = { onOpenSpace(card.spaceId) })
                         }
                     }
                     item(key = "join") {
@@ -389,54 +387,29 @@ private fun PitchBanner(space: SpaceAgeGroups?) {
     }
 }
 
-/** Up to 6 of the space's age groups' crests, then the clubs they play for. */
+/** Up to 6 of the space's age groups' crests. */
 @Composable
 private fun CrestStrip(space: SpaceAgeGroups) {
-    val clubs = clubsOf(space)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         space.ageGroups.sortedWith(compareBy<AgeGroup> { it.name.lowercase() }).take(6).forEach { AgeGroupCrest(it, size = 22.dp) }
-        if (clubs.isNotEmpty()) {
-            Spacer(Modifier.width(4.dp))
-            Text(clubs.joinToString(" · ") { it.name }, style = MaterialTheme.typography.labelSmall, color = CarbonGray.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
     }
 }
 
-/** A space they're staff in: its image (or its owner's initials), its name, whose it is, and their age groups there. */
+/** An age group shared with them: its crest and name, and whose it is. */
 @Composable
-private fun SharedSpaceCard(space: SpaceAgeGroups, onClick: () -> Unit) {
+private fun SharedAgeGroupCard(card: HomeCard, onClick: () -> Unit) {
     SectionCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (space.space.logoUrl != null) {
-                SpaceLogo(space.space, size = 44.dp)
-            } else {
-                val owner = space.ownerName ?: space.space.name
-                val names = owner.split(" ").filter { it.isNotBlank() }
-                OwnerInitials(initialsOf(names.firstOrNull().orEmpty(), names.drop(1).lastOrNull().orEmpty()), clubColor(owner))
-            }
+            AgeGroupCrest(card.item.ageGroup, size = 32.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(space.space.name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                space.ownerName?.let {
+                Text(card.item.ageGroup.name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                card.ownerName?.let {
                     Text(stringResource(Res.string.space_details_owned_by, it), style = MaterialTheme.typography.bodySmall, color = CarbonGray.copy(alpha = 0.7f))
-                }
-                space.ageGroups.forEach { ageGroup ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                        AgeGroupCrest(ageGroup, size = 16.dp)
-                        Spacer(Modifier.width(6.dp))
-                        Text(ageGroup.name, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = PitchGreen, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
                 }
             }
             Text("›", style = MaterialTheme.typography.titleLarge, color = CarbonGray.copy(alpha = 0.4f))
         }
-    }
-}
-
-@Composable
-private fun OwnerInitials(initials: String, color: Color) {
-    Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(color), contentAlignment = Alignment.Center) {
-        Text(initials, color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
     }
 }
 
@@ -489,11 +462,14 @@ private val previewSpaces = listOf(
     )
 )
 
+private fun previewLoaded(spaces: List<SpaceAgeGroups>, user: HomeUser? = null) =
+    CoachHomeUiState.Loaded(homeSections(spaces), spaces.firstOrNull { it.isOwner }, user)
+
 @Preview
 @Composable
 private fun CoachHomePreview() {
     SquadcallTheme {
-        CoachHomeContent(CoachHomeUiState.Loaded.of(previewSpaces), onRetry = {}, onSignOut = {})
+        CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {})
     }
 }
 
@@ -501,7 +477,7 @@ private fun CoachHomePreview() {
 @Composable
 private fun CoachHomeLandscapePreview() {
     SquadcallTheme {
-        CoachHomeContent(CoachHomeUiState.Loaded.of(previewSpaces), onRetry = {}, onSignOut = {})
+        CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {})
     }
 }
 
@@ -509,7 +485,7 @@ private fun CoachHomeLandscapePreview() {
 @Composable
 private fun CoachHomeEmptyPreview() {
     SquadcallTheme {
-        CoachHomeContent(CoachHomeUiState.Loaded.of(emptyList(), userName = "Ana Silva"), onRetry = {}, onSignOut = {})
+        CoachHomeContent(previewLoaded(emptyList(), HomeUser("Ana", "Ana Silva", "ana@example.com")), onRetry = {}, onSignOut = {})
     }
 }
 
@@ -517,7 +493,7 @@ private fun CoachHomeEmptyPreview() {
 @Composable
 private fun CoachHomeMenuPreview() {
     SquadcallTheme {
-        CoachHomeContent(CoachHomeUiState.Loaded.of(previewSpaces), onRetry = {}, onSignOut = {}, drawerState = rememberDrawerState(DrawerValue.Open))
+        CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {}, drawerState = rememberDrawerState(DrawerValue.Open))
     }
 }
 

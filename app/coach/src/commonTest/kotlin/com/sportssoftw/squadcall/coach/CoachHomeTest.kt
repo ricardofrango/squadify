@@ -4,8 +4,9 @@ import com.sportssoftw.squadcall.coach.presentation.navigation.CoachSignedInHome
 import com.sportssoftw.squadcall.coach.presentation.navigation.coachPushLinkBackStack
 import com.sportssoftw.squadcall.model.PushLink
 import com.sportssoftw.squadcall.coach.presentation.ui.home.CoachHomeUiState
-import com.sportssoftw.squadcall.coach.presentation.ui.home.SpaceClub
-import com.sportssoftw.squadcall.coach.presentation.ui.home.clubsOf
+import com.sportssoftw.squadcall.coach.presentation.ui.home.ageGroupNameOrder
+import com.sportssoftw.squadcall.coach.presentation.ui.home.homeSections
+import com.sportssoftw.squadcall.model.SpaceAgeGroup
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.ClubStatus
@@ -16,6 +17,7 @@ import com.sportssoftw.squadcall.presentation.navigation.Screen
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -26,58 +28,94 @@ class CoachHomeTest {
     private fun space(id: String, name: String) =
         Club(id = id, name = name, status = ClubStatus.ACTIVE, createdAt = Instant.fromEpochMilliseconds(0), sport = SportType.FOOTBALL)
 
-    private fun ageGroup(id: String, spaceId: String, year: Int) =
-        AgeGroup(id = id, clubId = spaceId, name = id, seasonId = "s", startYear = year, endYear = year)
+    private fun named(id: String, spaceId: String, name: String, year: Int = 2015) =
+        AgeGroup(id = id, clubId = spaceId, name = name, seasonId = "s", startYear = year, endYear = year)
 
     private val mine = space("mine", "Fontelas FC")
     private val anas = space("anas", "Ana's team")
 
-    private fun named(id: String, spaceId: String, name: String, year: Int, logoUrl: String? = null) =
-        AgeGroup(id = id, clubId = spaceId, name = name, seasonId = "s", startYear = year, endYear = year, logoUrl = logoUrl)
+    private fun ownSpace(vararg names: String, locked: Set<String> = emptySet()) =
+        spaceOf(mine, true, names.map { named(it, "mine", it) }, locked)
 
-    @Test
-    fun theOwnSpaceApartFromTheOnesTheyreStaffIn() {
-        val state = CoachHomeUiState.Loaded.of(
-            listOf(
-                SpaceAgeGroups(anas, isOwner = false, plan = SpacePlan("FREE"), ageGroups = listOf(ageGroup("ana-sub9", "anas", 2018))),
-                SpaceAgeGroups(mine, isOwner = true, plan = SpacePlan("FREE"), ageGroups = listOf(ageGroup("sub13", "mine", 2014)))
-            )
+    private fun sharedSpace(vararg names: String) = spaceOf(anas, false, names.map { named(it, "anas", it) }, emptySet(), "Ana Silva")
+
+    private fun spaceOf(space: Club, owner: Boolean, groups: List<AgeGroup>, locked: Set<String>, ownerName: String? = null) =
+        SpaceAgeGroups(
+            space, isOwner = owner, plan = SpacePlan("FREE"), ageGroups = groups, lockedAgeGroupIds = locked.toList(), ownerName = ownerName,
+            items = groups.map { SpaceAgeGroup(it, teams = listOf("A"), locked = it.id in locked) }
         )
-        assertEquals(mine, state.ownSpace?.space)
-        assertEquals(listOf(anas), state.otherSpaces.map { it.space })
+
+    private fun loaded(vararg spaces: SpaceAgeGroups) =
+        CoachHomeUiState.Loaded(homeSections(spaces.toList()), spaces.firstOrNull { it.isOwner }, user = null)
+
+    @Test
+    fun ownThenSharedWithTitlesOnlyWhenBoth() {
+        val both = homeSections(listOf(sharedSpace("Ana Sub 9"), ownSpace("Sub 9", "Sub 11")))
+        assertEquals(2, both.own.size)
+        assertEquals(1, both.shared.size)
+        assertTrue(both.showTitles)
+        assertTrue(both.own.all { it.own && it.spaceId == "mine" })
+        assertEquals("Ana Silva", both.shared.single().ownerName)
+
+        val onlyShared = homeSections(listOf(sharedSpace("Ana Sub 9")))
+        assertTrue(onlyShared.own.isEmpty())
+        assertFalse(onlyShared.showTitles)
     }
 
     @Test
-    fun staffOnlyHaveNoSpaceOfTheirOwnYet() {
-        val state = CoachHomeUiState.Loaded.of(listOf(SpaceAgeGroups(anas, isOwner = false, plan = SpacePlan("FREE"), ageGroups = listOf(ageGroup("ana-sub9", "anas", 2018)))), userName = "Rui Costa")
-        assertNull(state.ownSpace)
-        assertEquals("Rui Costa", state.userName)
-        assertEquals(1, state.otherSpaces.size)
-    }
-
-    @Test
-    fun aNewAccountHasNoSpaces() {
-        val state = CoachHomeUiState.Loaded.of(emptyList())
-        assertNull(state.ownSpace)
-        assertTrue(state.otherSpaces.isEmpty())
-    }
-
-    @Test
-    fun aSpacesClubsAreNamedOnceWithTheFirstCrestFound() {
-        val space = SpaceAgeGroups(
-            mine, isOwner = true, plan = SpacePlan("PRO"),
-            ageGroups = listOf(
-                named("a", "mine", "Povoense - Sub 12", 2015),
-                named("b", "mine", "CF Santa Iria - Sub 9", 2018, logoUrl = "/age-groups/b/logo/1.png"),
-                named("c", "mine", "povoense - Sub 13", 2014, logoUrl = "/age-groups/c/logo/2.png"),
-                // Not named after a club: left out.
-                named("d", "mine", "Sub 10", 2017)
-            )
-        )
+    fun naturalOrderInsideASection() {
+        val sections = homeSections(listOf(ownSpace("Povoense - Sub 11", "povoense - Sub 9", "CF Santa Iria - Sub 9")))
         assertEquals(
-            listOf(SpaceClub("CF Santa Iria", "/age-groups/b/logo/1.png"), SpaceClub("Povoense", "/age-groups/c/logo/2.png")),
-            clubsOf(space)
+            listOf("CF Santa Iria - Sub 9", "povoense - Sub 9", "Povoense - Sub 11"),
+            sections.own.map { it.item.ageGroup.name }
         )
+    }
+
+    @Test
+    fun lockedLastInItsSection() {
+        val sections = homeSections(listOf(ownSpace("A Sub 9", "Z Sub 9", locked = setOf("A Sub 9"))))
+        assertEquals(listOf("Z Sub 9", "A Sub 9"), sections.own.map { it.item.ageGroup.name })
+    }
+
+    @Test
+    fun ownerWithNoAgeGroupsIsNotANewcomer() {
+        val owner = loaded(ownSpace())
+        assertFalse(owner.isNewcomer)
+        assertTrue(owner.ownerWithoutAgeGroups)
+        assertTrue(owner.showsFab)
+
+        val nobody = loaded()
+        assertTrue(nobody.isNewcomer)
+        assertFalse(nobody.showsFab)
+    }
+
+    @Test
+    fun olderServerWithoutItems() {
+        val older = SpaceAgeGroups(
+            mine, isOwner = true, plan = SpacePlan("FREE"),
+            ageGroups = listOf(named("ag-1", "mine", "Sub 9")), lockedAgeGroupIds = listOf("ag-1")
+        )
+        val card = homeSections(listOf(older)).own.single()
+        assertTrue(card.item.teams.isEmpty())
+        assertNull(card.item.nextMatch)
+        assertTrue(card.item.locked)
+    }
+
+    @Test
+    fun emptyMembershipIsIgnored() {
+        assertTrue(loaded(sharedSpace()).isNewcomer)
+    }
+
+    @Test
+    fun newIdsAreMarked() {
+        val sections = homeSections(listOf(ownSpace("ag-1", "ag-2")), setOf("ag-1"))
+        assertEquals(listOf(true, false), sections.own.map { it.isNew })
+    }
+
+    @Test
+    fun namesCompareNumbersAsNumbers() {
+        val sorted = listOf("Sub 11", "sub 9", "Sub 10").sortedWith(ageGroupNameOrder())
+        assertEquals(listOf("sub 9", "Sub 10", "Sub 11"), sorted)
     }
 
     @Test

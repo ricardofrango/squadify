@@ -54,19 +54,15 @@ class CoachHomeViewModel(
         if (showLoading) _state.value = CoachHomeUiState.Loading
         _state.value = try {
             val spaces = getSpacesUseCase()
-            // Their name, for their space before it exists; best effort.
-            val userName = if (spaces.none { it.isOwner }) {
-                try {
-                    getCurrentUserUseCase().let { "${it.firstName} ${it.lastName}".trim() }.ifEmpty { null }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
-            } else {
+            // The coach themselves, for the welcome and the menu; best effort.
+            val user = try {
+                getCurrentUserUseCase().let { HomeUser(it.firstName, "${it.firstName} ${it.lastName}".trim(), it.email) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 null
             }
-            CoachHomeUiState.Loaded.of(spaces, userName)
+            CoachHomeUiState.Loaded(homeSections(spaces), spaces.firstOrNull { it.isOwner }, user)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

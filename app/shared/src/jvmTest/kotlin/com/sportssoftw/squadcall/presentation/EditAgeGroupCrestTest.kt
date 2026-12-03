@@ -68,6 +68,7 @@ class EditAgeGroupCrestTest {
             uploads += bytes
             return "/age-groups/ag1/logo/new.png"
         }
+        override suspend fun leaveAgeGroup(ageGroupId: String, currentPassword: String) = error("not used")
         override suspend fun deleteAgeGroupLogo(ageGroupId: String) { deletes++ }
         override suspend fun createAgeGroups(request: CreateAgeGroupsRequest): List<AgeGroup> = error("not used")
         override suspend fun deleteAgeGroup(ageGroupId: String) = error("not used")
