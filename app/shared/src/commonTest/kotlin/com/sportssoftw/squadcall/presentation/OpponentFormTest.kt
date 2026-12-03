@@ -3,7 +3,7 @@ package com.sportssoftw.squadcall.presentation
 import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentForm
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentFormUiState
-import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentLogoDraft
+import com.sportssoftw.squadcall.presentation.ui.components.LogoDraft
 import com.sportssoftw.squadcall.presentation.ui.opponents.isDuplicateOpponentName
 import com.sportssoftw.squadcall.presentation.ui.opponents.toCreateRequest
 import com.sportssoftw.squadcall.presentation.ui.opponents.toForm
@@ -65,7 +65,7 @@ class OpponentFormTest {
     @Test
     fun pickingOrRemovingTheLogoIsEnoughToSave() {
         val form = OpponentForm(name = "CD Mafra")
-        val editing = OpponentFormUiState(form = form, original = form, logo = OpponentLogoDraft("/opponents/o1/logo/a.png"))
+        val editing = OpponentFormUiState(form = form, original = form, logo = LogoDraft("/opponents/o1/logo/a.png"))
         assertFalse(editing.canSubmit)
         assertTrue(editing.copy(logo = editing.logo.pick(byteArrayOf(1))).canSubmit)
         assertTrue(editing.copy(logo = editing.logo.remove()).canSubmit)
@@ -73,7 +73,7 @@ class OpponentFormTest {
 
     @Test
     fun aPickedLogoReplacesTheShownOneAndRemovingItGoesBackToNone() {
-        val current = OpponentLogoDraft("/opponents/o1/logo/a.png")
+        val current = LogoDraft("/opponents/o1/logo/a.png")
         val picked = current.pick(byteArrayOf(1))
         assertNull(picked.shownUrl)
         assertTrue(picked.hasLogo)
@@ -86,7 +86,7 @@ class OpponentFormTest {
 
     @Test
     fun removingAPickedLogoWhenThereWasNoneLeavesNothingToDo() {
-        val draft = OpponentLogoDraft().pick(byteArrayOf(1)).remove()
+        val draft = LogoDraft().pick(byteArrayOf(1)).remove()
         assertFalse(draft.changed)
         assertFalse(draft.hasLogo)
     }

@@ -15,6 +15,10 @@ import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
+import com.sportssoftw.squadcall.presentation.ui.components.ClubCrest
+import com.sportssoftw.squadcall.presentation.ui.components.LogoPickerHeader
+import com.sportssoftw.squadcall.model.ageGroupClubName
+import squadcall.app.shared.generated.resources.edit_age_group_crest_hint
 import com.sportssoftw.squadcall.presentation.ui.theme.ChromeAccent
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
@@ -119,7 +123,9 @@ fun EditAgeGroupScreen(
             onRetry = { viewModel.load(ageGroupId) },
             onChange = { transform -> viewModel.updateForm(transform) },
             onSave = { viewModel.save(ageGroupId) },
-            onDelete = { viewModel.delete(ageGroupId) }
+            onDelete = { viewModel.delete(ageGroupId) },
+            onCrestPicked = viewModel::onCrestPicked,
+            onRemoveCrest = viewModel::onRemoveCrest
         )
     }
 }
@@ -131,7 +137,9 @@ private fun EditAgeGroupContent(
     onRetry: () -> Unit,
     onChange: ((AgeGroupFormFields) -> AgeGroupFormFields) -> Unit,
     onSave: () -> Unit,
-    onDelete: () -> Unit = {}
+    onDelete: () -> Unit = {},
+    onCrestPicked: (ByteArray) -> Unit = {},
+    onRemoveCrest: () -> Unit = {}
 ) {
     val idle = state as? EditAgeGroupUiState.Idle
     var confirmDelete by remember { mutableStateOf(false) }
@@ -171,7 +179,7 @@ private fun EditAgeGroupContent(
         when (state) {
             EditAgeGroupUiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PitchGreen) }
             is EditAgeGroupUiState.Error -> ErrorScreen(title = state.message, body = null, onRetry = onRetry, modifier = modifier)
-            is EditAgeGroupUiState.Idle -> EditAgeGroupForm(state, modifier, onChange, onSave)
+            is EditAgeGroupUiState.Idle -> EditAgeGroupForm(state, modifier, onChange, onSave, onCrestPicked, onRemoveCrest)
         }
     }
     if (confirmDelete && idle != null) {
@@ -192,7 +200,9 @@ private fun EditAgeGroupForm(
     state: EditAgeGroupUiState.Idle,
     modifier: Modifier,
     onChange: ((AgeGroupFormFields) -> AgeGroupFormFields) -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    onCrestPicked: (ByteArray) -> Unit,
+    onRemoveCrest: () -> Unit
 ) {
     val form = state.form
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
@@ -206,6 +216,20 @@ private fun EditAgeGroupForm(
         modifier.verticalScroll(rememberScrollState()).readableWidth().screenContentPadding(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // The coach app: the crest of the club the age group plays for, saved with the form (§57).
+        if (state.showsCrest) {
+            SectionCard(spacing = 16.dp) {
+                LogoPickerHeader(
+                    logo = state.crest,
+                    enabled = !state.isSubmitting && !state.isDeleting,
+                    hint = stringResource(Res.string.edit_age_group_crest_hint),
+                    onLogoPicked = onCrestPicked,
+                    onRemoveLogo = onRemoveCrest
+                ) {
+                    ClubCrest(ageGroupClubName(form.name) ?: form.name.ifBlank { "?" }, state.crest.shownUrl, size = 64.dp, picked = state.crest.picked)
+                }
+            }
+        }
         SectionCard(spacing = 16.dp) {
             AgeGroupSpanTypeField(
                 label = stringResource(Res.string.label_age_group_span_type),

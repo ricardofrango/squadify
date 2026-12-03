@@ -13,6 +13,8 @@ import com.sportssoftw.squadcall.domain.usecase.GetOpponentDetailsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetOpponentListUseCase
 import com.sportssoftw.squadcall.domain.usecase.UpdateOpponentUseCase
 import com.sportssoftw.squadcall.domain.usecase.UploadOpponentLogoUseCase
+import com.sportssoftw.squadcall.presentation.ui.components.LogoDraft
+import com.sportssoftw.squadcall.presentation.ui.components.MAX_LOGO_BYTES
 import com.sportssoftw.squadcall.model.CreateOpponentRequest
 import com.sportssoftw.squadcall.model.OPPONENT_SHORT_NAME_MAX
 import com.sportssoftw.squadcall.model.Opponent
@@ -45,30 +47,12 @@ data class OpponentForm(
     val notes: String = ""
 )
 
-/**
- * The logo on the form: the one the opponent has ([currentUrl], a server path) and what saving will do
- * to it, upload [picked] or delete the current one ([removed]). Saved with the form, after the fields.
- */
-data class OpponentLogoDraft(
-    val currentUrl: String? = null,
-    val picked: ByteArray? = null,
-    val removed: Boolean = false
-) {
-    val changed: Boolean get() = picked != null || removed
-    /** The server logo to show, unless it's been replaced or removed. */
-    val shownUrl: String? get() = currentUrl.takeIf { picked == null && !removed }
-    val hasLogo: Boolean get() = picked != null || shownUrl != null
-
-    fun pick(bytes: ByteArray) = copy(picked = bytes, removed = false)
-    fun remove() = copy(picked = null, removed = currentUrl != null)
-}
-
 data class OpponentFormUiState(
     val clubName: String? = null,
     val form: OpponentForm = OpponentForm(),
     // Edit only: the opponent as loaded, so Save waits for a change. Null when creating.
     val original: OpponentForm? = null,
-    val logo: OpponentLogoDraft = OpponentLogoDraft(),
+    val logo: LogoDraft = LogoDraft(),
     // Edit only: loading the opponent, or that failed.
     val loading: Boolean = false,
     val loadFailed: Boolean = false,
@@ -213,7 +197,7 @@ class OpponentFormViewModel(
             val form = opponent.toForm()
             _state.update {
                 it.copy(
-                    clubName = details.clubName, form = form, original = form, logo = OpponentLogoDraft(opponent.logoUrl), loading = false,
+                    clubName = details.clubName, form = form, original = form, logo = LogoDraft(opponent.logoUrl), loading = false,
                     canDelete = details.canDelete, matchCount = details.matches.size
                 )
             }
@@ -294,7 +278,7 @@ class OpponentFormViewModel(
     }
 
     /** Uploads or removes the logo, as the form says; the opponent with its logo path after that. */
-    private suspend fun saveLogo(opponent: Opponent, logo: OpponentLogoDraft): Opponent {
+    private suspend fun saveLogo(opponent: Opponent, logo: LogoDraft): Opponent {
         val picked = logo.picked
         return when {
             picked != null -> opponent.copy(logoUrl = uploadOpponentLogoUseCase(opponent.id, ageGroupId, picked))
@@ -306,6 +290,3 @@ class OpponentFormViewModel(
         }
     }
 }
-
-// The server's limit (LogoImage.MAX_UPLOAD_BYTES): checked here too, so a big photo isn't sent for nothing.
-private const val MAX_LOGO_BYTES = 5 * 1024 * 1024

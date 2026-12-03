@@ -234,6 +234,8 @@ val domainModule = module {
     factory { DeleteOpponentUseCase(get()) }
     factory { UploadOpponentLogoUseCase(get()) }
     factory { DeleteOpponentLogoUseCase(get()) }
+    factory { UploadAgeGroupLogoUseCase(get()) }
+    factory { DeleteAgeGroupLogoUseCase(get()) }
     factory { UploadUserAvatarUseCase(get()) }
     factory { DeleteUserAvatarUseCase(get()) }
     factory { UploadPlayerPhotoUseCase(get()) }

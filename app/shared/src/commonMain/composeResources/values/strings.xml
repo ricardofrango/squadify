@@ -911,6 +911,8 @@
     <string name="edit_age_group_size_helper">The default for teams created from now on. Existing teams keep theirs; change it in Edit team.</string>
     <string name="edit_age_group_failed">Couldn't save the age group. Try again.</string>
     <string name="edit_age_group_load_failed">Couldn't load this age group.</string>
+    <string name="edit_age_group_crest_hint">The crest of the club this age group plays for.</string>
+    <string name="edit_age_group_crest_failed">Saved, but the crest couldn\'t be saved. Try again.</string>
     <plurals name="edit_age_group_shut_out">
         <item quantity="one">%1$d player in this age group was born before %2$d. Remove them from the pool first, or keep an older birth year.</item>
         <item quantity="other">%1$d players in this age group were born before %2$d. Remove them from the pool first, or keep an older birth year.</item>
