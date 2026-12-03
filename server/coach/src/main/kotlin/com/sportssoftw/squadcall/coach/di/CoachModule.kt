@@ -235,6 +235,7 @@ val coachModule = module {
     single { PublicImageLinks(CoachConfig.publicBaseUrl, CoachConfig.jwtSecret) }
     factory { GetPublicClubLogoUseCase(get(), get(), get()) }
     factory { GetPublicOpponentLogoUseCase(get(), get(), get()) }
+    factory { GetPublicAgeGroupLogoUseCase(get(), get(), get()) }
     factory { GetPublicPlayerPhotoUseCase(get(), get(), get(), get()) }
     // No player or parent accounts: emails given with a player are refused.
     single<PlayerContacts> { PlayerContacts.None }

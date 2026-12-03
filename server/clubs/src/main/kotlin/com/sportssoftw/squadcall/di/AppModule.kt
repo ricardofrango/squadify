@@ -148,6 +148,7 @@ val appModule = module {
     factory { GetPublicClubLogoUseCase(get(), get(), get()) }
     single { PublicImageLinks(ServerConfig.publicBaseUrl, ServerConfig.jwtSecret) }
     factory { GetPublicOpponentLogoUseCase(get(), get(), get()) }
+    factory { GetPublicAgeGroupLogoUseCase(get(), get(), get()) }
     factory { GetPublicPlayerPhotoUseCase(get(), get(), get(), get()) }
     factory { UploadOpponentLogoUseCase(get(), get(), get(), get(), get()) }
     factory { DeleteOpponentLogoUseCase(get(), get(), get(), get(), get()) }
