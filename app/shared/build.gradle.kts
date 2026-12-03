@@ -27,7 +27,12 @@ kotlin {
     
     android {
        namespace = "com.sportssoftw.squadcall.app.shared"
-       compileSdk = libs.versions.android.compileSdk.get().toInt()
+       // Android 37.1 (a minor SDK): Compose 1.13 needs it.
+       compileSdk {
+           version = release(libs.versions.android.compileSdk.get().toInt()) {
+               minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+           }
+       }
        minSdk = libs.versions.android.minSdk.get().toInt()
     
        compilerOptions {
