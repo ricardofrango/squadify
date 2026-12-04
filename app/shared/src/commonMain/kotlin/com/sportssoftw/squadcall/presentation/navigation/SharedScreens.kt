@@ -619,6 +619,8 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
             matchId = screen.matchId,
             onNavigateBack = { navigator.popBackStack() },
             onEnterLiveMatch = { matchId -> navigator.navigate(Screen.LiveMatch(matchId)) },
+            // Closing the call-up there flags this entry, which reloads it (refreshOnReturn).
+            onOpenCallUp = { matchId -> navigator.navigate(Screen.CallUp(matchId)) },
             onOpenReport = { matchId, edit -> navigator.navigate(Screen.MatchReport(matchId, edit)) },
             onOpenRecord = { matchId -> navigator.navigate(Screen.MatchRecord(matchId)) },
             onOpenPlayer = { playerId, seasonId -> navigator.navigate(Screen.PlayerDetails(playerId, seasonId = seasonId)) },

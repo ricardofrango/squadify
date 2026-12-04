@@ -6,15 +6,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.domain.usecase.DeleteMatchUseCase
 import com.sportssoftw.squadcall.domain.usecase.ViewMatchDetailsUseCase
-import com.sportssoftw.squadcall.domain.usecase.ManageCallUpsUseCase
 import com.sportssoftw.squadcall.domain.usecase.UpdateMatchUseCase
 import com.sportssoftw.squadcall.model.MatchStatus
-import com.sportssoftw.squadcall.model.Player
 import com.sportssoftw.squadcall.model.UpdateMatchRequest
 import com.sportssoftw.squadcall.presentation.errorMessage
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.msg_failed_to_load_match
-import squadcall.app.shared.generated.resources.msg_callup_save_failed
 import squadcall.app.shared.generated.resources.msg_match_change_failed
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,8 +25,7 @@ import kotlinx.coroutines.launch
 class MatchDetailsViewModel(
     private val getMatchDetailsUseCase: ViewMatchDetailsUseCase,
     private val updateMatchUseCase: UpdateMatchUseCase,
-    private val deleteMatchUseCase: DeleteMatchUseCase,
-    private val manageCallUpsUseCase: ManageCallUpsUseCase
+    private val deleteMatchUseCase: DeleteMatchUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<MatchDetailsUiState>(MatchDetailsUiState.Loading)
@@ -47,8 +43,8 @@ class MatchDetailsViewModel(
     val refreshFailed: SharedFlow<Unit> = _refreshFailed.asSharedFlow()
 
     /**
-     * Pull-to-refresh: the match again with the screen left as it is (and a call-up being picked kept,
-     * as on return). If it has kicked off meanwhile, on to the live game. A failure keeps what's shown.
+     * Pull-to-refresh: the match again with the screen left as it is. If it has kicked off meanwhile,
+     * on to the live game. A failure keeps what's shown.
      */
     fun refresh() {
         if (_state.value !is MatchDetailsUiState.Idle || _isRefreshing.value) return
@@ -60,8 +56,7 @@ class MatchDetailsViewModel(
                     _navEvent.emit(MatchDetailsNavEvent.RedirectToLiveMatch(matchId))
                 } else {
                     _state.update { current ->
-                        val previous = current as? MatchDetailsUiState.Idle ?: return@update current
-                        MatchDetailsUiState.Idle(details = details, sort = previous.sort).keepingDraftOf(previous)
+                        if (current is MatchDetailsUiState.Idle) MatchDetailsUiState.Idle(details = details) else current
                     }
                 }
             } catch (e: CancellationException) {
@@ -88,11 +83,7 @@ class MatchDetailsViewModel(
                     _navEvent.emit(MatchDetailsNavEvent.RedirectToLiveMatch(matchId))
                     return@launch
                 }
-                _state.update { current ->
-                    val previous = current as? MatchDetailsUiState.Idle
-                    MatchDetailsUiState.Idle(details = details, sort = previous?.sort ?: CallUpSort.POSITION)
-                        .keepingDraftOf(previous)
-                }
+                _state.update { MatchDetailsUiState.Idle(details = details) }
             } catch (e: Exception) {
                 val message = errorMessage(e, Res.string.msg_failed_to_load_match)
                 _state.update { MatchDetailsUiState.Error(message) }
@@ -100,39 +91,7 @@ class MatchDetailsViewModel(
         }
     }
 
-    fun onSortSelected(sort: CallUpSort) = updateIdle { it.copy(sort = sort) }
-
     fun clearTransientError() = updateIdle { it.copy(transientError = null) }
-
-    /** Adds a player to the call-up on screen; nothing is sent until [onSaveCallUp]. */
-    fun onAddToCallUp(player: Player) = updateIdle {
-        if (it.details.canManageCallUps) it.copy(selectedIds = it.selectedIds + player.id, transientError = null) else it
-    }
-
-    /** Takes a player off the call-up on screen; nothing is sent until [onSaveCallUp]. */
-    fun onRemoveFromCallUp(player: Player) = updateIdle {
-        if (it.details.canManageCallUps) it.copy(selectedIds = it.selectedIds - player.id, transientError = null) else it
-    }
-
-    /**
-     * Sends the call-up on screen (the server replaces the saved one with it), then reloads, which
-     * makes it the saved call-up. If it fails, the draft stays on screen with the error, to try again.
-     */
-    fun onSaveCallUp() {
-        val current = idle() ?: return
-        if (!current.details.canManageCallUps || current.isSavingCallUp) return
-        if (current.selectedIds.size < current.details.minimumCallUp()) return
-        viewModelScope.launch {
-            _state.update { current.copy(isSavingCallUp = true, transientError = null) }
-            try {
-                manageCallUpsUseCase(matchId, current.selectedIds.toList())
-                load(matchId, forceReload = true)
-            } catch (e: Exception) {
-                val message = errorMessage(e, Res.string.msg_callup_save_failed)
-                updateIdle { it.copy(isSavingCallUp = false, transientError = message) }
-            }
-        }
-    }
 
     fun onEditMatch(request: UpdateMatchRequest) {
         val current = idle() ?: return

@@ -59,13 +59,16 @@ fun preKickoffView(
     }
 }
 
+/** The fewest players a call-up needs: the match's team size (how many start). */
+fun MatchDetails.minimumCallUp(): Int = match.teamSize
+
 /**
  * The call-up is closed once it has at least as many players as the game's team size.
  *
  * Saving closes the call-up for now. When parents can see call-ups, a draft mode is needed so they
  * aren't notified of one that is still being built (spec, "Later").
  */
-fun MatchDetails.callUpClosed(): Boolean = callUps.size >= match.teamSize
+fun MatchDetails.callUpClosed(): Boolean = callUps.size >= minimumCallUp()
 
 /**
  * The starting team is saved when every slot of the team size holds a called-up player.

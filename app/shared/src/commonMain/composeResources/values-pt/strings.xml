@@ -1587,6 +1587,13 @@
     <string name="lm_own_goal_mark">(p.b.)</string>
     <string name="lm_final_result">Resultado Final</string>
     <string name="md_no_cards">Sem cartões neste jogo.</string>
+    <!-- The game screen before kickoff -->
+    <string name="md_call_up_count">Convocatória · %1$d</string>
+    <string name="md_no_call_up_yet">Ainda não há convocatória</string>
+    <string name="md_call_up_not_made">A convocatória ainda não foi feita</string>
+    <string name="btn_call_up">Convocar</string>
+    <string name="btn_set_starting_team">Definir equipa inicial</string>
+    <string name="btn_view_starting_team">Ver equipa inicial</string>
     <!-- Match record (after the game) -->
     <string name="title_enter_result">Inserir resultado</string>
     <string name="title_match_record">Editar registo do jogo</string>

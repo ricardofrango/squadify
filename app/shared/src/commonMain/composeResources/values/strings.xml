@@ -1590,6 +1590,13 @@
     <string name="lm_own_goal_mark">(OG)</string>
     <string name="lm_final_result">Final result</string>
     <string name="md_no_cards">No cards in this match.</string>
+    <!-- The game screen before kickoff -->
+    <string name="md_call_up_count">Call-up · %1$d</string>
+    <string name="md_no_call_up_yet">No call-up yet</string>
+    <string name="md_call_up_not_made">The call-up hasn't been made yet</string>
+    <string name="btn_call_up">Call up</string>
+    <string name="btn_set_starting_team">Set starting team</string>
+    <string name="btn_view_starting_team">View starting team</string>
     <!-- Match record (after the game) -->
     <string name="title_enter_result">Enter result</string>
     <string name="title_match_record">Edit match record</string>
