@@ -33,6 +33,14 @@ sealed class CoachHomeUiState {
 }
 
 /**
+ * What Home shows after a reload from [current]: [loaded] when the spaces were read. When they weren't, a reload
+ * that keeps the content ([keepContent]: a pull-to-refresh, or after a change under another screen) leaves what
+ * was on screen; a first load or Retry, or one with nothing to keep, shows the error.
+ */
+fun homeStateAfterReload(current: CoachHomeUiState, loaded: CoachHomeUiState.Loaded?, keepContent: Boolean): CoachHomeUiState =
+    loaded ?: if (keepContent && current is CoachHomeUiState.Loaded) current else CoachHomeUiState.Failed
+
+/**
  * The password step for leaving [ageGroupId], an age group shared with the coach: their password, while it's
  * being done, and why it failed.
  */

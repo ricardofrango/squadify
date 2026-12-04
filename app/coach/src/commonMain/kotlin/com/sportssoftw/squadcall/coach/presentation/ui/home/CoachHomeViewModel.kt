@@ -76,7 +76,7 @@ class CoachHomeViewModel(
 
     private suspend fun reload(showLoading: Boolean) {
         if (showLoading) _state.value = CoachHomeUiState.Loading
-        _state.value = try {
+        val loaded = try {
             val spaces = getSpacesUseCase().also { spaces = it }
             // The coach themselves, for the welcome and the menu; best effort.
             val user = try {
@@ -90,8 +90,10 @@ class CoachHomeViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            CoachHomeUiState.Failed
+            null
         }
+        // A failed pull-to-refresh keeps the content on screen.
+        _state.value = homeStateAfterReload(_state.value, loaded, keepContent = !showLoading)
     }
 
     fun onLeaveAgeGroupOpened(ageGroupId: String) {

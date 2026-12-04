@@ -9,6 +9,7 @@ import com.sportssoftw.squadcall.coach.presentation.ui.home.LeaveAgeGroupDialog
 import com.sportssoftw.squadcall.coach.presentation.ui.home.cardTap
 import com.sportssoftw.squadcall.coach.presentation.ui.home.ageGroupNameOrder
 import com.sportssoftw.squadcall.coach.presentation.ui.home.homeSections
+import com.sportssoftw.squadcall.coach.presentation.ui.home.homeStateAfterReload
 import com.sportssoftw.squadcall.model.SpaceAgeGroup
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.Club
@@ -133,6 +134,20 @@ class CoachHomeTest {
         assertFalse(dialog.canLeave)
         assertTrue(dialog.copy(password = "secret").canLeave)
         assertFalse(dialog.copy(password = "secret", isLeaving = true).canLeave)
+    }
+
+    @Test
+    fun aFailedRefreshKeepsTheContent() {
+        val shown = loaded(ownSpace("Sub 9"))
+        val fresh = loaded(ownSpace("Sub 9", "Sub 11"))
+        // Pull down (or a reload after another screen) that fails: what was there stays.
+        assertEquals(shown, homeStateAfterReload(shown, loaded = null, keepContent = true))
+        // A first load, or Retry, that fails: the error.
+        assertEquals(CoachHomeUiState.Failed, homeStateAfterReload(CoachHomeUiState.Loading, loaded = null, keepContent = false))
+        // Nothing on screen to keep: the error too.
+        assertEquals(CoachHomeUiState.Failed, homeStateAfterReload(CoachHomeUiState.Failed, loaded = null, keepContent = true))
+        // It read: the new content.
+        assertEquals(fresh, homeStateAfterReload(shown, loaded = fresh, keepContent = true))
     }
 
     @Test

@@ -158,8 +158,8 @@
     </plurals>
     <string name="space_details_born">Born in %1$s</string>
     <plurals name="space_details_teams">
-        <item quantity="one">Team %1$s</item>
-        <item quantity="other">Teams %1$s</item>
+        <item quantity="one">%1$d team · %2$s</item>
+        <item quantity="other">%1$d teams · %2$s</item>
     </plurals>
     <string name="space_details_no_teams">No teams yet</string>
     <string name="space_details_next_game">Next game · %1$s · vs %2$s</string>
