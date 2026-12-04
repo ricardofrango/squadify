@@ -439,6 +439,21 @@ fun birthYearsOverlap(startYear: Int, endYear: Int, otherStartYear: Int, otherEn
     endYear <= otherStartYear && otherEndYear <= startYear
 
 /**
+ * A half's default length in minutes, for a new match. Futsal is 20 at every age. Football by the
+ * age the age group's birth year (its `endYear`) reaches in the game's year: Sub-10 to Sub-13 30,
+ * Sub-14 and Sub-15 40, Sub-16 and older 45.
+ */
+fun defaultHalfLengthMinutes(sport: SportType, ageGroupBirthYear: Int, gameYear: Int): Int {
+    if (sport == SportType.FUTSAL) return 20
+    val age = gameYear - ageGroupBirthYear
+    return when {
+        age <= 13 -> 30
+        age <= 15 -> 40
+        else -> 45
+    }
+}
+
+/**
  * The club an age group is named after, its name's part before " - " (the coach app's "Povoense - Sub 11"),
  * or null when it isn't. The coach server lets age groups of different clubs share birth years.
  */
@@ -1006,6 +1021,9 @@ data class Match(
     val type: MatchType? = null,
     // 2 (the default) or 1: a single-period match has no half time -- only full time.
     val halves: Int = 2,
+    // The half length the game was set up with, in minutes; the starting team screen can change it
+    // before kickoff. Null for games created before this existed (kickoff then uses the length it's started with).
+    val plannedHalfLengthMinutes: Int? = null,
     // Set by StartMatchUseCase at kickoff, alongside the starting XI (MatchCallUp.isStarting). Null
     // before kickoff and for matches recorded before this existed.
     val halfLengthMinutes: Int? = null,
@@ -1340,6 +1358,8 @@ data class UpdateMatchRequest(
     val type: MatchType? = null,
     // 1 or 2 (see Match.halves). Only changeable before kickoff.
     val halves: Int? = null,
+    // Minutes a half lasts (Match.plannedHalfLengthMinutes). Only changeable before kickoff; null keeps it.
+    val halfLengthMinutes: Int? = null,
     // Null keeps the match's venue.
     val venue: MatchVenue? = null,
     // One of the club sport's team sizes (Match.teamSize); null keeps it. Only while
@@ -1375,6 +1395,8 @@ data class CreateMatchRequest(
     val type: MatchType,
     // 2 halves unless the match is a single period (Match.halves).
     val halves: Int = 2,
+    // Minutes a half lasts; null takes the default for the sport and the age group (defaultHalfLengthMinutes).
+    val halfLengthMinutes: Int? = null,
     // Required in the app; null only from an app that predates it, taken as HOME.
     val venue: MatchVenue? = null,
     // How many a side (Match.teamSize); null takes the team's (11 for a team without one).

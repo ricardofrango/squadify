@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flow
 import com.sportssoftw.squadcall.domain.service.SocketEvent
 import com.sportssoftw.squadcall.domain.repository.MatchRepository
+import com.sportssoftw.squadcall.domain.usecase.UpdateMatchUseCase
 import com.sportssoftw.squadcall.domain.usecase.AddMatchEventUseCase
 import com.sportssoftw.squadcall.domain.usecase.DeleteMatchEventUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetMatchDetailsUseCase
@@ -135,7 +136,7 @@ class LiveMatchSyncTest {
         GetMatchDetailsUseCase(server), GetMatchEventsUseCase(server), GetMatchScoreUseCase(server), StartMatchUseCase(server),
         UpdateMatchStatusUseCase(server), PauseMatchUseCase(server), ResumeMatchUseCase(server), SetMatchMinuteUseCase(server),
         AddMatchEventUseCase(server), DeleteMatchEventUseCase(server), ObserveLiveMatchUseCase(server), SetMatchLineupUseCase(server),
-        TakeOverLiveMatchUseCase(server)
+        TakeOverLiveMatchUseCase(server), UpdateMatchUseCase(server)
     )
 
     // The view model's own dispatcher: its clock moves only when a test advances it (the reconnect waits).

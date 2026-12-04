@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.stringResource
 import squadcall.app.shared.generated.resources.*
 
 // 45 is the standard 11-a-side half from the older age groups up.
-private val HALF_LENGTH_OPTIONS = listOf(20, 25, 30, 40, 45)
+internal val HALF_LENGTH_OPTIONS = listOf(20, 25, 30, 40, 45)
 
 // The mode pill and the footer's status line: amber while positions are empty, green once saved or full.
 private val EditingAmber = Color(0xFFFFB300)
@@ -102,7 +102,8 @@ internal fun StartingTeamContent(state: LiveMatchUiState.Idle, actions: LiveMatc
     var editRequested by rememberSaveable { mutableStateOf(!complete) }
     // Someone who can't start the game only watches: the mode just says whether the team is complete.
     val mode = startingTeamMode(complete, editRequested && canManage)
-    var halfLength by rememberSaveable { mutableStateOf(30) }
+    // The game's length (set when it was created, or here): changing it saves to the game.
+    val halfLength = details.match.plannedHalfLengthMinutes ?: 30
     var sheet by remember { mutableStateOf<PreKickoffSheet?>(null) }
     var flipped by rememberSaveable { mutableStateOf(false) }
     val editable = canManage && mode == StartingTeamMode.EDITING && !state.isSubmitting
@@ -141,7 +142,7 @@ internal fun StartingTeamContent(state: LiveMatchUiState.Idle, actions: LiveMatc
             error = state.error,
             halfLength = halfLength,
             singlePeriod = details.match.halves == 1,
-            onHalfLength = { halfLength = it },
+            onHalfLength = { actions.onSetHalfLength(it) },
             onSave = { actions.onSaveLineup { editRequested = false } },
             onEdit = { editRequested = true },
             onKickOff = { actions.onKickOff(halfLength) },

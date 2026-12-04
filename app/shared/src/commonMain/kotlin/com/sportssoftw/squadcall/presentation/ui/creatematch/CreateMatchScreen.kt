@@ -32,6 +32,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.presentation.ui.components.HalvesSelector
+import com.sportssoftw.squadcall.presentation.ui.livematch.HALF_LENGTH_OPTIONS
+import com.sportssoftw.squadcall.presentation.ui.livematch.HalfLengthChip
 import com.sportssoftw.squadcall.presentation.ui.components.TeamSizeSelector
 import com.sportssoftw.squadcall.presentation.ui.components.MatchTypeSelector
 import com.sportssoftw.squadcall.model.MatchType
@@ -122,6 +124,7 @@ fun CreateMatchScreen(
             onNotesChange = viewModel::onNotesChange,
             onMatchTypeSelected = viewModel::onMatchTypeSelected,
             onHalvesSelected = viewModel::onHalvesSelected,
+            onHalfLengthSelected = viewModel::onHalfLengthSelected,
             onTeamSizeSelected = viewModel::onTeamSizeSelected,
             onVenueSelected = viewModel::onVenueSelected,
             onSubmit = viewModel::onSubmit
@@ -144,6 +147,7 @@ private fun CreateMatchContent(
     onNotesChange: (String) -> Unit,
     onMatchTypeSelected: (MatchType) -> Unit,
     onHalvesSelected: (Int) -> Unit = {},
+    onHalfLengthSelected: (Int) -> Unit = {},
     onTeamSizeSelected: (Int) -> Unit = {},
     onVenueSelected: (MatchVenue) -> Unit = {},
     onSubmit: () -> Unit
@@ -182,6 +186,7 @@ private fun CreateMatchContent(
                 onNotesChange = onNotesChange,
                 onMatchTypeSelected = onMatchTypeSelected,
                 onHalvesSelected = onHalvesSelected,
+                onHalfLengthSelected = onHalfLengthSelected,
                 onTeamSizeSelected = onTeamSizeSelected,
                 onVenueSelected = onVenueSelected,
                 onSubmit = onSubmit
@@ -202,6 +207,7 @@ private fun CreateMatchForm(
     onNotesChange: (String) -> Unit,
     onMatchTypeSelected: (MatchType) -> Unit,
     onHalvesSelected: (Int) -> Unit = {},
+    onHalfLengthSelected: (Int) -> Unit = {},
     onTeamSizeSelected: (Int) -> Unit = {},
     onVenueSelected: (MatchVenue) -> Unit = {},
     onSubmit: () -> Unit
@@ -260,6 +266,10 @@ private fun CreateMatchForm(
             // ---- Halves (two by default; one is a single period with no half time) ----
             FieldCard(label = stringResource(Res.string.label_halves), required = false) {
                 HalvesSelector(halves = state.halves, onSelected = onHalvesSelected)
+            }
+            // How long a half lasts: the default for the sport and the age group, or the one picked.
+            FieldCard(label = stringResource(if (state.halves == 1) Res.string.st_game_length else Res.string.st_half_length), required = false) {
+                HalfLengthChip(state.halfLength ?: state.defaultHalfLength, HALF_LENGTH_OPTIONS, enabled = true, onPick = onHalfLengthSelected)
             }
 
             // ---- Format: the team's own count until changed (a 9-a-side team playing 7-a-side) ----

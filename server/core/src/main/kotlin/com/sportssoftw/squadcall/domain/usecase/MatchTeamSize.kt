@@ -9,3 +9,10 @@ internal fun requireMatchTeamSize(teamSize: Int, club: Club) {
         throw ValidationException("Team size $teamSize is not valid for ${club.sport}")
     }
 }
+
+/** A half's length in minutes: a real game's, from a short futsal half to a long senior one. */
+internal fun requireHalfLengthMinutes(minutes: Int) {
+    if (minutes !in 1..60) {
+        throw ValidationException("A half lasts 1 to 60 minutes")
+    }
+}

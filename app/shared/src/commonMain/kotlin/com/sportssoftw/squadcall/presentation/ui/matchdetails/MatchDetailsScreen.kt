@@ -500,6 +500,9 @@ internal fun DetailsCard(details: MatchDetails, onSetType: (() -> Unit)?) {
             // The format is how many a side this match is played: 5x5, 7x7, 9x9, 11x11.
             DetailRow(stringResource(Res.string.label_match_format), stringResource(Res.string.match_format_value, details.match.teamSize))
             DetailRow(stringResource(Res.string.label_match_date), longDateLabel(m.dateTime.toLocalDateTime(TimeZone.currentSystemDefault()).date))
+            m.plannedHalfLengthMinutes?.let { minutes ->
+                DetailRow(stringResource(Res.string.st_half_length), stringResource(Res.string.label_half_length_minutes, minutes))
+            }
             DetailRow(stringResource(Res.string.label_match_kickoff), timeLabel(m.dateTime))
             DetailRow(
                 stringResource(Res.string.label_match_location),

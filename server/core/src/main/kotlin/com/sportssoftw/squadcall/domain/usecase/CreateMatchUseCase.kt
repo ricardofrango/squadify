@@ -2,6 +2,7 @@ package com.sportssoftw.squadcall.domain.usecase
 
 import com.sportssoftw.squadcall.domain.access.AccessPolicy
 import com.sportssoftw.squadcall.domain.access.GameScope
+import com.sportssoftw.squadcall.domain.repository.AgeGroupRepository
 import com.sportssoftw.squadcall.domain.repository.ClubRepository
 import com.sportssoftw.squadcall.domain.repository.MatchRepository
 import com.sportssoftw.squadcall.domain.repository.OpponentRepository
@@ -12,6 +13,8 @@ import com.sportssoftw.squadcall.exception.ForbiddenException
 import com.sportssoftw.squadcall.exception.NotFoundException
 import com.sportssoftw.squadcall.exception.ValidationException
 import com.sportssoftw.squadcall.model.*
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.uuid.Uuid
 
 class CreateMatchUseCase(
@@ -22,7 +25,8 @@ class CreateMatchUseCase(
     private val notifyMatchEventUseCase: NotifyMatchEventUseCase,
     private val clubMatchesBus: ClubMatchesBus,
     private val transactionManager: TransactionManager,
-    private val clubRepository: ClubRepository
+    private val clubRepository: ClubRepository,
+    private val ageGroupRepository: AgeGroupRepository
 ) {
     suspend operator fun invoke(
         userId: String,
@@ -48,6 +52,11 @@ class CreateMatchUseCase(
             val club = clubRepository.getClubById(team.clubId) ?: throw NotFoundException("Club not found")
             // The team's count unless another is picked; kept on the match from now on.
             val teamSize = request.teamSize?.also { size -> requireMatchTeamSize(size, club) } ?: team.teamSize ?: 11
+            // Unless picked: the default for the sport and the team's age group, in the game's year.
+            val halfLength = request.halfLengthMinutes?.also { requireHalfLengthMinutes(it) } ?: run {
+                val ageGroup = ageGroupRepository.getAgeGroupById(team.ageGroupId) ?: throw NotFoundException("Age group not found")
+                defaultHalfLengthMinutes(club.sport, ageGroup.endYear, request.dateTime.toLocalDateTime(TimeZone.UTC).year)
+            }
 
             val match = Match(
                 id = Uuid.random().toString(),
@@ -60,6 +69,7 @@ class CreateMatchUseCase(
                 notes = request.notes,
                 type = request.type,
                 halves = request.halves,
+                plannedHalfLengthMinutes = halfLength,
                 venue = request.venue ?: MatchVenue.HOME,
                 teamSize = teamSize,
                 // The club's sport, kept on the match (V33).

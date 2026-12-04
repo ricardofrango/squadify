@@ -10,6 +10,7 @@ import com.sportssoftw.squadcall.domain.usecase.GetOpponentsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetTeamDetailsUseCase
 import com.sportssoftw.squadcall.model.CreateMatchRequest
 import com.sportssoftw.squadcall.model.MatchType
+import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.model.Team
 import com.sportssoftw.squadcall.presentation.errorMessage
 import squadcall.app.shared.generated.resources.Res
@@ -59,7 +60,9 @@ class CreateMatchViewModel(
         val teams: List<Team>,
         val teamFixed: Boolean,
         val clubLocation: String?,
-        val teamSizes: List<Int>
+        val teamSizes: List<Int>,
+        val sport: SportType,
+        val ageGroupBirthYear: Int
     )
 
     fun load(ageGroupId: String?, teamId: String?) {
@@ -70,10 +73,10 @@ class CreateMatchViewModel(
             try {
                 val ctx = when {
                     teamId != null -> getTeamDetailsUseCase(teamId).let { d ->
-                        Context(d.club.id, d.club.name, d.ageGroup.id, d.ageGroup.name, d.season.name, listOf(d.team), teamFixed = true, clubLocation = d.club.stadiumLocation ?: d.club.address, teamSizes = d.club.sport.teamSizes)
+                        Context(d.club.id, d.club.name, d.ageGroup.id, d.ageGroup.name, d.season.name, listOf(d.team), teamFixed = true, clubLocation = d.club.stadiumLocation ?: d.club.address, teamSizes = d.club.sport.teamSizes, sport = d.club.sport, ageGroupBirthYear = d.ageGroup.endYear)
                     }
                     ageGroupId != null -> getAgeGroupDetailsUseCase(ageGroupId).let { d ->
-                        Context(d.club.id, d.club.name, d.ageGroup.id, d.ageGroup.name, d.season.name, d.teams, teamFixed = false, clubLocation = d.club.stadiumLocation ?: d.club.address, teamSizes = d.club.sport.teamSizes)
+                        Context(d.club.id, d.club.name, d.ageGroup.id, d.ageGroup.name, d.season.name, d.teams, teamFixed = false, clubLocation = d.club.stadiumLocation ?: d.club.address, teamSizes = d.club.sport.teamSizes, sport = d.club.sport, ageGroupBirthYear = d.ageGroup.endYear)
                     }
                     else -> {
                         _state.update { CreateMatchUiState.Error(getString(Res.string.msg_failed_to_load_match_form)) }
@@ -97,6 +100,8 @@ class CreateMatchViewModel(
                         teams = ctx.teams,
                         selectedTeamId = selected?.id,
                         teamSizeOptions = ctx.teamSizes,
+                        sport = ctx.sport,
+                        ageGroupBirthYear = ctx.ageGroupBirthYear,
                         teamSize = selected?.let { it.teamSize ?: 11 },
                         opponents = opponents,
                         clubLocation = ctx.clubLocation,
@@ -152,6 +157,8 @@ class CreateMatchViewModel(
 
     fun onHalvesSelected(halves: Int) = updateIdle { it.copy(halves = halves) }
 
+    fun onHalfLengthSelected(minutes: Int) = updateIdle { it.copy(halfLength = minutes) }
+
     fun onDateChange(date: LocalDate) = updateIdle { it.copy(date = date) }
 
     fun onTimeChange(time: LocalTime) = updateIdle { it.copy(time = time) }
@@ -190,6 +197,7 @@ class CreateMatchViewModel(
                         notes = current.notes.trim().ifBlank { null },
                         type = matchType,
                         halves = current.halves,
+                        halfLengthMinutes = current.halfLength ?: current.defaultHalfLength,
                         venue = current.venue,
                         teamSize = current.teamSize
                     )

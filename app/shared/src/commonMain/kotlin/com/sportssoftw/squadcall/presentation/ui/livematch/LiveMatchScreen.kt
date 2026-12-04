@@ -1239,6 +1239,7 @@ private object PreviewLiveMatchActions : LiveMatchActions {
     override fun onFullTime() {}
     override fun onHalfTime() {}
     override fun onKickOff(halfLengthMinutes: Int) {}
+    override fun onSetHalfLength(minutes: Int) {}
     override fun onSetLineup(formation: String, slots: Map<Int, String>, teamSize: Int?) {}
     override fun onSaveLineup(onSaved: () -> Unit) {}
     override fun onLogEvent(type: EventType, playerId: String, minute: Int) {}

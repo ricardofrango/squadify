@@ -1725,4 +1725,5 @@
     <string name="st_edit">Edit</string>
     <string name="st_half_length">Half length</string>
     <string name="st_game_length">Game length</string>
+    <string name="label_half_length_minutes">%1$d min</string>
 </resources>
