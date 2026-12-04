@@ -433,18 +433,13 @@ private fun PlayerRow(row: CallUpTableRow, checked: Boolean, showRanking: Boolea
             PlayerBadge(player.photoUrl, player.shirtNumber, photoSize = 30.dp)
             Spacer(Modifier.width(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // First name on one line, last name on the next: the name column is narrow on a phone.
-                Column {
-                    listOf(player.firstName, player.lastName).filter { it.isNotBlank() }.forEach { part ->
-                        Text(
-                            part,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 17.sp),
-                            color = DeepCarbon,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                Text(
+                    "${player.firstName} ${player.lastName}",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                    color = DeepCarbon,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 if (row.starter) StarterTag()
             }
         }
