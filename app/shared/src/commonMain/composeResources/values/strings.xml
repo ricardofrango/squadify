@@ -1689,4 +1689,20 @@
     <string name="msg_leave_age_group_wrong_password">Wrong password.</string>
     <string name="leave_age_group_password">Your password</string>
     <string name="msg_leave_age_group_failed">Couldn't leave the age group. Check your connection and try again.</string>
+    <!-- The call-up screen -->
+    <string name="cu_title">Call-up</string>
+    <string name="cu_player">Player</string>
+    <string name="cu_ranking">Ranking</string>
+    <string name="cu_period">Period</string>
+    <string name="cu_period_hint">The ranking is the final ranking of this period's games and trainings.</string>
+    <string name="cu_last_7_days">Last 7 days</string>
+    <string name="cu_last_month">Last month</string>
+    <string name="cu_this_season">This season</string>
+    <string name="cu_custom">Custom</string>
+    <string name="cu_starter_tag">Starting team</string>
+    <string name="cu_count">%1$d called up · minimum %2$d</string>
+    <string name="cu_close">Close call-up</string>
+    <string name="cu_close_title">Close the call-up?</string>
+    <string name="cu_starter_leaving_one">%1$s is in the starting team. Leaving the call-up empties their position.</string>
+    <string name="cu_starter_leaving_many">%1$d players are in the starting team. Leaving the call-up empties their positions.</string>
 </resources>

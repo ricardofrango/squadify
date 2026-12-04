@@ -1686,4 +1686,20 @@
     <string name="msg_leave_age_group_wrong_password">Palavra-passe errada.</string>
     <string name="leave_age_group_password">A tua palavra-passe</string>
     <string name="msg_leave_age_group_failed">Não foi possível sair do escalão. Verifica a ligação e tenta outra vez.</string>
+    <!-- The call-up screen -->
+    <string name="cu_title">Convocatória</string>
+    <string name="cu_player">Jogador</string>
+    <string name="cu_ranking">Ranking</string>
+    <string name="cu_period">Período</string>
+    <string name="cu_period_hint">O ranking é a classificação final dos jogos e treinos deste período.</string>
+    <string name="cu_last_7_days">Últimos 7 dias</string>
+    <string name="cu_last_month">Último mês</string>
+    <string name="cu_this_season">Esta época</string>
+    <string name="cu_custom">Personalizado</string>
+    <string name="cu_starter_tag">Equipa inicial</string>
+    <string name="cu_count">%1$d convocados · mínimo %2$d</string>
+    <string name="cu_close">Fechar convocatória</string>
+    <string name="cu_close_title">Fechar convocatória?</string>
+    <string name="cu_starter_leaving_one">%1$s está na equipa inicial. Ao sair da convocatória, a posição fica vazia.</string>
+    <string name="cu_starter_leaving_many">%1$d jogadores estão na equipa inicial. Ao saírem da convocatória, as posições ficam vazias.</string>
 </resources>
