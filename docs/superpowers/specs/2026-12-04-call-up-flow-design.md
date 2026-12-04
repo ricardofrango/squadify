@@ -45,7 +45,7 @@ what the person may do.
 
 Closing the call-up, also decided: **saving it closes it** (option A). The alternative, a draft kept on
 the server and a separate "publish" step, needs a new state on both servers and isn't needed while
-parents can't be told about call-ups.
+parents aren't notified of call-ups.
 
 ## States, from existing data
 
@@ -148,8 +148,10 @@ Two modes. Only people who can start the game reach it before kickoff.
 
 ## Later (to note in the same PR)
 
-When parents can see call-ups (REQUIREMENTS "Parent/Player Notifications", not started), the call-up
-needs a **draft mode**: saved on the server but not yet published, so parents aren't notified of a
+In the clubs app, players and parents who can open a game already see its call-up once it's closed
+(saved with at least the game's team size): view-only people see the call-up once it's done. The
+**draft mode** matters when parents are *notified* of call-ups (REQUIREMENTS "Parent/Player
+Notifications", not started): saved on the server but not yet published, so they aren't told about a
 call-up still being built. Today saving closes it. The build adds this note to REQUIREMENTS (under
 the parent notifications item), to TECHNICAL_DECISIONS, and as a comment by the "closed" rule in the
 code.

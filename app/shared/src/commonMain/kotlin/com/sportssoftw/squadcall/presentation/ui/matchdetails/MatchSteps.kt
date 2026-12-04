@@ -65,8 +65,9 @@ fun MatchDetails.minimumCallUp(): Int = match.teamSize
 /**
  * The call-up is closed once it has at least as many players as the game's team size.
  *
- * Saving closes the call-up for now. When parents can see call-ups, a draft mode is needed so they
- * aren't notified of one that is still being built (spec, "Later").
+ * Saving closes the call-up for now, and a closed call-up is shown to everyone who can open the game
+ * (in the clubs app, players and parents too). When parents are notified of call-ups, a draft mode is
+ * needed so they aren't told about one that is still being built (spec, "Later").
  */
 fun MatchDetails.callUpClosed(): Boolean = callUps.size >= minimumCallUp()
 
