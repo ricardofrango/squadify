@@ -263,7 +263,8 @@ private fun MatchDetailsContent(
                     state = uiState,
                     modifier = Modifier.fillMaxSize(),
                     onEditMatch = onEditMatch,
-                    onOpenCallUp = onOpenCallUp
+                    onOpenCallUp = onOpenCallUp,
+                    onOpenPlayer = { playerId -> onOpenPlayer(playerId, uiState.details.season.id) }
                 )
             }
         }
@@ -377,7 +378,8 @@ private fun MatchBody(
     state: MatchDetailsUiState.Idle,
     modifier: Modifier,
     onEditMatch: (UpdateMatchRequest) -> Unit,
-    onOpenCallUp: () -> Unit
+    onOpenCallUp: () -> Unit,
+    onOpenPlayer: (playerId: String) -> Unit
 ) {
     val details = state.details
     val view = details.preKickoffView()
@@ -409,12 +411,12 @@ private fun MatchBody(
                         DetailsSection(details, first, onSetType)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CallUpSection(details, view, first, onOpenCallUp)
+                        CallUpSection(details, view, first, onOpenCallUp, onOpenPlayer)
                     }
                 }
             } else {
                 DetailsSection(details, first, onSetType)
-                CallUpSection(details, view, first = false, onOpenCallUp = onOpenCallUp)
+                CallUpSection(details, view, first = false, onOpenCallUp = onOpenCallUp, onOpenPlayer = onOpenPlayer)
             }
         }
     }
@@ -442,10 +444,11 @@ private fun DetailsSection(details: MatchDetails, first: Boolean, onEdit: (() ->
 
 /**
  * The call-up before kickoff, by [view]'s section: nothing, a message while it isn't closed, or its
- * players read-only, with Edit in the header for whoever can call players up.
+ * players read-only, with Edit in the header for whoever can call players up. A player opens their
+ * details (on the match's season); what the person may see there is the server's answer.
  */
 @Composable
-private fun CallUpSection(details: MatchDetails, view: PreKickoffView, first: Boolean, onOpenCallUp: () -> Unit) {
+private fun CallUpSection(details: MatchDetails, view: PreKickoffView, first: Boolean, onOpenCallUp: () -> Unit, onOpenPlayer: (playerId: String) -> Unit) {
     when (view.section) {
         PreKickoffSection.NONE -> Unit
         PreKickoffSection.NO_CALL_UP_YET, PreKickoffSection.CALL_UP_NOT_MADE -> {
@@ -464,7 +467,7 @@ private fun CallUpSection(details: MatchDetails, view: PreKickoffView, first: Bo
             SectionCard(contentPadding = PaddingValues(0.dp)) {
                 players.forEachIndexed { index, player ->
                     if (index > 0) HorizontalDivider(color = CarbonGray.copy(alpha = 0.1f))
-                    CalledUpRow(player)
+                    CalledUpRow(player) { onOpenPlayer(player.id) }
                 }
             }
         }
@@ -542,10 +545,10 @@ private fun TypeRow(type: MatchType?, onSetType: (() -> Unit)?) {
     }
 }
 
-/** A called-up player, read-only: the badge, the name and the position. */
+/** A called-up player: the badge, the name and the position; tapped, their details. */
 @Composable
-private fun CalledUpRow(player: Player) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun CalledUpRow(player: Player, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         PlayerBadge(player.photoUrl, player.shirtNumber)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -554,6 +557,7 @@ private fun CalledUpRow(player: Player) {
                 Text(stringResource(it.labelRes()), style = MaterialTheme.typography.bodySmall, color = DeepCarbon.copy(alpha = 0.55f))
             }
         }
+        Icon(painterResource(Res.drawable.ic_chevron_right), contentDescription = null, tint = DeepCarbon.copy(alpha = 0.3f), modifier = Modifier.size(20.dp))
     }
 }
 
