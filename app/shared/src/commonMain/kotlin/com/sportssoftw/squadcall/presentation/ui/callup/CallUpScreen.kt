@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -327,7 +328,9 @@ private fun positionLabel(position: PlayerPosition?): String =
 // ---- Table ----
 
 private val WideMaxWidth = 808.dp
-private val CheckColumnWidth = 52.dp
+// The tick box column: 15dp before the box, and half that after it, so the name gets the room.
+private val CheckBoxSize = 22.dp
+private val CheckColumnPadding = PaddingValues(start = 15.dp, end = 7.5.dp)
 private val HeaderHeight = 44.dp
 private val RowMinHeight = 56.dp
 private val TableBorder = Color(0xFFE0E0E0)
@@ -357,7 +360,7 @@ private fun CallUpTable(
     else Modifier.background(Color.White).topAndBottomBorder()
     Column(modifier.fillMaxWidth().then(frame)) {
         Row(Modifier.fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(CheckColumnWidth), contentAlignment = Alignment.Center) {
+            Box(Modifier.padding(CheckColumnPadding).width(CheckBoxSize), contentAlignment = Alignment.Center) {
                 Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Color(0xFF757575), modifier = Modifier.size(16.dp))
             }
             HeaderCell(stringResource(Res.string.cu_player), CallUpColumn.NAME, state.order, onColumnTapped, Modifier.weight(1f))
@@ -419,10 +422,10 @@ private fun PlayerRow(row: CallUpTableRow, checked: Boolean, showRanking: Boolea
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() }),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.width(CheckColumnWidth), contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(CheckColumnPadding).width(CheckBoxSize), contentAlignment = Alignment.Center) {
             val boxShape = RoundedCornerShape(6.dp)
             Box(
-                Modifier.size(22.dp).background(if (checked) PitchGreen else Color.White, boxShape).border(2.dp, if (checked) PitchGreen else UncheckedBox, boxShape),
+                Modifier.size(CheckBoxSize).background(if (checked) PitchGreen else Color.White, boxShape).border(2.dp, if (checked) PitchGreen else UncheckedBox, boxShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (checked) Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
