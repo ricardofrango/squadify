@@ -1740,10 +1740,28 @@ graph TD
     P --> Z
 ```
 
+**In the app** (the call-up flow, `TECHNICAL_DECISIONS.md` §90): Convocar (or Editar) opens the call-up screen, and "Fechar convocatória" is the one request to this endpoint. Saving closes the call-up, then the game screen reloads.
+
+```mermaid
+graph TD
+    A[Game screen: Convocar / Editar] --> B[Call-up screen: tick players, filter, sort]
+    B --> C{"Unticks a player in the saved starting team?"}
+    C -- Yes --> D["Confirmation: their position will be empty"]
+    D -- Voltar --> B
+    D -- Fechar convocatória --> E
+    C -- No --> E["Fechar convocatória: this endpoint, the full list"]
+    E --> F["Repository replaces the call-up rows: a player left out loses their row, and their pitch_slot with it"]
+    F --> G["Closed = saved call-up has at least the team size"]
+    G --> H[Back to the game screen, reloaded]
+    H --> I{"Every slot 0 until teamSize filled?"}
+    I -- No --> J["Definir equipa inicial (a removed starter's position is empty)"]
+    I -- Yes --> K["Ver equipa inicial"]
+```
+
 The same single write handles both adding and removing -- the client sends the full desired list (current call-ups minus/plus one player) and the repository diffs it against what's stored (§7.2's Exposed implementation). `MatchDetailsScreen`'s call-up editor is one list of every candidate (the call-up and the pool); a tap selects or unselects a player, changing the draft (`MatchDetailsViewModel.onAddToCallUp`/`onRemoveFromCallUp`), and "Save call-up" sends the list to this one endpoint (`TECHNICAL_DECISIONS.md` §62). A disabled player (§5.3b) can't be newly called up; one already in the list (e.g. a played match's) can stay.
 
 
-**In the app** (Match details): the call-up is built on screen and sent in one call by "Save call-up". There's no request per added or removed player any more, so a failed save leaves the draft in place with an error. The app asks for at least the team's size (11 without one) before saving; the server doesn't check it here, only at kickoff. See `TECHNICAL_DECISIONS.md` §62.
+**Before the call-up flow** (superseded by the flowchart above; Match details): the call-up was built on screen and sent in one call by "Save call-up". There's no request per added or removed player any more, so a failed save leaves the draft in place with an error. The app asks for at least the team's size (11 without one) before saving; the server doesn't check it here, only at kickoff. See `TECHNICAL_DECISIONS.md` §62.
 ### 7.2b Delete Match (`DeleteMatchUseCase`)
 
 ```mermaid

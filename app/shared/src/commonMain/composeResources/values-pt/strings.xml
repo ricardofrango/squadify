@@ -364,9 +364,7 @@
     <string name="label_match_directions">Direções</string>
     <string name="label_call_up">Convocatória</string>
     <string name="label_callup_summary">%1$d/%2$d convocados</string>
-    <string name="msg_squad_hint">%1$d convocados — costuma alinhar %2$d.</string>
     <string name="msg_no_callups">Ainda ninguém foi convocado.</string>
-    <string name="btn_start_match">Iniciar jogo</string>
     <string name="btn_enter_live_match">Entrar no jogo ao vivo</string>
     <string name="title_live_match">Jogo ao vivo</string>
 
@@ -374,9 +372,9 @@
     <string name="msg_live_match_action_failed">Ocorreu um erro. Por favor, tente novamente.</string>
     <string name="msg_live_match_read_only">Pode acompanhar aqui, mas só um treinador ou membro da equipa técnica pode iniciar o jogo, registar eventos ou gerir o cronómetro.</string>
     <string name="label_half_length">Duração da parte</string>
-    <string name="label_starting_xi">Onze inicial</string>
+    <string name="label_starting_xi">Equipa inicial</string>
     <string name="label_bench">Suplentes</string>
-    <string name="msg_tap_to_add_to_xi">Toque para adicionar ao onze.</string>
+    <string name="msg_tap_to_add_to_xi">Toque para adicionar à equipa inicial.</string>
     <string name="btn_kick_off">Iniciar jogo</string>
     <string name="label_half_time_badge">INTERVALO</string>
     <string name="label_first_half">1ª parte</string>
@@ -1441,9 +1439,6 @@
     <string name="label_match_format">Formato</string>
     <string name="match_format_value">%1$dx%1$d</string>
     <string name="msg_age_group_conflict_rows">As linhas %1$s usam anos de nascimento que já têm escalão nesta época.</string>
-    <string name="btn_save_callup">Guardar convocatória</string>
-    <string name="btn_saving_callup">A guardar…</string>
-    <string name="msg_callup_not_ready">A convocatória ainda não está pronta.</string>
     <string name="msg_callup_save_failed">Não foi possível guardar a convocatória. Tente novamente.</string>
     <string name="label_venue">Onde</string>
     <string name="venue_home">Casa</string>
@@ -1599,7 +1594,7 @@
     <string name="btn_enter_result">Inserir resultado</string>
     <string name="cd_edit_match_record">Editar registo do jogo</string>
     <string name="btn_save_result">Guardar resultado</string>
-    <string name="msg_record_live_kept">Os minutos jogados, as substituições e o onze inicial vêm do jogo ao vivo e ficam como estavam.</string>
+    <string name="msg_record_live_kept">Os minutos jogados, as substituições e a equipa inicial vêm do jogo ao vivo e ficam como estavam.</string>
     <string name="btn_add_event">+ Adicionar evento</string>
     <string name="msg_record_no_events">Ainda sem golos nem cartões.</string>
     <string name="label_minutes_played">Minutos jogados</string>
