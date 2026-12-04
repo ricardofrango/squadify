@@ -45,6 +45,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.shortDateLabel
 import com.sportssoftw.squadcall.presentation.ui.matchdetails.startingTeamComplete
 import com.sportssoftw.squadcall.presentation.ui.matchdetails.whenLabel
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
+import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreenLight
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 import kotlinx.datetime.TimeZone
@@ -365,7 +366,7 @@ private fun StartingTeamFooter(
                         text = stringResource(Res.string.st_edit).uppercase(),
                         onClick = onEdit,
                         enabled = !isSubmitting,
-                        color = PitchGreenLight,
+                        color = PitchGreen,
                         modifier = Modifier.weight(1f)
                     )
                     PrimaryLoadingButton(

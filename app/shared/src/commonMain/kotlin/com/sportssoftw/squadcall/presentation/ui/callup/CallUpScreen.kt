@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -331,12 +332,9 @@ private val HeaderHeight = 44.dp
 private val RowMinHeight = 56.dp
 private val TableBorder = Color(0xFFE0E0E0)
 private val RowDivider = Color(0xFFEEEEEE)
-private val CheckedRowTint = Color(0xFFF1F8F2)
 private val UncheckedBox = Color(0xFF8A8A8A)
 private val HeaderText = Color(0xFF424242)
 private val SecondaryCellText = Color(0xFF4A4A4A)
-private val StarterTagBackground = Color(0xFFE8F5E9)
-private val StarterTagText = Color(0xFF1B5E20)
 private val TableShape = RoundedCornerShape(16.dp)
 
 private fun positionColumnWidth(wide: Boolean): Dp = if (wide) 160.dp else 92.dp
@@ -415,7 +413,8 @@ private fun PlayerRow(row: CallUpTableRow, checked: Boolean, showRanking: Boolea
         Modifier
             .fillMaxWidth()
             .heightIn(min = RowMinHeight)
-            .background(if (checked) CheckedRowTint else Color.White)
+            // A ticked row is tinted with the accent (the club's colour inside a club).
+            .background(if (checked) PitchGreen.copy(alpha = 0.07f).compositeOver(Color.White) else Color.White)
             .bottomDivider()
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() }),
         verticalAlignment = Alignment.CenterVertically
@@ -472,8 +471,8 @@ private fun PlayerRow(row: CallUpTableRow, checked: Boolean, showRanking: Boolea
 
 @Composable
 private fun StarterTag() {
-    Box(Modifier.height(18.dp).background(StarterTagBackground, RoundedCornerShape(9.dp)).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-        Text(stringResource(Res.string.cu_starter_tag), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = StarterTagText, maxLines = 1)
+    Box(Modifier.height(18.dp).background(PitchGreen.copy(alpha = 0.12f), RoundedCornerShape(9.dp)).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+        Text(stringResource(Res.string.cu_starter_tag), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = PitchGreen, maxLines = 1)
     }
 }
 
