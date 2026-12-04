@@ -106,8 +106,6 @@
     <string name="msg_delete_account_load_failed">Couldn't load your account.</string>
 
     <!-- My club or team: the owner's own space, its logo -->
-    <string name="my_space_title">My club or team</string>
-    <string name="msg_my_space_failed">Couldn't load your club or team. Check your connection and try again.</string>
     <!-- Plans: My Space's Plan card and the Plans screen (REQUIREMENTS §5c) -->
     <string name="plan_card_title">Plan</string>
     <string name="plan_card_this_season">This season</string>
@@ -170,11 +168,6 @@
     <string name="home_locked_shared">Locked on %1$s's plan</string>
     <string name="home_locked_shared_no_owner">Locked on the space owner's plan</string>
     <string name="home_locked_shared_body">Only the space's owner can change its plan. You can leave this age group.</string>
-    <string name="home_leave_age_group">Leave this age group</string>
-    <string name="leave_age_group_title">Leave this age group?</string>
-    <string name="leave_age_group_body">You lose access to it. Your account stays, and so do the reports and ratings you wrote, under the owner's name.</string>
-    <string name="msg_leave_age_group_wrong_password">Wrong password.</string>
-    <string name="msg_leave_age_group_failed">Couldn't leave the age group. Check your connection and try again.</string>
     <string name="home_loading">Loading age groups</string>
     <string name="home_welcome">Welcome to Squadcall, %1$s</string>
     <string name="home_welcome_no_name">Welcome to Squadcall</string>
@@ -246,9 +239,8 @@
     <string name="wizard_problem_failed">Couldn't create the age groups. Try again.</string>
     <string name="msg_wizard_failed_to_load">Couldn't load your space.</string>
     <string name="space_details_new">New</string>
-    <string name="space_details_created">%1$s and %2$s created</string>
-    <string name="space_details_created_no_crest">%1$s and %2$s created, but the crest wasn't saved on all of them</string>
-    <string name="space_details_ok">OK</string>
+    <string name="home_created">%1$s and %2$s created</string>
+    <string name="home_created_no_crest">%1$s and %2$s created, but the crest wasn't saved on all of them</string>
     <string name="space_details_import_training_skipped">Imported. Training isn't on this space's plan, so the training wasn't imported.</string>
     <string name="space_details_import_failed">Couldn't import the age group. Start the import again to try once more.</string>
     <string name="space_details_import_age_groups">Import an age group from the clubs app</string>

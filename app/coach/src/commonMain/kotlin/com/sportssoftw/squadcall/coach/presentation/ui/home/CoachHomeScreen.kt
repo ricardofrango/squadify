@@ -17,6 +17,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -72,6 +73,7 @@ import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -79,9 +81,9 @@ import squadcall.app.coach.generated.resources.Res
 import squadcall.app.coach.generated.resources.cd_coach_menu
 import squadcall.app.coach.generated.resources.coach_home_no_age_groups
 import squadcall.app.coach.generated.resources.coach_home_title
-import squadcall.app.coach.generated.resources.delete_account_password
 import squadcall.app.coach.generated.resources.home_add
-import squadcall.app.coach.generated.resources.home_leave_age_group
+import squadcall.app.coach.generated.resources.home_created
+import squadcall.app.coach.generated.resources.home_created_no_crest
 import squadcall.app.coach.generated.resources.home_loading
 import squadcall.app.coach.generated.resources.home_locked_shared
 import squadcall.app.coach.generated.resources.home_locked_shared_body
@@ -94,11 +96,17 @@ import squadcall.app.coach.generated.resources.home_sign_out_title
 import squadcall.app.coach.generated.resources.home_welcome
 import squadcall.app.coach.generated.resources.home_welcome_no_name
 import squadcall.app.coach.generated.resources.ic_menu
-import squadcall.app.coach.generated.resources.leave_age_group_body
-import squadcall.app.coach.generated.resources.leave_age_group_title
 import squadcall.app.coach.generated.resources.msg_coach_home_failed
-import squadcall.app.coach.generated.resources.msg_leave_age_group_failed
-import squadcall.app.coach.generated.resources.msg_leave_age_group_wrong_password
+import squadcall.app.coach.generated.resources.wizard_summary_age_groups
+import squadcall.app.coach.generated.resources.wizard_summary_teams
+import squadcall.app.shared.generated.resources.btn_ok
+import squadcall.app.shared.generated.resources.leave_age_group
+import squadcall.app.shared.generated.resources.leave_age_group_body
+import squadcall.app.shared.generated.resources.leave_age_group_password
+import squadcall.app.shared.generated.resources.leave_age_group_title
+import squadcall.app.shared.generated.resources.msg_leave_age_group_failed
+import squadcall.app.shared.generated.resources.msg_leave_age_group_wrong_password
+import squadcall.app.shared.generated.resources.Res as SharedRes
 import kotlin.time.Instant
 
 /**
@@ -122,8 +130,12 @@ fun CoachHomeScreen(
     // The coach's own space (its opponents and settings).
     onOpenMySpace: (spaceId: String) -> Unit,
     onOpenAccount: () -> Unit,
-    // Age groups just created or joined: their cards are marked "New".
+    // Age groups the wizard just created, with how many teams and whether each got its crest: their cards are marked
+    // "New" and a message says so, once ([onNewAgeGroupsShown]).
     newAgeGroupIds: List<String> = emptyList(),
+    newTeams: Int = 0,
+    crestSaved: Boolean = true,
+    onNewAgeGroupsShown: () -> Unit = {},
     // Set when a screen opened from here changed something (age groups created, a code used).
     refresh: Boolean = false,
     onRefreshed: () -> Unit = {},
@@ -143,7 +155,21 @@ fun CoachHomeScreen(
             viewModel.reloadKeepingContent()
         }
     }
-    LaunchedEffect(newAgeGroupIds) { viewModel.showNewAgeGroups(newAgeGroupIds) }
+    val snackbar = remember { SnackbarHostState() }
+    val createdMessage = if (newAgeGroupIds.isEmpty()) null else stringResource(
+        if (crestSaved) Res.string.home_created else Res.string.home_created_no_crest,
+        pluralStringResource(Res.plurals.wizard_summary_age_groups, newAgeGroupIds.size, newAgeGroupIds.size),
+        pluralStringResource(Res.plurals.wizard_summary_teams, newTeams, newTeams)
+    )
+    val ok = stringResource(SharedRes.string.btn_ok)
+    // Outlives this effect, which ends as soon as the new ids are taken (they're handed over once).
+    val messageScope = rememberCoroutineScope()
+    LaunchedEffect(createdMessage) {
+        if (createdMessage == null) return@LaunchedEffect
+        viewModel.showNewAgeGroups(newAgeGroupIds)
+        onNewAgeGroupsShown()
+        messageScope.launch { snackbar.showSnackbar(createdMessage, actionLabel = ok, duration = SnackbarDuration.Long) }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.navigationEvent.collect { event ->
@@ -156,7 +182,6 @@ fun CoachHomeScreen(
     val ownSpace = (uiState as? CoachHomeUiState.Loaded)?.ownSpace
     // Importing an age group from the clubs app into their own space, here (the space's details offer it too).
     val import = rememberAgeGroupImport()
-    val snackbar = remember { SnackbarHostState() }
     AgeGroupImportMessages(import, snackbar)
     CoachHomeContent(
         uiState = uiState,
@@ -171,7 +196,12 @@ fun CoachHomeScreen(
                 is HomeTap.LockedShared -> lockedShared = tap
             }
         },
-        onCreateAgeGroups = { onCreateAgeGroups(ownSpace?.space?.id) },
+        // Into their own space only once the coach server says it has room (its plan popup otherwise); without
+        // one, the wizard sets it up.
+        onCreateAgeGroups = {
+            val spaceId = ownSpace?.space?.id
+            if (spaceId == null) onCreateAgeGroups(null) else import.askRoom(spaceId) { onCreateAgeGroups(spaceId) }
+        },
         onJoinWithCode = onJoinWithCode,
         // Shown only when the import can run here (the server's flag, the clubs app installed).
         onImport = ownSpace?.takeIf { import.available }?.let { { import.start(it.space.id) } },
@@ -190,7 +220,7 @@ fun CoachHomeScreen(
         ConfirmDialog(
             title = tap.ownerName?.let { stringResource(Res.string.home_locked_shared, it) } ?: stringResource(Res.string.home_locked_shared_no_owner),
             body = stringResource(Res.string.home_locked_shared_body),
-            confirmLabel = stringResource(Res.string.home_leave_age_group),
+            confirmLabel = stringResource(SharedRes.string.leave_age_group),
             onConfirm = {
                 lockedShared = null
                 viewModel.onLeaveAgeGroupOpened(tap.ageGroupId)
@@ -200,19 +230,19 @@ fun CoachHomeScreen(
     }
     leaveDialog?.let { dialog ->
         PasswordConfirmDialog(
-            title = stringResource(Res.string.leave_age_group_title),
-            body = stringResource(Res.string.leave_age_group_body),
+            title = stringResource(SharedRes.string.leave_age_group_title),
+            body = stringResource(SharedRes.string.leave_age_group_body),
             password = dialog.password,
             onPasswordChanged = viewModel::onLeavePasswordChanged,
-            confirmLabel = stringResource(Res.string.home_leave_age_group),
+            confirmLabel = stringResource(SharedRes.string.leave_age_group),
             confirmEnabled = dialog.canLeave,
             onConfirm = { viewModel.leaveAgeGroup(dialog.ageGroupId, dialog.password) },
             onDismiss = viewModel::onLeaveAgeGroupDismissed,
-            wrongPasswordMessage = stringResource(Res.string.msg_leave_age_group_wrong_password),
-            failedMessage = stringResource(Res.string.msg_leave_age_group_failed),
+            wrongPasswordMessage = stringResource(SharedRes.string.msg_leave_age_group_wrong_password),
+            failedMessage = stringResource(SharedRes.string.msg_leave_age_group_failed),
             isWorking = dialog.isLeaving,
             error = dialog.error,
-            passwordLabel = stringResource(Res.string.delete_account_password)
+            passwordLabel = stringResource(SharedRes.string.leave_age_group_password)
         )
     }
 }
@@ -331,8 +361,8 @@ private fun CoachHomeContent(
         ConfirmDialog(
             title = stringResource(Res.string.home_sign_out_title),
             body = stringResource(Res.string.home_sign_out_body),
+            // Red, the default: it ends the session.
             confirmLabel = stringResource(Res.string.home_menu_sign_out),
-            destructive = false,
             onConfirm = {
                 confirmSignOut = false
                 onSignOut()

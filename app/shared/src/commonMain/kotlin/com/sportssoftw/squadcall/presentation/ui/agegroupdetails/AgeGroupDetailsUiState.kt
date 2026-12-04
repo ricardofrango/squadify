@@ -6,6 +6,7 @@ import com.sportssoftw.squadcall.model.AgeGroupSeasonRecord
 import com.sportssoftw.squadcall.model.StatsFilter
 import com.sportssoftw.squadcall.model.TrainingPlans
 import com.sportssoftw.squadcall.model.TrainingSessions
+import com.sportssoftw.squadcall.presentation.ui.components.PasswordConfirmError
 
 sealed class AgeGroupDetailsUiState {
     data object Loading : AgeGroupDetailsUiState()
@@ -13,8 +14,20 @@ sealed class AgeGroupDetailsUiState {
         val details: AgeGroupDetails,
         // The coach app's owner: Invite staff in ⋮, and a remove button on each staff row.
         val invitesStaff: Boolean = false
-    ) : AgeGroupDetailsUiState()
+    ) : AgeGroupDetailsUiState() {
+        // The coach app's staff (not the space's owner): "Leave this age group" in ⋮. Only the coach server sets it.
+        val canLeave: Boolean get() = details.canLeaveAgeGroup
+    }
     data class Error(val message: String) : AgeGroupDetailsUiState()
+}
+
+/** The password step for leaving this age group, while it's open. */
+data class LeaveAgeGroupConfirmation(
+    val password: String = "",
+    val isLeaving: Boolean = false,
+    val error: PasswordConfirmError? = null
+) {
+    val canConfirm: Boolean get() = password.isNotEmpty() && !isLeaving
 }
 
 /**

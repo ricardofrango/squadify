@@ -252,7 +252,12 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
             onNavigateToWeekPlan = { ageGroupId, monday, edit ->
                 navigator.navigate(if (edit) Screen.EditWeekPlan(ageGroupId, monday.toString()) else Screen.WeekPlan(ageGroupId, monday.toString()))
             },
-            refreshOnReturn = structureChanged
+            refreshOnReturn = structureChanged,
+            // The coach app's staff left it: back to what listed it (the coach's Home), which reloads without it.
+            onLeftAgeGroup = {
+                if (!navigator.popBackStack<Screen.AgeGroupDetails>(inclusive = true)) navigator.popBackStack()
+                navigator.setIfAlive(navigator.currentBackStackEntry, KEY_CLUB_STRUCTURE_CHANGED, true)
+            }
         )
     }
 

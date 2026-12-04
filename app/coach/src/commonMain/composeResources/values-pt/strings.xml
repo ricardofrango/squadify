@@ -106,8 +106,6 @@
     <string name="msg_delete_account_load_failed">Não foi possível carregar a tua conta.</string>
 
     <!-- O meu clube ou equipa: o espaço do dono, o seu logótipo -->
-    <string name="my_space_title">O meu clube ou equipa</string>
-    <string name="msg_my_space_failed">Não foi possível carregar o teu clube ou equipa. Verifica a ligação e tenta outra vez.</string>
     <!-- Plans: My Space's Plan card and the Plans screen (REQUIREMENTS §5c) -->
     <string name="plan_card_title">Plano</string>
     <string name="plan_card_this_season">Esta época</string>
@@ -170,11 +168,6 @@
     <string name="home_locked_shared">Bloqueado no plano de %1$s</string>
     <string name="home_locked_shared_no_owner">Bloqueado no plano do dono do espaço</string>
     <string name="home_locked_shared_body">Só o dono do espaço pode mudar o plano. Podes sair deste escalão.</string>
-    <string name="home_leave_age_group">Sair deste escalão</string>
-    <string name="leave_age_group_title">Sair deste escalão?</string>
-    <string name="leave_age_group_body">Perdes o acesso a este escalão. A tua conta fica, e também os relatórios e avaliações que escreveste, em nome do dono.</string>
-    <string name="msg_leave_age_group_wrong_password">Palavra-passe errada.</string>
-    <string name="msg_leave_age_group_failed">Não foi possível sair do escalão. Verifica a ligação e tenta outra vez.</string>
     <string name="home_loading">A carregar escalões</string>
     <string name="home_welcome">Bem-vindo ao Squadcall, %1$s</string>
     <string name="home_welcome_no_name">Bem-vindo ao Squadcall</string>
@@ -246,9 +239,8 @@
     <string name="wizard_problem_failed">Não foi possível criar os escalões. Tenta outra vez.</string>
     <string name="msg_wizard_failed_to_load">Não foi possível carregar o teu espaço.</string>
     <string name="space_details_new">Novo</string>
-    <string name="space_details_created">%1$s e %2$s criados</string>
-    <string name="space_details_created_no_crest">%1$s e %2$s criados, mas o emblema não ficou em todos</string>
-    <string name="space_details_ok">OK</string>
+    <string name="home_created">%1$s e %2$s criados</string>
+    <string name="home_created_no_crest">%1$s e %2$s criados, mas o emblema não ficou em todos</string>
     <string name="space_details_import_training_skipped">Importado. O treino não está no plano deste espaço, por isso o treino não foi importado.</string>
     <string name="space_details_import_failed">Não foi possível importar o escalão. Começa a importação outra vez.</string>
     <string name="space_details_import_age_groups">Importar um escalão da app de clubes</string>

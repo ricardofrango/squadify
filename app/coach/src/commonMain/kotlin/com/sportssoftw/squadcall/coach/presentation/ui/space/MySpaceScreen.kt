@@ -1,9 +1,5 @@
 package com.sportssoftw.squadcall.coach.presentation.ui.space
 
-import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
-import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
-import androidx.compose.runtime.CompositionLocalProvider
-import com.sportssoftw.squadcall.presentation.ui.components.previewPlans
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +22,6 @@ import squadcall.app.coach.generated.resources.plan_people_just_you
 import squadcall.app.coach.generated.resources.plan_people_no_limit
 import squadcall.app.coach.generated.resources.plan_people_up_to
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,28 +33,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sportssoftw.squadcall.model.Club
-import com.sportssoftw.squadcall.model.ClubStatus
 import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.presentation.ui.components.ClubLogo
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
-import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
 import com.sportssoftw.squadcall.presentation.ui.components.DialogButtons
 import com.sportssoftw.squadcall.presentation.ui.components.FormErrorLine
 import com.sportssoftw.squadcall.presentation.ui.components.FormTextField
@@ -81,92 +67,13 @@ import com.sportssoftw.squadcall.presentation.ui.theme.AlertRed
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
-import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
-import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
 import com.sportssoftw.squadcall.presentation.ui.theme.screenContentPadding
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import squadcall.app.coach.generated.resources.Res
 import com.sportssoftw.squadcall.presentation.ui.components.LocalPlansEnabled
-import squadcall.app.coach.generated.resources.msg_my_space_failed
-import squadcall.app.coach.generated.resources.my_space_title
-import squadcall.app.shared.generated.resources.btn_retry
 import squadcall.app.shared.generated.resources.sport_football
 import squadcall.app.shared.generated.resources.sport_futsal
-import kotlin.time.Instant
 import squadcall.app.shared.generated.resources.Res as SharedRes
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-
-/**
- * The owner's space settings on their own, from a link saved before "O meu espaço" (`SpaceDetailsScreen`) took them
- * in: its name and sport, the Plan card and deleting the space ([SpaceSettings]). [spaceId] null is the owner's own.
- */
-@Composable
-fun MySpaceScreen(
-    onNavigateBack: () -> Unit,
-    onSeePlans: () -> Unit,
-    onSpaceDeleted: () -> Unit,
-    spaceId: String? = null,
-    // Set when the plan changed while this screen was under Plans: it reloads the space, then says it has.
-    refresh: Boolean = false,
-    onRefreshed: () -> Unit = {},
-    viewModel: MySpaceViewModel = koinViewModel()
-) {
-    val uiState by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(refresh) {
-        if (refresh) {
-            onRefreshed()
-            viewModel.reloadKeepingContent()
-        }
-    }
-    val deleteDialog by viewModel.deleteDialog.collectAsStateWithLifecycle()
-    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-    LaunchedEffect(spaceId) { viewModel.open(spaceId) }
-    LaunchedEffect(viewModel) { viewModel.spaceDeleted.collect { onSpaceDeleted() } }
-    MySpaceContent(
-        uiState = uiState,
-        onRetry = viewModel::load,
-        isRefreshing = isRefreshing,
-        onRefresh = viewModel::refreshContent,
-        onSeePlans = onSeePlans,
-        onNavigateBack = onNavigateBack,
-        onOpenDeleteSpace = viewModel::onDeleteSpaceOpened
-    )
-    DeleteSpaceDialogs(
-        uiState,
-        deleteDialog,
-        onPasswordChanged = viewModel::onDeletePasswordChanged,
-        onConfirm = viewModel::onDeleteSpaceConfirmed,
-        onDismiss = viewModel::onDeleteSpaceDismissed
-    )
-}
-
-@Composable
-private fun MySpaceContent(
-    uiState: MySpaceUiState,
-    onRetry: () -> Unit,
-    isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {},
-    onSeePlans: () -> Unit,
-    onNavigateBack: () -> Unit,
-    onOpenDeleteSpace: () -> Unit = {}
-) {
-    Scaffold(
-        contentWindowInsets = ScreenWindowInsets,
-        containerColor = ScreenBackground,
-        topBar = { SquadcallTopBar(title = stringResource(Res.string.my_space_title), onNavigateBack = onNavigateBack) }
-    ) { paddingValues ->
-        when (uiState) {
-            MySpaceUiState.Loading -> Box(Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = PitchGreen)
-            }
-            MySpaceUiState.Failed -> ErrorScreen(title = stringResource(Res.string.msg_my_space_failed), body = null, onRetry = onRetry, modifier = Modifier.fillMaxSize().padding(paddingValues))
-            is MySpaceUiState.Loaded -> PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-                SpaceSettings(uiState, onSeePlans = onSeePlans, onDeleteSpace = onOpenDeleteSpace)
-            }
-        }
-    }
-}
 
 /**
  * A space's settings ("O meu espaço" › Definições), scrolling: its name and sport, read-only (renaming it comes later),
@@ -372,46 +279,4 @@ fun SpaceLogo(space: Club, size: Dp) {
         background = CarbonGray.copy(alpha = 0.1f),
         initialsColor = CarbonGray
     )
-}
-
-private val previewSpace = Club(id = "space-1", name = "Fontelas FC", status = ClubStatus.ACTIVE, createdAt = Instant.fromEpochMilliseconds(0), sport = SportType.FOOTBALL)
-
-@Preview
-@Composable
-private fun MySpacePreview() {
-    SquadcallTheme {
-        CompositionLocalProvider(LocalPlans provides previewPlans) {
-            MySpaceContent(MySpaceUiState.Loaded(previewSpace, SpacePlan("FREE"), ageGroupsThisSeason = 1), onRetry = {}, onSeePlans = {}, onNavigateBack = {})
-        }
-    }
-}
-
-@Preview(widthDp = 900, heightDp = 480)
-@Composable
-private fun MySpaceLandscapePreview() {
-    SquadcallTheme {
-        CompositionLocalProvider(LocalPlans provides previewPlans) {
-            MySpaceContent(MySpaceUiState.Loaded(previewSpace, SpacePlan("FREE")), onRetry = {}, onSeePlans = {}, onNavigateBack = {})
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun MySpaceBasicPreview() {
-    SquadcallTheme {
-        CompositionLocalProvider(LocalPlans provides previewPlans) {
-            MySpaceContent(MySpaceUiState.Loaded(previewSpace, SpacePlan("BASIC"), ageGroupsThisSeason = 2), onRetry = {}, onSeePlans = {}, onNavigateBack = {})
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun MySpaceFailedPreview() {
-    SquadcallTheme {
-        CompositionLocalProvider(LocalPlans provides previewPlans) {
-            MySpaceContent(MySpaceUiState.Failed, onRetry = {}, onSeePlans = {}, onNavigateBack = {})
-        }
-    }
 }

@@ -6,6 +6,8 @@ import com.sportssoftw.squadcall.presentation.ui.components.safeSidesPadding
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.besideRail
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
+import com.sportssoftw.squadcall.presentation.ui.components.PasswordConfirmDialog
+import com.sportssoftw.squadcall.presentation.ui.theme.AlertRed
 import com.sportssoftw.squadcall.presentation.ui.components.ShownSpace
 import squadcall.app.shared.generated.resources.msg_refresh_failed
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -62,7 +64,8 @@ import kotlin.time.Instant
  * (name, "Born 2012 · 26/27", and Teams · Players · Staff · Upcoming -- each number switches to its
  * tab). Always opens on Stats. From a medium-width window up the bottom bar becomes a side rail (33e). Each add/manage
  * affordance is gated on its own `AgeGroupDetails` flag -- `canAddStaff` (coordinator+ only),
- * `canCreateTeam`, `canManageMatch` (schedule), or `canAssignPlayersToAgeGroup` (add players).
+ * `canCreateTeam`, `canManageMatch` (schedule), or `canAssignPlayersToAgeGroup` (add players). The coach app's staff
+ * (`canLeaveAgeGroup`, which only the coach server sets) leave it from ⋮, with their password; then [onLeftAgeGroup].
  */
 @Composable
 fun AgeGroupDetailsScreen(
@@ -93,6 +96,8 @@ fun AgeGroupDetailsScreen(
     // How many sessions Create sessions just made: "24 sessions created", shown once.
     sessionsCreated: Int? = null,
     onMessageShown: () -> Unit = {},
+    // The coach app's staff left this age group: off its screen.
+    onLeftAgeGroup: () -> Unit = {},
     viewModel: AgeGroupDetailsViewModel = koinViewModel()
 ) {
     SquadcallClubTheme {
@@ -112,6 +117,7 @@ fun AgeGroupDetailsScreen(
         val tab by viewModel.tab.collectAsStateWithLifecycle()
         val matchesTeamId by viewModel.matchesTeamId.collectAsStateWithLifecycle()
         val sessionsCalendar by viewModel.sessionsCalendar.collectAsStateWithLifecycle()
+        val leaveDialog by viewModel.leaveDialog.collectAsStateWithLifecycle()
         var searchQuery by remember { mutableStateOf("") }
 
         LaunchedEffect(ageGroupId) { viewModel.load(ageGroupId) }
@@ -137,6 +143,7 @@ fun AgeGroupDetailsScreen(
                 )
             }
         }
+        LaunchedEffect(viewModel) { viewModel.left.collect { onLeftAgeGroup() } }
         LaunchedEffect(refreshOnReturn) { if (refreshOnReturn) viewModel.load(ageGroupId, forceReload = true) }
         // Its match lists have no live socket: refreshed when the app or this screen is shown again.
         OnReturnToApp { viewModel.refreshMatches(ageGroupId) }
@@ -190,7 +197,25 @@ fun AgeGroupDetailsScreen(
                 onEditAgeGroup = { d -> onNavigateToEditAgeGroup(d.ageGroup.id) },
                 onRemovePlayer = { playerId -> viewModel.removePlayer(ageGroupId, playerId) },
                 onInviteStaff = { d -> onNavigateToInviteStaff(d.ageGroup.id, d.ageGroup.name, d.club.name) },
-                onRemoveStaff = { userId -> viewModel.removeStaff(ageGroupId, userId) }
+                onRemoveStaff = { userId -> viewModel.removeStaff(ageGroupId, userId) },
+                onLeave = viewModel::onLeaveOpened
+            )
+        }
+        leaveDialog?.let { dialog ->
+            PasswordConfirmDialog(
+                title = stringResource(Res.string.leave_age_group_title),
+                body = stringResource(Res.string.leave_age_group_body),
+                password = dialog.password,
+                onPasswordChanged = viewModel::onLeavePasswordChanged,
+                confirmLabel = stringResource(Res.string.leave_age_group),
+                confirmEnabled = dialog.canConfirm,
+                onConfirm = { viewModel.leaveAgeGroup(ageGroupId) },
+                onDismiss = viewModel::onLeaveDismissed,
+                wrongPasswordMessage = stringResource(Res.string.msg_leave_age_group_wrong_password),
+                failedMessage = stringResource(Res.string.msg_leave_age_group_failed),
+                isWorking = dialog.isLeaving,
+                error = dialog.error,
+                passwordLabel = stringResource(Res.string.leave_age_group_password)
             )
         }
     }
@@ -262,10 +287,12 @@ private fun AgeGroupDetailsContent(
     onEditAgeGroup: (AgeGroupDetails) -> Unit = {},
     onRemovePlayer: (playerId: String) -> Unit = {},
     onInviteStaff: (AgeGroupDetails) -> Unit = {},
-    onRemoveStaff: (userId: String) -> Unit = {}
+    onRemoveStaff: (userId: String) -> Unit = {},
+    onLeave: () -> Unit = {}
 ) {
     val details = (uiState as? AgeGroupDetailsUiState.Idle)?.details
     val invitesStaff = (uiState as? AgeGroupDetailsUiState.Idle)?.invitesStaff == true
+    val canLeave = (uiState as? AgeGroupDetailsUiState.Idle)?.canLeave == true
     // Each tab keeps its own scroll; tapping the active tab scrolls it to the top (33f).
     val tabs = remember(showTraining) { AgeGroupTab.entries.filter { showTraining || it != AgeGroupTab.TRAINING } }
     val tabItems = remember(tabs) { tabs.map { DetailTab(it.icon, it.label) } }
@@ -293,7 +320,7 @@ private fun AgeGroupDetailsContent(
                             title = details?.ageGroup?.name ?: stringResource(Res.string.tab_age_groups),
                             subtitle = details?.let { stringResource(Res.string.ag_born, bornLabel(it.ageGroup), it.season.name) },
                             onNavigateBack = onNavigateBack,
-                            actions = { if (details != null) OverflowMenu(details, invitesStaff, onAddPlayers, onAddStaff, onCreateTeam, onCreateMatch, onEditAgeGroup, onInviteStaff) }
+                            actions = { if (details != null) OverflowMenu(details, invitesStaff, canLeave, onAddPlayers, onAddStaff, onCreateTeam, onCreateMatch, onEditAgeGroup, onInviteStaff, onLeave) }
                         )
                         if (details != null) AgeGroupStrip(details, selectTab)
                     }
@@ -378,21 +405,24 @@ private fun AgeGroupDetailsContent(
     }
 }
 
-/** The manager actions, kept in ⋮ on every tab (the "+" links by each heading do the same). */
+/** The manager actions, kept in ⋮ on every tab (the "+" links by each heading do the same), and leaving it. */
 @Composable
 private fun OverflowMenu(
     details: AgeGroupDetails,
     // The coach app's owner: Invite staff, to the age group's invite codes.
     invitesStaff: Boolean,
+    // The coach app's staff: "Leave this age group".
+    canLeave: Boolean,
     onAddPlayers: (AgeGroupDetails) -> Unit,
     onAddStaff: (AgeGroupDetails) -> Unit,
     onCreateTeam: (AgeGroupDetails) -> Unit,
     onCreateMatch: (AgeGroupDetails) -> Unit,
     onEditAgeGroup: (AgeGroupDetails) -> Unit,
-    onInviteStaff: (AgeGroupDetails) -> Unit
+    onInviteStaff: (AgeGroupDetails) -> Unit,
+    onLeave: () -> Unit
 ) {
     val canScheduleFromMenu = details.canManageMatch && details.teams.isNotEmpty()
-    if (!(details.canAssignPlayersToAgeGroup || details.canAddStaff || invitesStaff || details.canCreateTeam || canScheduleFromMenu || details.canEditAgeGroup)) return
+    if (!(details.canAssignPlayersToAgeGroup || details.canAddStaff || invitesStaff || details.canCreateTeam || canScheduleFromMenu || details.canEditAgeGroup || canLeave)) return
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -416,6 +446,9 @@ private fun OverflowMenu(
             }
             if (details.canEditAgeGroup) {
                 DropdownMenuItem(text = { Text(stringResource(Res.string.edit_age_group), color = DeepCarbon) }, onClick = { open = false; onEditAgeGroup(details) })
+            }
+            if (canLeave) {
+                DropdownMenuItem(text = { Text(stringResource(Res.string.leave_age_group), color = AlertRed) }, onClick = { open = false; onLeave() })
             }
         }
     }
@@ -546,6 +579,14 @@ private fun AgeGroupTeamsPreview() {
 private fun AgeGroupMembersParentPreview() {
     val d = sampleDetails(populated = true, canManage = false)
     AgeGroupPreview(d, AgeGroupRecordUiState.Loaded(sampleRecord(d, staff = false)), AgeGroupTab.MEMBERS)
+}
+
+// The coach app's staff: ⋮ holds "Leave this age group".
+@Preview
+@Composable
+private fun AgeGroupStaffPreview() {
+    val d = sampleDetails(populated = true, canManage = false).copy(canLeaveAgeGroup = true)
+    AgeGroupPreview(d, AgeGroupRecordUiState.Loaded(sampleRecord(d, staff = true)), AgeGroupTab.TEAMS)
 }
 
 @Preview

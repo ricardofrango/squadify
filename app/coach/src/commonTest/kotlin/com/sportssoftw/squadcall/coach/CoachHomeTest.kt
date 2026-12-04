@@ -171,12 +171,13 @@ class CoachHomeTest {
     }
 
     @Test
-    fun aTappedNotificationOpensItsTargetOverItsSpace() {
-        val home = listOf(Screen.CoachHome, Screen.SpaceDetails("s"))
+    fun aNotificationOpensOverHome() {
+        // Home under the target, never the space's screen: that one is the owner's, and staff get notifications too.
+        val home = listOf(Screen.CoachHome)
         assertEquals(home + Screen.MatchDetails("m"), coachPushLinkBackStack(PushLink.match("s", "m")))
         assertEquals(home + Screen.TeamDetails("t"), coachPushLinkBackStack(PushLink.team("s", "t")))
         assertEquals(home + Screen.AgeGroupDetails("a"), coachPushLinkBackStack(PushLink.ageGroup("s", "a")))
-        // A link to a space alone (never sent by the coach server): its details.
+        // A link to a space alone (never sent by the coach server): Home.
         assertEquals(home, coachPushLinkBackStack(PushLink.club("s")))
     }
 }

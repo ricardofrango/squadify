@@ -1679,4 +1679,11 @@
     <string name="import_dialog_clash">Este clube já tem %1$s para os anos de nascimento %2$s nesta época.</string>
     <string name="btn_import_age_group">Importar</string>
     <string name="club_details_import_age_groups">Importar um escalão da app de treinadores</string>
+    <!-- Leaving an age group (the coach app's staff): its screen and the coach Home. -->
+    <string name="leave_age_group">Sair deste escalão</string>
+    <string name="leave_age_group_title">Sair deste escalão?</string>
+    <string name="leave_age_group_body">Perdes o acesso a este escalão. A tua conta fica, e também os relatórios e avaliações que escreveste, em nome do dono.</string>
+    <string name="msg_leave_age_group_wrong_password">Palavra-passe errada.</string>
+    <string name="leave_age_group_password">A tua palavra-passe</string>
+    <string name="msg_leave_age_group_failed">Não foi possível sair do escalão. Verifica a ligação e tenta outra vez.</string>
 </resources>

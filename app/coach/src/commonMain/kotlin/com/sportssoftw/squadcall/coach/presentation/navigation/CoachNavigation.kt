@@ -30,7 +30,6 @@ import com.sportssoftw.squadcall.coach.presentation.ui.deleteaccount.DeleteAccou
 import com.sportssoftw.squadcall.coach.presentation.ui.home.CoachHomeScreen
 import com.sportssoftw.squadcall.coach.presentation.ui.invite.InviteStaffScreen
 import com.sportssoftw.squadcall.coach.presentation.ui.join.JoinWithCodeScreen
-import com.sportssoftw.squadcall.coach.presentation.ui.space.MySpaceScreen
 import com.sportssoftw.squadcall.coach.presentation.ui.space.SpaceDetailsScreen
 import com.sportssoftw.squadcall.coach.presentation.ui.plans.PlansRoute
 import com.sportssoftw.squadcall.coach.domain.OwnSpacePlan
@@ -65,6 +64,12 @@ import com.sportssoftw.squadcall.presentation.navigation.isBeforeSignIn
 
 // Duration of the app-wide screen transition, as in the clubs app.
 private const val NAV_ANIM_MS = 300
+
+// The age-group wizard -> Home: the ids it created (comma-separated: a result is a string, number or boolean), how
+// many teams, and whether each got its crest. Home marks them "New" and says so once, then clears them.
+private const val KEY_NEW_AGE_GROUPS = "newAgeGroups"
+private const val KEY_NEW_TEAMS = "newTeams"
+private const val KEY_CREST_SAVED = "crestSaved"
 
 /**
  * The coach app's navigation (TECHNICAL_DECISIONS §72): sign-in (with Forgot password), then the coach's
@@ -206,19 +211,19 @@ private fun coachScreens(navigator: AppNavigator): ScreenRegistry = screens {
         navigator.popBackStack()
     }
 
-    // The age-group wizard: on Create, the space's details with the new age groups, in place of the details it
-    // came from (or of nothing, from Home); Home reloads.
+    // The age-group wizard: on Create, back to Home, which reloads with the new age groups marked "New" and says so.
     screen<Screen.AddAgeGroups> { entry ->
         val screen: Screen.AddAgeGroups = entry.toRoute()
         AddAgeGroupsScreen(
             spaceId = screen.spaceId,
             onClose = { navigator.popBackStack() },
             onCreated = { created ->
-                navigator.backStack.firstOrNull { it.screen == Screen.CoachHome }?.savedStateHandle?.set(KEY_CLUB_STRUCTURE_CHANGED, true)
-                val before = navigator.previousBackStackEntry?.screen
-                val replaced = if (before is Screen.SpaceDetails && before.spaceId == created.spaceId) before else screen
-                navigator.navigate(Screen.SpaceDetails(created.spaceId, created.ageGroupIds, created.teams, created.crestSaved)) {
-                    popUpTo(replaced) { inclusive = true }
+                if (!navigator.popBackStack<Screen.CoachHome>(inclusive = false)) openAsRoot(Screen.CoachHome)
+                navigator.currentBackStackEntry?.savedStateHandle?.let { home ->
+                    home[KEY_CLUB_STRUCTURE_CHANGED] = true
+                    home[KEY_NEW_AGE_GROUPS] = created.ageGroupIds.joinToString(",")
+                    home[KEY_NEW_TEAMS] = created.teams
+                    home[KEY_CREST_SAVED] = created.crestSaved
                 }
             }
         )
@@ -228,22 +233,6 @@ private fun coachScreens(navigator: AppNavigator): ScreenRegistry = screens {
         JoinWithCodeScreen(
             onNavigateBack = { navigator.popBackStack() },
             onJoined = ::backToHomeChanged
-        )
-    }
-
-    // The owner's space settings on their own, for links saved before "O meu espaço" (SpaceDetails) took them in.
-    screen<Screen.MySpace> { entry ->
-        val screen: Screen.MySpace = entry.toRoute()
-        // Set when a plan changed while this was under Plans: it reloads its plan card.
-        val changed by entry.savedStateHandle.getStateFlow(KEY_CLUB_STRUCTURE_CHANGED, false).collectAsStateWithLifecycle()
-        MySpaceScreen(
-            spaceId = screen.spaceId,
-            refresh = changed,
-            onRefreshed = { entry.savedStateHandle[KEY_CLUB_STRUCTURE_CHANGED] = false },
-            onNavigateBack = { navigator.popBackStack() },
-            onSeePlans = { navigator.navigate(Screen.Plans) },
-            // The space is gone: back to Home, which lists what's left.
-            onSpaceDeleted = { openAsRoot(Screen.CoachHome) }
         )
     }
 
@@ -268,11 +257,11 @@ private fun coachScreens(navigator: AppNavigator): ScreenRegistry = screens {
 
     screen<Screen.Plans> {
         PlansRoute(
-            // Home lists the age groups the plan locks or frees; the space and My Space screens under Plans show the plan's
-            // limits too, so they reload when they come back.
+            // Home lists the age groups the plan locks or frees; "O meu espaço" under Plans shows the plan's limits too, so
+            // both reload when they come back.
             onPlanChanged = {
                 navigator.backStack
-                    .filter { entry -> entry.screen == Screen.CoachHome || entry.screen is Screen.SpaceDetails || entry.screen is Screen.MySpace }
+                    .filter { entry -> entry.screen == Screen.CoachHome || entry.screen is Screen.SpaceDetails }
                     .forEach { entry -> entry.savedStateHandle.set(KEY_CLUB_STRUCTURE_CHANGED, true) }
             },
             onNavigateBack = { navigator.popBackStack() }
@@ -292,6 +281,9 @@ private fun coachScreens(navigator: AppNavigator): ScreenRegistry = screens {
     screen<Screen.CoachHome> { entry ->
         // Set by the screens opened from here (an age group created or edited, a team added...).
         val changed by entry.savedStateHandle.getStateFlow(KEY_CLUB_STRUCTURE_CHANGED, false).collectAsStateWithLifecycle()
+        val newAgeGroups by entry.savedStateHandle.getStateFlow<String?>(KEY_NEW_AGE_GROUPS, null).collectAsStateWithLifecycle()
+        val newTeams by entry.savedStateHandle.getStateFlow(KEY_NEW_TEAMS, 0).collectAsStateWithLifecycle()
+        val crestSaved by entry.savedStateHandle.getStateFlow(KEY_CREST_SAVED, true).collectAsStateWithLifecycle()
         CoachHomeScreen(
             onSignedOut = { openAsRoot(Screen.Login) },
             onOpenAgeGroup = { ageGroupId -> navigator.navigate(Screen.AgeGroupDetails(ageGroupId)) },
@@ -300,6 +292,15 @@ private fun coachScreens(navigator: AppNavigator): ScreenRegistry = screens {
             onJoinWithCode = { navigator.navigate(Screen.JoinWithCode) },
             onOpenMySpace = { spaceId -> navigator.navigate(Screen.SpaceDetails(spaceId)) },
             onOpenAccount = { navigator.navigate(Screen.Account) },
+            newAgeGroupIds = newAgeGroups?.split(",")?.filter { it.isNotEmpty() }.orEmpty(),
+            newTeams = newTeams,
+            crestSaved = crestSaved,
+            // Handed over once: not again after a rotation or a return to Home.
+            onNewAgeGroupsShown = {
+                entry.savedStateHandle[KEY_NEW_AGE_GROUPS] = null
+                entry.savedStateHandle[KEY_NEW_TEAMS] = 0
+                entry.savedStateHandle[KEY_CREST_SAVED] = true
+            },
             refresh = changed,
             onRefreshed = { entry.savedStateHandle[KEY_CLUB_STRUCTURE_CHANGED] = false }
         )
