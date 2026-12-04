@@ -213,7 +213,7 @@ A pure move: Full stats must look and behave exactly as before.
 
 **Interfaces:**
 - Consumes:
-  - Task 2's `startingTeamComplete`.
+  - (Task 2's helpers aren't needed: starters are `storedSlots().values`.)
   - Task 3's `FilterSheetChip`, `OptionsSheet`, `DateRangeSheet`, `CalendarIcon`.
   - Task 4's API.
   - `ViewMatchDetailsUseCase`, `ManageCallUpsUseCase`, `GetFullStatsUseCase.ageGroup(id)`; `isNotInPlan`.
@@ -274,7 +274,7 @@ A pure move: Full stats must look and behave exactly as before.
 | `cu_close_title` | Fechar convocatória? | Close the call-up? |
 | `cu_starter_leaving_one` | %1$s está na equipa inicial. Ao sair da convocatória, a posição fica vazia. | %1$s is in the starting team. Leaving the call-up empties their position. |
 | `cu_starter_leaving_many` | %1$d jogadores estão na equipa inicial. Ao saírem da convocatória, as posições ficam vazias. | %1$d players are in the starting team. Leaving the call-up empties their positions. |
-| `cu_back` | Voltar | Back |
+| (reuse `label_back`) | Voltar | Back |
 
 The position chip's "all" label reuses `fs_position_all`.
 
