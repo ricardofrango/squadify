@@ -1,32 +1,23 @@
 package com.sportssoftw.squadcall.coach.presentation.ui.home
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -36,26 +27,25 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -63,60 +53,63 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.sportssoftw.squadcall.coach.domain.CoachAds
 import com.sportssoftw.squadcall.coach.presentation.ads.rememberPrivacyOptions
-import com.sportssoftw.squadcall.coach.presentation.ui.space.AgeGroupCrest
-import com.sportssoftw.squadcall.coach.presentation.ui.space.SpaceLogo
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.ClubStatus
+import com.sportssoftw.squadcall.model.SpaceAgeGroup
 import com.sportssoftw.squadcall.model.SpaceAgeGroups
+import com.sportssoftw.squadcall.model.SpaceNextMatch
 import com.sportssoftw.squadcall.model.SpacePlan
 import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
+import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
-import com.sportssoftw.squadcall.presentation.ui.components.SecondaryButton
-import com.sportssoftw.squadcall.presentation.ui.components.PrimaryLoadingButton
+import com.sportssoftw.squadcall.presentation.ui.components.LargeWidth
+import com.sportssoftw.squadcall.presentation.ui.components.LocalPlansEnabled
+import com.sportssoftw.squadcall.presentation.ui.components.PasswordConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
-import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
-import com.sportssoftw.squadcall.presentation.ui.components.SquadcallMark
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
-import com.sportssoftw.squadcall.presentation.ui.components.displayName
-import com.sportssoftw.squadcall.presentation.ui.components.readableWidth
+import com.sportssoftw.squadcall.presentation.ui.components.isWide
+import com.sportssoftw.squadcall.presentation.ui.components.readableListPadding
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
-import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
-import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import squadcall.app.coach.generated.resources.Res
 import squadcall.app.coach.generated.resources.cd_coach_menu
 import squadcall.app.coach.generated.resources.coach_app_name
-import squadcall.app.coach.generated.resources.coach_home_age_groups
 import squadcall.app.coach.generated.resources.coach_home_create_age_groups
-import squadcall.app.coach.generated.resources.coach_home_default_space_name
-import squadcall.app.coach.generated.resources.coach_home_first_age_groups
-import squadcall.app.coach.generated.resources.coach_home_got_code
 import squadcall.app.coach.generated.resources.coach_home_join
-import squadcall.app.coach.generated.resources.coach_home_my_space
 import squadcall.app.coach.generated.resources.coach_home_no_age_groups
-import squadcall.app.coach.generated.resources.coach_home_opponents
-import squadcall.app.coach.generated.resources.coach_home_shared_spaces
 import squadcall.app.coach.generated.resources.coach_home_title
 import squadcall.app.coach.generated.resources.coach_menu_account
 import squadcall.app.coach.generated.resources.coach_menu_privacy_options
+import squadcall.app.coach.generated.resources.delete_account_password
+import squadcall.app.coach.generated.resources.home_leave_age_group
+import squadcall.app.coach.generated.resources.home_loading
+import squadcall.app.coach.generated.resources.home_locked_shared
+import squadcall.app.coach.generated.resources.home_locked_shared_body
+import squadcall.app.coach.generated.resources.home_locked_shared_no_owner
+import squadcall.app.coach.generated.resources.home_section_own
+import squadcall.app.coach.generated.resources.home_section_shared
+import squadcall.app.coach.generated.resources.home_welcome
+import squadcall.app.coach.generated.resources.home_welcome_no_name
 import squadcall.app.coach.generated.resources.ic_join
 import squadcall.app.coach.generated.resources.ic_menu
 import squadcall.app.coach.generated.resources.ic_plans
-import com.sportssoftw.squadcall.presentation.ui.components.LocalPlansEnabled
+import squadcall.app.coach.generated.resources.leave_age_group_body
+import squadcall.app.coach.generated.resources.leave_age_group_title
 import squadcall.app.coach.generated.resources.msg_coach_home_failed
+import squadcall.app.coach.generated.resources.msg_leave_age_group_failed
+import squadcall.app.coach.generated.resources.msg_leave_age_group_wrong_password
 import squadcall.app.coach.generated.resources.plans_title
-import squadcall.app.coach.generated.resources.space_details_owned_by
 import squadcall.app.shared.generated.resources.btn_logout
 import squadcall.app.shared.generated.resources.ic_account
 import squadcall.app.shared.generated.resources.ic_add
@@ -126,24 +119,29 @@ import kotlin.time.Instant
 import squadcall.app.shared.generated.resources.Res as SharedRes
 
 /**
- * The coach app's home (design "Os meus espaços"): the coach's own space, named after them, with its age
- * groups' crests and how many age groups and opponents it has, then the spaces they're staff in (whose,
- * and their age groups there). Tapping a space opens its details. Before their first age groups, their own
- * space's card offers to create them; a code from another coach joins theirs. The ☰ side menu has
- * creating age groups, joining with a code, Plans (an owner), Account and Sign out. The root of the back
- * stack.
+ * The coach app's home (design `CoachHome.dc.html`, "Os meus escalões"): the age groups the coach coaches, those
+ * of their own space ("Created by you") then those shared with them ("Shared with you"), titled only when both
+ * have some. Tapping a card opens the age group; a locked one of their own opens Plans; a locked one shared with
+ * them (another coach's plan) offers leaving it, with their password. With no age groups, a welcome (or, for an
+ * owner whose space has none, "No age groups yet") with creating them or joining with a code. Two columns on a
+ * wide window. The ☰ side menu has creating age groups, joining with a code, Plans (an owner), Account and Sign
+ * out. The root of the back stack.
  */
 @Composable
 fun CoachHomeScreen(
     onSignedOut: () -> Unit,
-    onOpenSpace: (spaceId: String) -> Unit,
-    // Into the coach's own space, in its sport.
-    onCreateAgeGroups: (space: Club) -> Unit,
-    // No space of their own yet: it's set up with the first age group.
-    onSetUpSpace: () -> Unit,
+    onOpenAgeGroup: (ageGroupId: String) -> Unit,
+    onOpenPlans: () -> Unit,
+    // Into the coach's own space (null: none yet, the wizard sets it up with the first age groups).
+    onCreateAgeGroups: (spaceId: String?) -> Unit,
     onJoinWithCode: () -> Unit,
+    // Importing an age group from the clubs app into the coach's own space.
+    onImport: (spaceId: String) -> Unit,
+    // The coach's own space (its opponents and settings).
+    onOpenMySpace: (spaceId: String) -> Unit,
     onOpenAccount: () -> Unit,
-    onOpenPlans: () -> Unit = {},
+    // Age groups just created or joined: their cards are marked "New".
+    newAgeGroupIds: List<String> = emptyList(),
     // Set when a screen opened from here changed something (age groups created, a code used).
     refresh: Boolean = false,
     onRefreshed: () -> Unit = {},
@@ -151,8 +149,11 @@ fun CoachHomeScreen(
 ) {
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val leaveDialog by viewModel.leaveDialog.collectAsStateWithLifecycle()
     // The Free plan's banner stands for the coach's own space here (CoachAds.homeSpaceId).
     val adSpaceId by koinInject<CoachAds>().homeSpaceId.collectAsStateWithLifecycle()
+    // A locked card shared with them, tapped: the dialog saying on whose plan, with leaving it.
+    var lockedShared by remember { mutableStateOf<HomeTap.LockedShared?>(null) }
 
     LaunchedEffect(refresh) {
         if (refresh) {
@@ -160,6 +161,7 @@ fun CoachHomeScreen(
             viewModel.reloadKeepingContent()
         }
     }
+    LaunchedEffect(newAgeGroupIds) { viewModel.showNewAgeGroups(newAgeGroupIds) }
 
     LaunchedEffect(Unit) {
         viewModel.navigationEvent.collect { event ->
@@ -169,25 +171,57 @@ fun CoachHomeScreen(
         }
     }
 
+    val ownSpaceId = (uiState as? CoachHomeUiState.Loaded)?.ownSpace?.space?.id
     CoachHomeContent(
         uiState = uiState,
         onRetry = viewModel::load,
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refreshContent,
         onSignOut = viewModel::onSignOutClicked,
-        onOpenSpace = onOpenSpace,
-        onCreateAgeGroups = {
-            when (val own = (uiState as? CoachHomeUiState.Loaded)?.ownSpace) {
-                null -> onSetUpSpace()
-                else -> onCreateAgeGroups(own.space)
+        onCardTap = { card ->
+            when (val tap = cardTap(card)) {
+                is HomeTap.Open -> onOpenAgeGroup(tap.ageGroupId)
+                HomeTap.Plans -> onOpenPlans()
+                is HomeTap.LockedShared -> lockedShared = tap
             }
         },
+        onCreateAgeGroups = { onCreateAgeGroups(ownSpaceId) },
         onJoinWithCode = onJoinWithCode,
         onOpenAccount = onOpenAccount,
         onOpenPlans = onOpenPlans,
         adSpaceId = adSpaceId,
         onPrivacyOptions = rememberPrivacyOptions()
     )
+
+    lockedShared?.let { tap ->
+        ConfirmDialog(
+            title = tap.ownerName?.let { stringResource(Res.string.home_locked_shared, it) } ?: stringResource(Res.string.home_locked_shared_no_owner),
+            body = stringResource(Res.string.home_locked_shared_body),
+            confirmLabel = stringResource(Res.string.home_leave_age_group),
+            onConfirm = {
+                lockedShared = null
+                viewModel.onLeaveAgeGroupOpened(tap.ageGroupId)
+            },
+            onDismiss = { lockedShared = null }
+        )
+    }
+    leaveDialog?.let { dialog ->
+        PasswordConfirmDialog(
+            title = stringResource(Res.string.leave_age_group_title),
+            body = stringResource(Res.string.leave_age_group_body),
+            password = dialog.password,
+            onPasswordChanged = viewModel::onLeavePasswordChanged,
+            confirmLabel = stringResource(Res.string.home_leave_age_group),
+            confirmEnabled = dialog.canLeave,
+            onConfirm = { viewModel.leaveAgeGroup(dialog.ageGroupId, dialog.password) },
+            onDismiss = viewModel::onLeaveAgeGroupDismissed,
+            wrongPasswordMessage = stringResource(Res.string.msg_leave_age_group_wrong_password),
+            failedMessage = stringResource(Res.string.msg_leave_age_group_failed),
+            isWorking = dialog.isLeaving,
+            error = dialog.error,
+            passwordLabel = stringResource(Res.string.delete_account_password)
+        )
+    }
 }
 
 @Composable
@@ -195,7 +229,7 @@ private fun CoachHomeContent(
     uiState: CoachHomeUiState,
     onRetry: () -> Unit,
     onSignOut: () -> Unit,
-    onOpenSpace: (String) -> Unit = {},
+    onCardTap: (HomeCard) -> Unit = {},
     onCreateAgeGroups: () -> Unit = {},
     onJoinWithCode: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
@@ -266,163 +300,95 @@ private fun CoachHomeContent(
             }
         ) { paddingValues ->
             when (uiState) {
-                CoachHomeUiState.Loading -> Box(Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = PitchGreen)
-                }
+                CoachHomeUiState.Loading -> HomeSkeleton(Modifier.fillMaxSize().padding(paddingValues))
 
-                CoachHomeUiState.Failed -> ErrorScreen(title = stringResource(Res.string.msg_coach_home_failed), body = null, onRetry = onRetry, modifier = Modifier.fillMaxSize().padding(paddingValues))
+                CoachHomeUiState.Failed -> ErrorScreen(title = stringResource(Res.string.msg_coach_home_failed), onRetry = onRetry, modifier = Modifier.fillMaxSize().padding(paddingValues))
 
                 is CoachHomeUiState.Loaded -> PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().readableWidth(),
-                    contentPadding = ScreenPadding.Values,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item(key = "own-header") { ListHeader(stringResource(Res.string.coach_home_my_space), first = true) }
-                    item(key = "own") {
-                        OwnSpaceCard(
-                            space = uiState.ownSpace,
-                            defaultName = uiState.user?.fullName?.takeIf { it.isNotEmpty() }?.let { stringResource(Res.string.coach_home_default_space_name, it) },
-                            onOpen = uiState.ownSpace?.let { own -> { onOpenSpace(own.space.id) } },
-                            onCreateAgeGroups = onCreateAgeGroups
+                    when {
+                        uiState.isNewcomer -> HomeWelcome(
+                            title = uiState.user?.firstName?.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.home_welcome, it) }
+                                ?: stringResource(Res.string.home_welcome_no_name),
+                            onCreateAgeGroups = onCreateAgeGroups,
+                            onJoinWithCode = onJoinWithCode
                         )
-                    }
-                    if (uiState.sections.shared.isNotEmpty()) {
-                        item(key = "shared-header") { ListHeader(stringResource(Res.string.coach_home_shared_spaces)) }
-                        items(uiState.sections.shared, key = { it.item.ageGroup.id }) { card ->
-                            SharedAgeGroupCard(card, onClick = { onOpenSpace(card.spaceId) })
-                        }
-                    }
-                    item(key = "join") {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                            // Before their own age groups, a code is the other way in.
-                            if (uiState.ownSpace == null || uiState.ownSpace.ageGroups.isEmpty()) {
-                                Text(stringResource(Res.string.coach_home_got_code), style = MaterialTheme.typography.bodySmall, color = CarbonGray.copy(alpha = 0.7f), textAlign = TextAlign.Center)
-                            }
-                            JoinButton(onJoinWithCode)
-                        }
+                        // Their space has none left (and none is shared with them): the same two choices.
+                        uiState.ownerWithoutAgeGroups -> HomeWelcome(
+                            title = stringResource(Res.string.coach_home_no_age_groups),
+                            onCreateAgeGroups = onCreateAgeGroups,
+                            onJoinWithCode = onJoinWithCode
+                        )
+                        else -> AgeGroupGrid(uiState.sections, onCardTap)
                     }
                 }
-                }
             }
         }
     }
 }
 
-/**
- * The coach's own space: a green pitch with the Squadcall mark (or its image) and its plan, its name, how
- * many age groups and opponents, and its age groups' crests with the clubs they play for. Before their
- * first age groups (no space yet, or none in it), [defaultName] and the button to create them.
- */
+/** Home's widest content: 792dp, or 1040dp from Material's large width (the design's foldable and tablet). */
+private fun homeMaxWidth(width: Dp): Dp = if (width >= LargeWidth) 1040.dp else 792.dp
+
+/** The age groups: one column, or two on a wide window; each section's title only when both have age groups. */
 @Composable
-private fun OwnSpaceCard(space: SpaceAgeGroups?, defaultName: String?, onOpen: (() -> Unit)?, onCreateAgeGroups: () -> Unit) {
-    val empty = space == null || space.ageGroups.isEmpty()
-    SectionCard(onClick = onOpen.takeUnless { empty }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-        PitchBanner(space)
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        space?.space?.name ?: defaultName.orEmpty(),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = DeepCarbon,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        if (empty) stringResource(Res.string.coach_home_no_age_groups)
-                        else "${pluralStringResource(Res.plurals.coach_home_age_groups, space.ageGroups.size, space.ageGroups.size)} · " +
-                            pluralStringResource(Res.plurals.coach_home_opponents, space.opponents, space.opponents),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CarbonGray.copy(alpha = 0.7f)
-                    )
-                }
-                if (!empty) Text("›", style = MaterialTheme.typography.titleLarge, color = CarbonGray.copy(alpha = 0.4f))
-            }
-            if (empty) {
-                Text(stringResource(Res.string.coach_home_first_age_groups), style = MaterialTheme.typography.bodySmall, color = DeepCarbon.copy(alpha = 0.8f))
-                Spacer(Modifier.height(2.dp))
-                PrimaryLoadingButton(
-                    text = Res.string.coach_home_create_age_groups,
-                    submittingText = Res.string.coach_home_create_age_groups,
-                    isLoading = false,
-                    onClick = onCreateAgeGroups
-                )
-            } else {
-                CrestStrip(space)
-            }
+private fun AgeGroupGrid(sections: HomeSections, onCardTap: (HomeCard) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val columns = if (isWide) 2 else 1
+        val gap = if (columns == 2) 12.dp else 8.dp
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = readableListPadding(max = homeMaxWidth(maxWidth)),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            section("own", if (sections.showTitles) Res.string.home_section_own else null, sections.own, first = true, onCardTap)
+            section("shared", if (sections.showTitles) Res.string.home_section_shared else null, sections.shared, first = sections.own.isEmpty(), onCardTap)
         }
     }
 }
 
-/** The card's top: the space's image, or a green pitch with the Squadcall mark; its plan in the corner. */
+private fun LazyGridScope.section(
+    key: String,
+    title: StringResource?,
+    cards: List<HomeCard>,
+    first: Boolean,
+    onCardTap: (HomeCard) -> Unit
+) {
+    if (cards.isEmpty()) return
+    if (title != null) {
+        item(key = "$key-title", span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(title), cards.size, first) }
+    }
+    items(cards, key = { it.item.ageGroup.id }) { card -> HomeAgeGroupCard(card, onClick = { onCardTap(card) }) }
+}
+
+// A section's title and how many it has; the gap above sets it apart from the section before.
 @Composable
-private fun PitchBanner(space: SpaceAgeGroups?) {
-    Box(Modifier.fillMaxWidth().height(84.dp).background(PitchGreen), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val line = Color.White.copy(alpha = 0.22f)
-            val stroke = Stroke(width = 1.5.dp.toPx())
-            val inset = 8.dp.toPx()
-            drawRect(line, topLeft = Offset(inset, inset), size = Size(size.width - inset * 2, size.height - inset * 2), style = stroke)
-            drawLine(line, Offset(size.width / 2, inset), Offset(size.width / 2, size.height - inset), strokeWidth = stroke.width)
-            drawCircle(line, radius = size.height * 0.22f, center = center, style = stroke)
-            val boxHeight = size.height * 0.5f
-            val boxWidth = size.height * 0.3f
-            drawRect(line, topLeft = Offset(inset, (size.height - boxHeight) / 2), size = Size(boxWidth, boxHeight), style = stroke)
-            drawRect(line, topLeft = Offset(size.width - inset - boxWidth, (size.height - boxHeight) / 2), size = Size(boxWidth, boxHeight), style = stroke)
-        }
-        if (space?.space?.logoUrl != null) {
-            SpaceLogo(space.space, size = 56.dp)
-        } else {
-            SquadcallMark(size = 60.dp, lightDotColor = Color.White, darkDotColor = Color.White.copy(alpha = 0.85f), onTile = false)
-        }
-        space?.plan?.takeIf { LocalPlansEnabled.current }?.let { plan ->
-            Text(
-                plan.displayName(),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = DeepCarbon,
-                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(50)).background(Color.White).padding(horizontal = 10.dp, vertical = 2.dp)
-            )
-        }
+private fun SectionTitle(title: String, count: Int, first: Boolean) {
+    Row(Modifier.padding(start = 4.dp, end = 4.dp, top = if (first) 0.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = CarbonGray.copy(alpha = 0.72f))
+        Text(" · $count", style = MaterialTheme.typography.labelLarge, color = CarbonGray.copy(alpha = 0.72f))
     }
 }
 
-/** Up to 6 of the space's age groups' crests. */
+/** The first load: four cards' shapes, in the list's own layout. */
 @Composable
-private fun CrestStrip(space: SpaceAgeGroups) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        space.ageGroups.sortedWith(compareBy<AgeGroup> { it.name.lowercase() }).take(6).forEach { AgeGroupCrest(it, size = 22.dp) }
-    }
-}
-
-/** An age group shared with them: its crest and name, and whose it is. */
-@Composable
-private fun SharedAgeGroupCard(card: HomeCard, onClick: () -> Unit) {
-    SectionCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AgeGroupCrest(card.item.ageGroup, size = 32.dp)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(card.item.ageGroup.name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                card.ownerName?.let {
-                    Text(stringResource(Res.string.space_details_owned_by, it), style = MaterialTheme.typography.bodySmall, color = CarbonGray.copy(alpha = 0.7f))
-                }
-            }
-            Text("›", style = MaterialTheme.typography.titleLarge, color = CarbonGray.copy(alpha = 0.4f))
+private fun HomeSkeleton(modifier: Modifier) {
+    val loading = stringResource(Res.string.home_loading)
+    BoxWithConstraints(modifier.semantics { contentDescription = loading }) {
+        val columns = if (isWide) 2 else 1
+        val gap = if (columns == 2) 12.dp else 8.dp
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = readableListPadding(max = homeMaxWidth(maxWidth)),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            userScrollEnabled = false
+        ) {
+            items(4) { HomeSkeletonCard() }
         }
     }
-}
-
-// A section's title over its rows, as the shared screens' section headers; the gap above sets it apart
-// from the section before.
-@Composable
-private fun ListHeader(text: String, first: Boolean = false) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-        color = CarbonGray.copy(alpha = 0.8f),
-        modifier = Modifier.padding(top = if (first) 0.dp else 12.dp)
-    )
 }
 
 @Composable
@@ -436,71 +402,102 @@ private fun MenuItem(icon: DrawableResource, label: String, onClick: () -> Unit)
     )
 }
 
-@Composable
-private fun JoinButton(onClick: () -> Unit) {
-    SecondaryButton(stringResource(Res.string.coach_home_join), onClick = onClick, icon = Res.drawable.ic_join)
-}
-
 private fun previewClub(id: String, name: String) =
     Club(id = id, name = name, status = ClubStatus.ACTIVE, createdAt = Instant.fromEpochMilliseconds(0), sport = SportType.FOOTBALL)
 
-private fun previewAgeGroup(id: String, spaceId: String, name: String, year: Int) =
-    AgeGroup(id = id, clubId = spaceId, name = name, seasonId = "s1", startYear = year, endYear = year, teamSize = 7)
+private fun previewItem(id: String, spaceId: String, name: String, year: Int, teams: List<String>, next: String? = null, locked: Boolean = false) =
+    SpaceAgeGroup(
+        AgeGroup(id = id, clubId = spaceId, name = name, seasonId = "s1", startYear = year, endYear = year, teamSize = 7),
+        teams = teams,
+        nextMatch = next?.let { SpaceNextMatch("m-$id", Instant.parse("2026-11-14T10:00:00Z"), it) },
+        locked = locked
+    )
+
+private fun previewSpace(space: Club, owner: Boolean, items: List<SpaceAgeGroup>, ownerName: String? = null) =
+    SpaceAgeGroups(space, isOwner = owner, plan = SpacePlan("BASIC"), ageGroups = items.map { it.ageGroup }, ownerName = ownerName, items = items)
 
 private val previewSpaces = listOf(
-    SpaceAgeGroups(
-        previewClub("space-1", "Espaço de Ana Silva"), isOwner = true, plan = SpacePlan("PRO"), opponents = 12,
-        ageGroups = listOf(
-            previewAgeGroup("ag-1", "space-1", "Povoense - Sub 12", 2015),
-            previewAgeGroup("ag-2", "space-1", "Povoense - Sub 13", 2014),
-            previewAgeGroup("ag-3", "space-1", "CF Santa Iria - Sub 9", 2018)
+    previewSpace(
+        previewClub("space-1", "Espaço de Ana Silva"), owner = true,
+        items = listOf(
+            previewItem("ag-1", "space-1", "Povoense - Sub 11", 2016, listOf("A", "B", "C"), next = "Benfica"),
+            previewItem("ag-2", "space-1", "Povoense - Sub 12", 2015, listOf("A", "B"), next = "Loures"),
+            previewItem("ag-3", "space-1", "CF Santa Iria - Sub 9", 2018, listOf("Santa Iria")),
+            previewItem("ag-4", "space-1", "CF Santa Iria - Sub 11", 2016, listOf("A"), locked = true)
         )
     ),
-    SpaceAgeGroups(
-        previewClub("space-2", "Espaço de João Pereira"), isOwner = false, plan = SpacePlan("FREE"), ownerName = "João Pereira",
-        ageGroups = listOf(previewAgeGroup("ag-4", "space-2", "Ericeira - Sub 11", 2016), previewAgeGroup("ag-5", "space-2", "Ericeira - Sub 12", 2015))
+    previewSpace(
+        previewClub("space-2", "Espaço de João Pereira"), owner = false, ownerName = "João Pereira",
+        items = listOf(
+            previewItem("ag-5", "space-2", "Ericeira - Sub 11", 2016, listOf("Leões", "Tigres"), next = "Mafra"),
+            previewItem("ag-6", "space-2", "Ericeira - Sub 12", 2015, listOf("A"), locked = true)
+        )
     )
 )
 
 private fun previewLoaded(spaces: List<SpaceAgeGroups>, user: HomeUser? = null) =
-    CoachHomeUiState.Loaded(homeSections(spaces), spaces.firstOrNull { it.isOwner }, user)
+    CoachHomeUiState.Loaded(homeSections(spaces, setOf("ag-1")), spaces.firstOrNull { it.isOwner }, user)
+
+private val previewUser = HomeUser("Rui", "Rui Martins", "rui.martins@example.com")
 
 @Preview
 @Composable
 private fun CoachHomePreview() {
-    SquadcallTheme {
-        CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {})
-    }
+    SquadcallTheme { CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {}) }
 }
 
-@Preview(widthDp = 900, heightDp = 480)
+@Preview(widthDp = 844, heightDp = 390)
 @Composable
 private fun CoachHomeLandscapePreview() {
+    SquadcallTheme { CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {}) }
+}
+
+@Preview(widthDp = 1280, heightDp = 800)
+@Composable
+private fun CoachHomeTabletPreview() {
+    SquadcallTheme { CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {}) }
+}
+
+@Preview
+@Composable
+private fun CoachHomeJoinedOnlyPreview() {
+    SquadcallTheme { CoachHomeContent(previewLoaded(previewSpaces.drop(1)), onRetry = {}, onSignOut = {}) }
+}
+
+@Preview
+@Composable
+private fun CoachHomeWelcomePreview() {
+    SquadcallTheme { CoachHomeContent(previewLoaded(emptyList(), previewUser), onRetry = {}, onSignOut = {}) }
+}
+
+@Preview(widthDp = 844, heightDp = 390)
+@Composable
+private fun CoachHomeWelcomeLandscapePreview() {
+    SquadcallTheme { CoachHomeContent(previewLoaded(emptyList(), previewUser), onRetry = {}, onSignOut = {}) }
+}
+
+@Preview
+@Composable
+private fun CoachHomeNoAgeGroupsPreview() {
     SquadcallTheme {
-        CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {})
+        CoachHomeContent(previewLoaded(listOf(previewSpace(previewClub("space-1", "Espaço de Ana Silva"), owner = true, items = emptyList())), previewUser), onRetry = {}, onSignOut = {})
     }
 }
 
 @Preview
 @Composable
-private fun CoachHomeEmptyPreview() {
-    SquadcallTheme {
-        CoachHomeContent(previewLoaded(emptyList(), HomeUser("Ana", "Ana Silva", "ana@example.com")), onRetry = {}, onSignOut = {})
-    }
+private fun CoachHomeLoadingPreview() {
+    SquadcallTheme { CoachHomeContent(CoachHomeUiState.Loading, onRetry = {}, onSignOut = {}) }
 }
 
 @Preview
 @Composable
 private fun CoachHomeMenuPreview() {
-    SquadcallTheme {
-        CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {}, drawerState = rememberDrawerState(DrawerValue.Open))
-    }
+    SquadcallTheme { CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {}, drawerState = rememberDrawerState(DrawerValue.Open)) }
 }
 
 @Preview
 @Composable
 private fun CoachHomeFailedPreview() {
-    SquadcallTheme {
-        CoachHomeContent(CoachHomeUiState.Failed, onRetry = {}, onSignOut = {})
-    }
+    SquadcallTheme { CoachHomeContent(CoachHomeUiState.Failed, onRetry = {}, onSignOut = {}) }
 }

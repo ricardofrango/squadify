@@ -296,12 +296,13 @@ private fun coachScreens(navigator: AppNavigator): ScreenRegistry = screens {
         val changed by entry.savedStateHandle.getStateFlow(KEY_CLUB_STRUCTURE_CHANGED, false).collectAsStateWithLifecycle()
         CoachHomeScreen(
             onSignedOut = { openAsRoot(Screen.Login) },
-            onOpenSpace = { spaceId -> navigator.navigate(Screen.SpaceDetails(spaceId)) },
-            onCreateAgeGroups = { space -> navigator.navigate(Screen.AddAgeGroups(space.id)) },
-            onSetUpSpace = { navigator.navigate(Screen.AddAgeGroups()) },
-            onJoinWithCode = { navigator.navigate(Screen.JoinWithCode) },
-            onOpenAccount = { navigator.navigate(Screen.Account) },
+            onOpenAgeGroup = { ageGroupId -> navigator.navigate(Screen.AgeGroupDetails(ageGroupId)) },
             onOpenPlans = { navigator.navigate(Screen.Plans) },
+            onCreateAgeGroups = { spaceId -> navigator.navigate(Screen.AddAgeGroups(spaceId)) },
+            onJoinWithCode = { navigator.navigate(Screen.JoinWithCode) },
+            onImport = { spaceId -> navigator.navigate(Screen.SpaceDetails(spaceId)) },
+            onOpenMySpace = { spaceId -> navigator.navigate(Screen.SpaceDetails(spaceId)) },
+            onOpenAccount = { navigator.navigate(Screen.Account) },
             refresh = changed,
             onRefreshed = { entry.savedStateHandle[KEY_CLUB_STRUCTURE_CHANGED] = false }
         )

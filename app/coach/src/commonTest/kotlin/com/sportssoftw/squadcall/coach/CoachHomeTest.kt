@@ -4,6 +4,9 @@ import com.sportssoftw.squadcall.coach.presentation.navigation.CoachSignedInHome
 import com.sportssoftw.squadcall.coach.presentation.navigation.coachPushLinkBackStack
 import com.sportssoftw.squadcall.model.PushLink
 import com.sportssoftw.squadcall.coach.presentation.ui.home.CoachHomeUiState
+import com.sportssoftw.squadcall.coach.presentation.ui.home.HomeTap
+import com.sportssoftw.squadcall.coach.presentation.ui.home.LeaveAgeGroupDialog
+import com.sportssoftw.squadcall.coach.presentation.ui.home.cardTap
 import com.sportssoftw.squadcall.coach.presentation.ui.home.ageGroupNameOrder
 import com.sportssoftw.squadcall.coach.presentation.ui.home.homeSections
 import com.sportssoftw.squadcall.model.SpaceAgeGroup
@@ -22,8 +25,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
-// The coach app's home (REQUIREMENTS §5c): the coach's own space and the ones they're staff in, and where
-// a tapped notification leads.
+// The coach app's home (REQUIREMENTS §5c): the age groups of the coach's own space and those shared with them,
+// what tapping a card does, and where a tapped notification leads.
 class CoachHomeTest {
     private fun space(id: String, name: String) =
         Club(id = id, name = name, status = ClubStatus.ACTIVE, createdAt = Instant.fromEpochMilliseconds(0), sport = SportType.FOOTBALL)
@@ -110,6 +113,26 @@ class CoachHomeTest {
     fun newIdsAreMarked() {
         val sections = homeSections(listOf(ownSpace("ag-1", "ag-2")), setOf("ag-1"))
         assertEquals(listOf(true, false), sections.own.map { it.isNew })
+    }
+
+    @Test
+    fun lockedCardTaps() {
+        val own = homeSections(listOf(ownSpace("open", "shut", locked = setOf("shut")))).own
+        assertEquals(HomeTap.Open("open"), cardTap(own.first { it.item.ageGroup.id == "open" }))
+        // Their own plan locks it: Plans, where they can change it.
+        assertEquals(HomeTap.Plans, cardTap(own.first { it.item.ageGroup.id == "shut" }))
+
+        val joaos = spaceOf(space("joaos", "João's team"), false, listOf(named("ag-j", "joaos", "Sub 9")), setOf("ag-j"), "João Pereira")
+        // Another coach's plan locks it: not theirs to change, so they're offered leaving it.
+        assertEquals(HomeTap.LockedShared("ag-j", "João Pereira"), cardTap(homeSections(listOf(joaos)).shared.single()))
+    }
+
+    @Test
+    fun leavingNeedsThePasswordAndOneAtATime() {
+        val dialog = LeaveAgeGroupDialog("ag-j")
+        assertFalse(dialog.canLeave)
+        assertTrue(dialog.copy(password = "secret").canLeave)
+        assertFalse(dialog.copy(password = "secret", isLeaving = true).canLeave)
     }
 
     @Test

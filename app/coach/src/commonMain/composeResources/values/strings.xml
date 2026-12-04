@@ -20,13 +20,13 @@
     <string name="coach_app_name">Squadcall Coach</string>
 
     <!-- The home: every age group the coach has -->
-    <string name="coach_home_title">My spaces</string>
+    <string name="coach_home_title">My age groups</string>
     <string name="cd_coach_menu">Menu</string>
     <string name="coach_home_join">Join with a code</string>
     <string name="coach_home_locked">Locked on the %1$s plan, kept until the plan allows it</string>
     <string name="coach_menu_account">Account</string>
     <string name="coach_menu_privacy_options">Privacy options</string>
-    <string name="msg_coach_home_failed">Couldn't load your age groups. Check your connection and try again.</string>
+    <string name="msg_coach_home_failed">Couldn't load your age groups</string>
 
     <!-- Joining with a code -->
     <string name="join_title">Join with a code</string>
@@ -170,20 +170,30 @@
     <string name="msg_space_details_failed">Couldn't load this space.</string>
     <!-- Home: the coach's spaces. -->
     <string name="coach_home_my_space">My space</string>
-    <string name="coach_home_shared_spaces">Spaces I help in</string>
     <string name="coach_home_default_space_name">%1$s's space</string>
-    <plurals name="coach_home_age_groups">
-        <item quantity="one">%1$d age group</item>
-        <item quantity="other">%1$d age groups</item>
-    </plurals>
-    <plurals name="coach_home_opponents">
-        <item quantity="one">%1$d opponent</item>
-        <item quantity="other">%1$d opponents</item>
-    </plurals>
     <string name="coach_home_no_age_groups">No age groups yet</string>
-    <string name="coach_home_first_age_groups">Create your first age groups to start recording games.</string>
     <string name="coach_home_create_age_groups">Create age groups</string>
     <string name="coach_home_got_code">Got a code from another coach?</string>
+    <!-- Home v2: the age group cards, the welcome and leaving an age group shared with you. -->
+    <string name="home_section_own">Created by you</string>
+    <string name="home_section_shared">Shared with you</string>
+    <string name="home_yours">Yours</string>
+    <string name="home_locked">Locked</string>
+    <string name="home_locked_own">Locked on the %1$s plan</string>
+    <string name="home_locked_shared">Locked on %1$s's plan</string>
+    <string name="home_locked_shared_no_owner">Locked on the space owner's plan</string>
+    <string name="home_locked_shared_body">Only the space's owner can change its plan. You can leave this age group.</string>
+    <string name="home_leave_age_group">Leave this age group</string>
+    <string name="leave_age_group_title">Leave this age group?</string>
+    <string name="leave_age_group_body">You lose access to it. Your account stays, and so do the reports and ratings you wrote, under the owner's name.</string>
+    <string name="msg_leave_age_group_wrong_password">Wrong password.</string>
+    <string name="msg_leave_age_group_failed">Couldn't leave the age group. Check your connection and try again.</string>
+    <string name="home_loading">Loading age groups</string>
+    <string name="home_welcome">Welcome to Squadcall, %1$s</string>
+    <string name="home_welcome_no_name">Welcome to Squadcall</string>
+    <string name="home_welcome_body">To get started, create the age groups you coach or join another coach's age group.</string>
+    <string name="home_create_mine">Create my age groups</string>
+    <string name="home_create_mine_sub">Club, birth years and teams in 3 steps</string>
     <!-- The age-group wizard (the coach app). -->
     <string name="wizard_title">Add age groups</string>
     <string name="wizard_step_club">Club</string>

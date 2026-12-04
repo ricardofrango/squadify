@@ -20,13 +20,13 @@
     <string name="coach_app_name">Squadcall Coach</string>
 
     <!-- The home: every age group the coach has -->
-    <string name="coach_home_title">Os meus espaços</string>
+    <string name="coach_home_title">Os meus escalões</string>
     <string name="cd_coach_menu">Menu</string>
     <string name="coach_home_join">Entrar com um código</string>
     <string name="coach_home_locked">Bloqueado no plano %1$s, guardado até o plano o permitir</string>
     <string name="coach_menu_account">Conta</string>
     <string name="coach_menu_privacy_options">Opções de privacidade</string>
-    <string name="msg_coach_home_failed">Não foi possível carregar os teus escalões. Verifica a ligação e tenta outra vez.</string>
+    <string name="msg_coach_home_failed">Não foi possível carregar os escalões</string>
 
     <!-- Joining with a code -->
     <string name="join_title">Entrar com um código</string>
@@ -170,20 +170,30 @@
     <string name="msg_space_details_failed">Não foi possível carregar este espaço.</string>
     <!-- Início: os espaços do treinador. -->
     <string name="coach_home_my_space">O meu espaço</string>
-    <string name="coach_home_shared_spaces">Espaços onde colaboro</string>
     <string name="coach_home_default_space_name">Espaço de %1$s</string>
-    <plurals name="coach_home_age_groups">
-        <item quantity="one">%1$d escalão</item>
-        <item quantity="other">%1$d escalões</item>
-    </plurals>
-    <plurals name="coach_home_opponents">
-        <item quantity="one">%1$d adversário</item>
-        <item quantity="other">%1$d adversários</item>
-    </plurals>
-    <string name="coach_home_no_age_groups">Sem escalões ainda</string>
-    <string name="coach_home_first_age_groups">Cria os teus primeiros escalões para começares a gravar jogos.</string>
+    <string name="coach_home_no_age_groups">Ainda sem escalões</string>
     <string name="coach_home_create_age_groups">Criar escalões</string>
     <string name="coach_home_got_code">Recebeste um código de outro treinador?</string>
+    <!-- Início v2: os cartões dos escalões, as boas-vindas e sair de um escalão partilhado contigo. -->
+    <string name="home_section_own">Criados por ti</string>
+    <string name="home_section_shared">Partilhados contigo</string>
+    <string name="home_yours">Teu</string>
+    <string name="home_locked">Bloqueado</string>
+    <string name="home_locked_own">Bloqueado no plano %1$s</string>
+    <string name="home_locked_shared">Bloqueado no plano de %1$s</string>
+    <string name="home_locked_shared_no_owner">Bloqueado no plano do dono do espaço</string>
+    <string name="home_locked_shared_body">Só o dono do espaço pode mudar o plano. Podes sair deste escalão.</string>
+    <string name="home_leave_age_group">Sair deste escalão</string>
+    <string name="leave_age_group_title">Sair deste escalão?</string>
+    <string name="leave_age_group_body">Perdes o acesso a este escalão. A tua conta fica, e também os relatórios e avaliações que escreveste, em nome do dono.</string>
+    <string name="msg_leave_age_group_wrong_password">Palavra-passe errada.</string>
+    <string name="msg_leave_age_group_failed">Não foi possível sair do escalão. Verifica a ligação e tenta outra vez.</string>
+    <string name="home_loading">A carregar escalões</string>
+    <string name="home_welcome">Bem-vindo ao Squadcall, %1$s</string>
+    <string name="home_welcome_no_name">Bem-vindo ao Squadcall</string>
+    <string name="home_welcome_body">Para começar, cria os escalões que treinas ou junta-te ao escalão de outro treinador.</string>
+    <string name="home_create_mine">Criar os meus escalões</string>
+    <string name="home_create_mine_sub">Clube, anos e equipas em 3 passos</string>
     <!-- O assistente de escalões (a app de treinadores). -->
     <string name="wizard_title">Adicionar escalões</string>
     <string name="wizard_step_club">Clube</string>

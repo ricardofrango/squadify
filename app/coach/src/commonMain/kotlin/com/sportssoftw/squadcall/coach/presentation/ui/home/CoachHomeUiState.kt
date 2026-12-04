@@ -1,6 +1,7 @@
 package com.sportssoftw.squadcall.coach.presentation.ui.home
 
 import com.sportssoftw.squadcall.model.SpaceAgeGroups
+import com.sportssoftw.squadcall.presentation.ui.components.PasswordConfirmError
 
 /** A club a space's age groups play for: its name and the first crest found for it (the age group wizard's pick list). */
 data class SpaceClub(val name: String, val logoUrl: String?)
@@ -29,6 +30,19 @@ sealed class CoachHomeUiState {
 
         val showsFab: Boolean get() = !isNewcomer
     }
+}
+
+/**
+ * The password step for leaving [ageGroupId], an age group shared with the coach: their password, while it's
+ * being done, and why it failed.
+ */
+data class LeaveAgeGroupDialog(
+    val ageGroupId: String,
+    val password: String = "",
+    val isLeaving: Boolean = false,
+    val error: PasswordConfirmError? = null
+) {
+    val canLeave: Boolean get() = password.isNotEmpty() && !isLeaving
 }
 
 sealed class CoachHomeNavigationEvent {

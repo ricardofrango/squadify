@@ -50,6 +50,25 @@ fun homeSections(spaces: List<SpaceAgeGroups>, newAgeGroupIds: Set<String> = emp
     return HomeSections(own.sortedWith(order), shared.sortedWith(order))
 }
 
+/** What tapping a card on Home does. */
+sealed interface HomeTap {
+    /** The age group's screen. */
+    data class Open(val ageGroupId: String) : HomeTap
+
+    /** Locked by the coach's own plan: Plans, where they can change it. */
+    data object Plans : HomeTap
+
+    /** Locked by another coach's plan ([ownerName]'s): not theirs to change, so they're offered leaving it. */
+    data class LockedShared(val ageGroupId: String, val ownerName: String?) : HomeTap
+}
+
+/** What tapping [card] does: the server's `locked` decides, the app never works out why. */
+fun cardTap(card: HomeCard): HomeTap = when {
+    !card.item.locked -> HomeTap.Open(card.item.ageGroup.id)
+    card.own -> HomeTap.Plans
+    else -> HomeTap.LockedShared(card.item.ageGroup.id, card.ownerName)
+}
+
 /** Age group names, case-insensitive, with runs of digits compared as numbers: "Sub 9" before "Sub 11". */
 fun ageGroupNameOrder(): Comparator<String> = Comparator { a, b -> compareNatural(a.lowercase(), b.lowercase()) }
 

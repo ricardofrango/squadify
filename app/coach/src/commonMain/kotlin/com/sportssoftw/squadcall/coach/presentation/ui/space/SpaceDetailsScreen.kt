@@ -90,7 +90,6 @@ import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallMark
 import com.sportssoftw.squadcall.presentation.ui.components.displayName
 import com.sportssoftw.squadcall.presentation.ui.components.readableWidth
-import com.sportssoftw.squadcall.presentation.ui.components.weekdayDateLabel
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentsBrowser
 import com.sportssoftw.squadcall.presentation.ui.theme.AlertRed
 import com.sportssoftw.squadcall.presentation.ui.theme.Amber
@@ -106,8 +105,6 @@ import com.sportssoftw.squadcall.presentation.agegroupimport.rememberAgeGroupHan
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -123,13 +120,11 @@ import squadcall.app.coach.generated.resources.space_details_empty_body
 import squadcall.app.coach.generated.resources.space_details_empty_title
 import squadcall.app.coach.generated.resources.space_details_new_opponent
 import squadcall.app.coach.generated.resources.space_details_next_game
-import squadcall.app.coach.generated.resources.space_details_no_teams
 import squadcall.app.coach.generated.resources.space_details_owned_by
 import squadcall.app.coach.generated.resources.space_details_staff
 import squadcall.app.coach.generated.resources.space_details_staff_note
 import squadcall.app.coach.generated.resources.space_details_tab_age_groups
 import squadcall.app.coach.generated.resources.space_details_tab_opponents
-import squadcall.app.coach.generated.resources.space_details_teams
 import squadcall.app.shared.generated.resources.ic_add
 import squadcall.app.shared.generated.resources.ic_back
 import squadcall.app.shared.generated.resources.ic_calendar
@@ -526,22 +521,6 @@ private fun AgeGroupCard(row: SpaceAgeGroup, plan: SpacePlan, isNew: Boolean, on
         }
     }
 }
-
-/** "Equipa A", "Equipas A, B", or none yet. */
-@Composable
-private fun teamsLine(teams: List<String>): String = when (teams.size) {
-    0 -> stringResource(Res.string.space_details_no_teams)
-    else -> pluralStringResource(Res.plurals.space_details_teams, teams.size, teams.joinToString(", "))
-}
-
-@Composable
-private fun nextGameDate(match: SpaceNextMatch): String =
-    weekdayDateLabel(match.dateTime.toLocalDateTime(TimeZone.currentSystemDefault()).date)
-
-/** "2015", or "2015–2016" for a two-year age group. */
-private fun bornYears(ageGroup: AgeGroup): String =
-    if (ageGroup.startYear == ageGroup.endYear) ageGroup.endYear.toString()
-    else "${minOf(ageGroup.startYear, ageGroup.endYear)}–${maxOf(ageGroup.startYear, ageGroup.endYear)}"
 
 @Composable
 private fun Note(text: String) {

@@ -63,6 +63,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
 import com.sportssoftw.squadcall.presentation.ui.components.DialogButtons
 import com.sportssoftw.squadcall.presentation.ui.components.FormErrorLine
 import com.sportssoftw.squadcall.presentation.ui.components.FormTextField
+import com.sportssoftw.squadcall.presentation.ui.components.PasswordConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallDialog
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -233,40 +234,20 @@ private fun LeaveSpaceConfirmation(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    SquadcallDialog(
+    PasswordConfirmDialog(
         title = stringResource(Res.string.leave_space_title),
         body = stringResource(Res.string.leave_space_body),
+        password = dialog.password,
+        onPasswordChanged = onPasswordChanged,
+        confirmLabel = stringResource(Res.string.btn_leave_space),
+        confirmEnabled = dialog.canLeave,
+        onConfirm = onConfirm,
         onDismiss = onDismiss,
-        content = {
-            Spacer(Modifier.height(12.dp))
-            FormTextField(
-                value = dialog.password,
-                onValueChange = onPasswordChanged,
-                label = stringResource(Res.string.delete_account_password),
-                enabled = !dialog.isLeaving,
-                isError = dialog.error == LeaveSpaceError.WRONG_PASSWORD,
-                keyboardType = KeyboardType.Password,
-                hidden = true,
-                imeAction = ImeAction.Done,
-                onImeAction = { if (dialog.canLeave) onConfirm() }
-            )
-            FormErrorLine(
-                when (dialog.error) {
-                    LeaveSpaceError.WRONG_PASSWORD -> stringResource(Res.string.msg_leave_space_wrong_password)
-                    LeaveSpaceError.FAILED -> stringResource(Res.string.msg_leave_space_failed)
-                    null -> null
-                }
-            )
-        },
-        buttons = {
-            DialogButtons(
-                confirmLabel = stringResource(Res.string.btn_leave_space),
-                onConfirm = onConfirm,
-                onDismiss = onDismiss,
-                destructive = true,
-                confirmEnabled = dialog.canLeave
-            )
-        }
+        wrongPasswordMessage = stringResource(Res.string.msg_leave_space_wrong_password),
+        failedMessage = stringResource(Res.string.msg_leave_space_failed),
+        isWorking = dialog.isLeaving,
+        error = dialog.error,
+        passwordLabel = stringResource(Res.string.delete_account_password)
     )
 }
 

@@ -9,6 +9,7 @@ import com.sportssoftw.squadcall.coach.domain.GetSpacesUseCase
 import com.sportssoftw.squadcall.coach.domain.LeaveSpaceUseCase
 import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.SpacePlan
+import com.sportssoftw.squadcall.presentation.ui.components.PasswordConfirmError
 import com.sportssoftw.squadcall.presentation.ui.components.isSignedOutForWrongPasswords
 import com.sportssoftw.squadcall.presentation.ui.components.isWrongCurrentPassword
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -32,14 +33,11 @@ data class DeleteSpaceDialog(
     val canDelete: Boolean get() = password.isNotEmpty() && !isDeleting
 }
 
-/** Why the space wasn't left, shown in its dialog. */
-enum class LeaveSpaceError { WRONG_PASSWORD, FAILED }
-
 /** The confirmation for leaving a space as staff: their password, while it's being done, and why it failed. */
 data class LeaveSpaceDialog(
     val password: String = "",
     val isLeaving: Boolean = false,
-    val error: LeaveSpaceError? = null
+    val error: PasswordConfirmError? = null
 ) {
     val canLeave: Boolean get() = password.isNotEmpty() && !isLeaving
 }
@@ -178,7 +176,7 @@ class MySpaceViewModel(
                 _leaveDialog.value = null
                 _spaceLeft.tryEmit(Unit)
             } catch (e: Exception) {
-                val error = if (e.isWrongCurrentPassword() || e.isSignedOutForWrongPasswords()) LeaveSpaceError.WRONG_PASSWORD else LeaveSpaceError.FAILED
+                val error = if (e.isWrongCurrentPassword() || e.isSignedOutForWrongPasswords()) PasswordConfirmError.WRONG_PASSWORD else PasswordConfirmError.FAILED
                 _leaveDialog.update { it?.copy(isLeaving = false, error = error) }
             }
         }
