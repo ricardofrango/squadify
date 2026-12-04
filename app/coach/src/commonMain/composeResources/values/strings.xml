@@ -105,7 +105,6 @@
     <string name="msg_delete_space_failed">Couldn't delete the space. Check your connection and try again.</string>
     <string name="msg_delete_account_load_failed">Couldn't load your account.</string>
 
-    <!-- My club or team: the owner's own space, its logo -->
     <!-- Plans: My Space's Plan card and the Plans screen (REQUIREMENTS §5c) -->
     <string name="plan_card_title">Plan</string>
     <string name="plan_card_this_season">This season</string>
@@ -159,7 +158,7 @@
     <string name="coach_home_no_age_groups">No age groups yet</string>
     <string name="coach_home_create_age_groups">Create age groups</string>
     <string name="coach_home_got_code">Got a code from another coach?</string>
-    <!-- Home v2: the age group cards, the welcome and leaving an age group shared with you. -->
+    <!-- Home v2: the age group cards, the locked ones and the welcome. -->
     <string name="home_section_own">Created by you</string>
     <string name="home_section_shared">Shared with you</string>
     <string name="home_yours">Yours</string>
