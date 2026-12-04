@@ -96,6 +96,11 @@
     <string name="label_position_midfield">Midfield</string>
     <string name="label_position_winger">Winger</string>
     <string name="label_position_striker">Striker</string>
+    <string name="label_position_goalkeeper_short">GK</string>
+    <string name="label_position_defender_short">D</string>
+    <string name="label_position_midfield_short">M</string>
+    <string name="label_position_winger_short">W</string>
+    <string name="label_position_striker_short">S</string>
     <string name="label_height">Height</string>
     <string name="label_height_value">%1$d cm</string>
     <string name="label_weight">Weight</string>
@@ -1706,6 +1711,7 @@
     <string name="cu_close_title">Close the call-up?</string>
     <string name="cu_starter_leaving_one">%1$s is in the starting team. Leaving the call-up empties their position.</string>
     <string name="cu_starter_leaving_many">%1$d players are in the starting team. Leaving the call-up empties their positions.</string>
+    <string name="cu_col_position_short">Pos.</string>
     <string name="st_title">Starting team</string>
     <string name="st_editing">Editing</string>
     <string name="st_saved">Saved</string>

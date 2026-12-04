@@ -94,6 +94,11 @@
     <string name="label_position_midfield">Médio</string>
     <string name="label_position_winger">Extremo</string>
     <string name="label_position_striker">Avançado</string>
+    <string name="label_position_goalkeeper_short">GR</string>
+    <string name="label_position_defender_short">D</string>
+    <string name="label_position_midfield_short">M</string>
+    <string name="label_position_winger_short">E</string>
+    <string name="label_position_striker_short">A</string>
     <string name="label_height">Altura</string>
     <string name="label_height_value">%1$d cm</string>
     <string name="label_weight">Peso</string>
@@ -1703,6 +1708,7 @@
     <string name="cu_close_title">Fechar convocatória?</string>
     <string name="cu_starter_leaving_one">%1$s está na equipa inicial. Ao sair da convocatória, a posição fica vazia.</string>
     <string name="cu_starter_leaving_many">%1$d jogadores estão na equipa inicial. Ao saírem da convocatória, as posições ficam vazias.</string>
+    <string name="cu_col_position_short">Pos.</string>
     <string name="st_title">Equipa inicial</string>
     <string name="st_editing">A editar</string>
     <string name="st_saved">Guardada</string>

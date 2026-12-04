@@ -81,6 +81,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
 import com.sportssoftw.squadcall.presentation.ui.components.StatsSecondaryText
 import com.sportssoftw.squadcall.presentation.ui.components.isWide
 import com.sportssoftw.squadcall.presentation.ui.components.labelRes
+import com.sportssoftw.squadcall.presentation.ui.components.shortLabelRes
 import com.sportssoftw.squadcall.presentation.ui.components.safeBottomPadding
 import com.sportssoftw.squadcall.presentation.ui.components.shortDateLabel
 import com.sportssoftw.squadcall.presentation.ui.components.twoDecimals
@@ -340,7 +341,8 @@ private val HeaderText = Color(0xFF424242)
 private val SecondaryCellText = Color(0xFF4A4A4A)
 private val TableShape = RoundedCornerShape(16.dp)
 
-private fun positionColumnWidth(wide: Boolean): Dp = if (wide) 160.dp else 92.dp
+// On a phone the position is one letter (GR / GK for the goalkeeper), so the name gets the room.
+private fun positionColumnWidth(wide: Boolean): Dp = if (wide) 160.dp else 52.dp
 private fun rankingColumnWidth(wide: Boolean): Dp = if (wide) 120.dp else 78.dp
 
 /**
@@ -364,7 +366,7 @@ private fun CallUpTable(
                 Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Color(0xFF757575), modifier = Modifier.size(16.dp))
             }
             HeaderCell(stringResource(Res.string.cu_player), CallUpColumn.NAME, state.order, onColumnTapped, Modifier.weight(1f))
-            HeaderCell(stringResource(Res.string.fs_col_position), CallUpColumn.POSITION, state.order, onColumnTapped, Modifier.width(positionColumnWidth(wide)), centred = true)
+            HeaderCell(stringResource(if (wide) Res.string.fs_col_position else Res.string.cu_col_position_short), CallUpColumn.POSITION, state.order, onColumnTapped, Modifier.width(positionColumnWidth(wide)), centred = true)
             if (state.showRankings) {
                 HeaderCell(
                     stringResource(Res.string.cu_ranking), CallUpColumn.RANKING, state.order, onColumnTapped,
@@ -446,7 +448,7 @@ private fun PlayerRow(row: CallUpTableRow, checked: Boolean, showRanking: Boolea
             }
         }
         Text(
-            player.position?.let { stringResource(it.labelRes()) } ?: "—",
+            player.position?.let { stringResource(if (wide) it.labelRes() else it.shortLabelRes()) } ?: "—",
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
             color = if (player.position == null) StatsSecondaryText else SecondaryCellText,
             maxLines = 1,
