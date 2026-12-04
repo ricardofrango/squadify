@@ -285,9 +285,22 @@ class LiveMatchViewModel(
         _state.update { if (it is LiveMatchUiState.Idle) it.copy(error = null) else it }
     }
 
+    /**
+     * Starts the game with the team shown. A refused kickoff reloads the pitch before the error shows:
+     * the team may have changed on another phone (a call-up saved without a starter publishes nothing
+     * live), and without the reload every retry would send the same team and be refused again. The
+     * server's team, missing that player, puts the screen back to editing on its own.
+     */
     override fun onKickOff(halfLengthMinutes: Int) = runSubmitting { current ->
         val lineup = current.details.storedLineup()
-        startMatchUseCase(matchId, StartMatchRequest(lineup.slots.values.toList(), halfLengthMinutes, lineup.formation))
+        try {
+            startMatchUseCase(matchId, StartMatchRequest(lineup.slots.values.toList(), halfLengthMinutes, lineup.formation))
+        } catch (e: Exception) {
+            runCatching { fetchDetails() }.getOrNull()?.let { details ->
+                _state.update { (it as? LiveMatchUiState.Idle)?.copy(details = details) ?: it }
+            }
+            throw e
+        }
         val details = fetchDetails()
         subscribeToLiveUpdates()
         ({ it.copy(details = details, events = emptyList(), score = MatchScore(matchId, 0, 0)) })

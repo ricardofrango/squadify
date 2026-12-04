@@ -66,7 +66,7 @@ fun callUpRows(
         CallUpColumn.POSITION -> nullsLast(order.descending) { it.player.position?.ordinal?.toDouble() }
         CallUpColumn.RANKING -> nullsLast(order.descending) { it.ranking }
     }
-    return rows.sortedWith(primary.thenComparing(byName))
+    return rows.sortedWith(primary.then(byName))
 }
 
 /** Compares a value that may be missing: missing is last whichever way the rest goes. */
