@@ -577,14 +577,17 @@ internal fun PitchPanel(
     onBenchTap: ((Player) -> Unit)?,
     onDrop: (from: PitchDropKey, to: PitchDropKey?) -> Unit,
     // The formation chip, on the pitch beside the goalkeeper (on our right); tapping it changes the formation.
-    formationLabel: String,
+    // Null leaves it off the pitch (the starting team shows it above).
+    formationLabel: String?,
     onFormationClick: (() -> Unit)?,
     // Lying down: turns the pitch round (a button on the pitch's top corner at the far end).
     onFlip: (() -> Unit)?,
     modifier: Modifier = Modifier,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
-    // Before kickoff: the half-length chip, on the pitch on the goalkeeper's other side.
-    besideKeeper: (@Composable () -> Unit)? = null
+    // A heading over the bench row ("Bench · 3"), none by default.
+    benchTitle: String? = null,
+    // Lying down, how wide [footer]'s column is.
+    footerWidth: Dp = 240.dp
 ) {
     val drag = remember { PitchDragState() }
     val names = remember(slots, bench, sentOff) { pitchNames(slots.values + bench + sentOff) }
@@ -598,14 +601,12 @@ internal fun PitchPanel(
         val crowd = maxOf(1, formation.maxOrNull() ?: 1)
         val cell = (if (horizontal) maxHeight else maxWidth) / crowd
         val photo = (cell - if (horizontal) 36.dp else 26.dp).coerceIn(26.dp, 44.dp)
-        // The chips sit in the pitch's corners at our goal's end, the formation chip always at the
-        // bottom: upright, the two bottom corners; lying down, the bottom and top corners of our end.
+        // The formation chip sits in a bottom corner at our goal's end (bottom right upright); lying
+        // down, the flip button is in the top corner at the far end.
         val ourEndX = if (!horizontal || ourGoalAtStart) 0f else 1f
         val formationAt = if (horizontal) Offset(ourEndX, 1f) else Offset(1f, 1f)
-        val halfLengthAt = if (horizontal) Offset(ourEndX, 0f) else Offset(0f, 1f)
         val overlays = listOfNotNull(
-            PitchOverlay(formationAt.x, formationAt.y) { Box(Modifier.padding(6.dp)) { FormationChip(formationLabel, onFormationClick) } },
-            besideKeeper?.let { content -> PitchOverlay(halfLengthAt.x, halfLengthAt.y) { Box(Modifier.padding(6.dp)) { content() } } },
+            formationLabel?.let { label -> PitchOverlay(formationAt.x, formationAt.y) { Box(Modifier.padding(6.dp)) { FormationChip(label, onFormationClick) } } },
             onFlip?.takeIf { horizontal }?.let { flip -> PitchOverlay(1f - ourEndX, 0f) { Box(Modifier.padding(6.dp)) { FlipPitchButton(flip) } } }
         )
         PitchField(formation, horizontal, ourGoalAtStart, Modifier.fillMaxSize(), overlays, sport) { slot ->
@@ -661,6 +662,7 @@ internal fun PitchPanel(
             Column(stackModifier) {
                 pitch(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side))
                 Column(Modifier.fillMaxWidth().padding(horizontal = side).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    benchTitle?.let { PitchSectionLabel(it) }
                     Row(
                         benchArea.fillMaxWidth().height(64.dp).horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -672,7 +674,7 @@ internal fun PitchPanel(
         if (horizontal && footer != null) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 stack(Modifier.weight(1f).fillMaxHeight())
-                Column(Modifier.width(240.dp).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) { footer() }
+                Column(Modifier.width(footerWidth).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) { footer() }
             }
         } else {
             stack(Modifier.fillMaxSize())
@@ -708,6 +710,18 @@ internal fun FormationChip(formation: String, onClick: (() -> Unit)?) {
     ) {
         Text(formation, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
+}
+
+/** A small grey heading by the pitch ("FORMATION", "BENCH · 3"), on one line. */
+@Composable
+internal fun PitchSectionLabel(text: String) {
+    Text(
+        text.uppercase(),
+        color = Color.White.copy(alpha = 0.62f),
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp),
+        maxLines = 1,
+        softWrap = false
+    )
 }
 
 /** Before kickoff: the half length as a chip ("30 min") that opens its options. */

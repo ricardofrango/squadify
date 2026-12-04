@@ -1,10 +1,15 @@
 package com.sportssoftw.squadcall.presentation.ui.fullstats
 
+import com.sportssoftw.squadcall.presentation.ui.components.CalendarIcon
+import com.sportssoftw.squadcall.presentation.ui.components.DateRangeSheet
+import com.sportssoftw.squadcall.presentation.ui.components.FilterSheetChip
+import com.sportssoftw.squadcall.presentation.ui.components.FilterSheetFrame
+import com.sportssoftw.squadcall.presentation.ui.components.OptionsSheet
+import com.sportssoftw.squadcall.presentation.ui.components.SheetButton
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.labelRes
 import com.sportssoftw.squadcall.presentation.ui.components.StatsNotInPlanMessage
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
-import com.sportssoftw.squadcall.presentation.ui.components.squadcallDatePickerColors
 import androidx.compose.ui.draw.clip
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 import com.sportssoftw.squadcall.presentation.ui.components.RatingInfoButton
@@ -23,26 +28,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DateRangePicker
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDateRangePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -94,15 +91,11 @@ import com.sportssoftw.squadcall.presentation.ui.components.shortDateLabel
 import com.sportssoftw.squadcall.presentation.ui.theme.AlertRed
 import com.sportssoftw.squadcall.presentation.ui.theme.Amber
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
-import com.sportssoftw.squadcall.presentation.ui.theme.ClubChrome
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallClubTheme
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -283,8 +276,12 @@ private fun FullStatsContent(
                 },
                 onDismiss = close
             )
-            FullStatsSheet.CUSTOM -> CustomRangeSheet(
-                state = loaded,
+            FullStatsSheet.CUSTOM -> DateRangeSheet(
+                seasonStart = loaded.data.seasonStart,
+                seasonEnd = loaded.data.seasonEnd,
+                today = loaded.today,
+                from = loaded.query.from,
+                to = loaded.query.to,
                 onApply = { from, to ->
                     onCustomRange(from, to)
                     close()
@@ -344,7 +341,7 @@ private fun Filters(
     modifier: Modifier
 ) {
     val chips = @Composable { chipModifier: Modifier ->
-        FilterSheetChip(rangeLabel(state), { onOpen(FullStatsSheet.PERIOD) }, chipModifier, icon = { CalendarIcon(Color.White) })
+        FilterSheetChip(rangeLabel(state), { onOpen(FullStatsSheet.PERIOD) }, chipModifier, icon = { CalendarIcon(it) })
         FilterSheetChip(typeLabel(state.type), { onOpen(FullStatsSheet.TYPE) }, chipModifier)
         if (state.data.teams.isNotEmpty()) FilterSheetChip(teamLabel(state, state.teamId), { onOpen(FullStatsSheet.TEAM) }, chipModifier)
         FilterSheetChip(positionLabel(state.position), { onOpen(FullStatsSheet.POSITION) }, chipModifier)
@@ -356,19 +353,6 @@ private fun Filters(
             modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) { chips(Modifier) }
-    }
-}
-
-@Composable
-private fun FilterSheetChip(text: String, onClick: () -> Unit, modifier: Modifier, icon: (@Composable () -> Unit)? = null) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = ClubChrome, modifier = modifier) {
-        Row(Modifier.height(36.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) {
-                icon()
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
     }
 }
 
@@ -661,31 +645,9 @@ private fun Modifier.bottomHairline() = drawBehind {
 
 // ---- Sheets ----
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FullStatsSheetFrame(onDismiss: () -> Unit, title: String, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.White) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon)
-            content()
-        }
-    }
-}
-
-@Composable
-private fun SheetButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.fillMaxWidth().height(48.dp),
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = ClubChrome, contentColor = Color.White)
-    ) { Text(text) }
-}
-
 @Composable
 private fun ColumnsSheet(state: FullStatsUiState.Loaded, onToggle: (FullStatsColumn) -> Unit, onDismiss: () -> Unit) {
-    FullStatsSheetFrame(onDismiss, stringResource(Res.string.fs_columns_title)) {
+    FilterSheetFrame(onDismiss, stringResource(Res.string.fs_columns_title)) {
         Text(stringResource(Res.string.fs_columns_note), style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
         // The list is held to a bit over half the window and scrolls inside it. Left to its full 15 rows it
         // made the sheet taller than a phone: it opened to the very top, with an empty band under the
@@ -714,23 +676,6 @@ private fun ColumnsSheet(state: FullStatsUiState.Loaded, onToggle: (FullStatsCol
     }
 }
 
-/** A filter's choices, the selected one marked with a green dot; picking one applies it. */
-@Composable
-private fun <T> OptionsSheet(title: String, options: List<T>, selected: T, label: @Composable (T) -> String, onSelected: (T) -> Unit, onDismiss: () -> Unit) {
-    FullStatsSheetFrame(onDismiss, title) {
-        Spacer(Modifier.height(8.dp))
-        options.forEach { option ->
-            Row(
-                Modifier.fillMaxWidth().height(52.dp).clickable { onSelected(option) },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(label(option), style = MaterialTheme.typography.bodyLarge, color = DeepCarbon, modifier = Modifier.weight(1f))
-                if (option == selected) Box(Modifier.size(10.dp).background(PitchGreen, CircleShape))
-            }
-        }
-    }
-}
-
 private fun StatsPeriod.labelRes(): StringResource = when (this) {
     StatsPeriod.THIS_WEEK -> Res.string.fs_period_week
     StatsPeriod.LAST_7_DAYS -> Res.string.fs_period_7_days
@@ -739,36 +684,9 @@ private fun StatsPeriod.labelRes(): StringResource = when (this) {
     StatsPeriod.CUSTOM -> Res.string.fs_period_custom
 }
 
-/** From / to within the season, up to today. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CustomRangeSheet(state: FullStatsUiState.Loaded, onApply: (LocalDate, LocalDate) -> Unit, onDismiss: () -> Unit) {
-    fun LocalDate.millis() = atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-    fun Long.date() = Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.UTC).date
-    val first = state.data.seasonStart.millis()
-    val last = minOf(state.today, state.data.seasonEnd).millis()
-    val (from, to) = state.query.let { it.from to it.to }
-    val pickerState = rememberDateRangePickerState(
-        initialSelectedStartDateMillis = from?.millis(),
-        initialSelectedEndDateMillis = to?.millis(),
-        selectableDates = remember(first, last) {
-            object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in first..last
-            }
-        }
-    )
-    FullStatsSheetFrame(onDismiss, stringResource(Res.string.fs_period_custom)) {
-        // Shrinks to the space left (it scrolls its months), so Apply stays on screen on a phone lying down.
-        DateRangePicker(state = pickerState, colors = squadcallDatePickerColors(), modifier = Modifier.weight(1f, fill = false).heightIn(max = 460.dp), title = null, headline = null, showModeToggle = false)
-        val start = pickerState.selectedStartDateMillis
-        val end = pickerState.selectedEndDateMillis ?: start
-        SheetButton(stringResource(Res.string.btn_apply), { if (start != null && end != null) onApply(start.date(), end.date()) }, enabled = start != null)
-    }
-}
-
 @Composable
 private fun ExplainSheet(onDismiss: () -> Unit) {
-    FullStatsSheetFrame(onDismiss, stringResource(Res.string.fs_final_title)) {
+    FilterSheetFrame(onDismiss, stringResource(Res.string.fs_final_title)) {
         Text(
             stringResource(Res.string.fs_final_body),
             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
@@ -831,15 +749,6 @@ private fun ColumnsIcon() {
         drawRoundRect(Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(s), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
         drawLine(Color.White, Offset(w / 3, 0f), Offset(w / 3, size.height), s)
         drawLine(Color.White, Offset(2 * w / 3, 0f), Offset(2 * w / 3, size.height), s)
-    })
-}
-
-@Composable
-private fun CalendarIcon(color: Color) {
-    Box(Modifier.size(14.dp).drawBehind {
-        val s = 1.6.dp.toPx()
-        drawRoundRect(color, topLeft = Offset(0f, size.height * 0.15f), size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.85f), style = androidx.compose.ui.graphics.drawscope.Stroke(s), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-        drawLine(color, Offset(0f, size.height * 0.42f), Offset(size.width, size.height * 0.42f), s)
     })
 }
 

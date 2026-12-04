@@ -2,6 +2,7 @@ package com.sportssoftw.squadcall.presentation.ui.livematch
 
 import kotlin.test.assertTrue
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.time.Duration.Companion.seconds
 import java.io.IOException
 import kotlinx.coroutines.flow.merge
@@ -113,7 +114,8 @@ class LiveMatchSyncTest {
         override suspend fun updateMatch(matchId: String, request: UpdateMatchRequest) = error("unused")
         override suspend fun deleteMatch(matchId: String) = error("unused")
         override suspend fun updateMatchStatus(matchId: String, status: MatchStatus) = error("unused")
-        override suspend fun startMatch(matchId: String, request: StartMatchRequest) = error("unused")
+        // Every kickoff is refused, as the server does for a starting team it no longer has.
+        override suspend fun startMatch(matchId: String, request: StartMatchRequest) = throw IllegalStateException("refused")
         override suspend fun pauseMatch(matchId: String) = error("unused")
         override suspend fun takeOverLiveMatch(matchId: String) {
             details = details.copy(match = details.match.copy(liveManagerUserId = "me"), liveManagedByOther = false, liveManagerName = null)
@@ -162,17 +164,6 @@ class LiveMatchSyncTest {
         // The two made meanwhile go as one, the latest, after the first returns.
         assertEquals(listOf(first, third), server.lineupsSent)
         assertEquals(third, server.details.storedSlots())
-    }
-
-    @Test
-    fun saveIsOffUntilThePitchDiffersFromHowItOpened() = runTest {
-        viewModel.load("m1")
-        assertEquals(false, idle.lineupChanged)
-        swap(1, 2)
-        assertEquals(true, idle.lineupChanged)
-        // Swapped back: the same pitch it opened with, nothing to save.
-        swap(1, 2)
-        assertEquals(false, idle.lineupChanged)
     }
 
     @Test
@@ -323,7 +314,26 @@ class LiveMatchSyncTest {
         assertEquals(first, shown)
     }
 
-    private val goalElsewhere = MatchEvent("e-other", "m1", EventType.GOAL, 12, "p3", createdAt = Instant.fromEpochMilliseconds(1))
+    @Test
+    fun aRefusedKickOffReloadsTheTeamTheServerHas() = runTest {
+        // Before kickoff, with the full team saved.
+        server.details = previewLiveDetails(match.copy(status = MatchStatus.SCHEDULED, kickoffAt = null))
+        viewModel.load("m1")
+        assertEquals(startSlots, shown)
+
+        // Another phone saves the call-up without p1, the goalkeeper: the server drops them from the
+        // team, and nothing reaches this phone, which still shows the full team ready to kick off.
+        server.details = server.details.copy(callUps = server.details.callUps.filterNot { it.callUp.playerId == "p1" })
+
+        // The kickoff is refused, and the pitch comes again from the server: slot 0 is empty, so the
+        // screen goes back to editing on its own, with the error shown.
+        viewModel.onKickOff(halfLengthMinutes = 30)
+        assertEquals(startSlots - 0, shown)
+        assertNotNull(idle.error)
+        assertFalse(idle.isSubmitting)
+    }
+
+    private val goalElsewhere =MatchEvent("e-other", "m1", EventType.GOAL, 12, "p3", createdAt = Instant.fromEpochMilliseconds(1))
 
     @Test
     fun aDroppedSocketReconnectsAndCatchesUpOnWhatItMissed() = runTest {

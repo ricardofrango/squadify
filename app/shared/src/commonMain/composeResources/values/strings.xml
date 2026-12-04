@@ -96,6 +96,11 @@
     <string name="label_position_midfield">Midfield</string>
     <string name="label_position_winger">Winger</string>
     <string name="label_position_striker">Striker</string>
+    <string name="label_position_goalkeeper_short">GK</string>
+    <string name="label_position_defender_short">D</string>
+    <string name="label_position_midfield_short">M</string>
+    <string name="label_position_winger_short">W</string>
+    <string name="label_position_striker_short">S</string>
     <string name="label_height">Height</string>
     <string name="label_height_value">%1$d cm</string>
     <string name="label_weight">Weight</string>
@@ -367,9 +372,7 @@
     <string name="label_match_directions">Directions</string>
     <string name="label_call_up">Call-up</string>
     <string name="label_callup_summary">%1$d/%2$d called up</string>
-    <string name="msg_squad_hint">%1$d called up — you usually field %2$d.</string>
     <string name="msg_no_callups">No one called up yet.</string>
-    <string name="btn_start_match">Start match</string>
     <string name="btn_enter_live_match">Enter live match</string>
     <string name="title_live_match">Live match</string>
 
@@ -377,10 +380,10 @@
     <string name="msg_live_match_action_failed">Something went wrong. Please try again.</string>
     <string name="msg_live_match_read_only">You can follow along here, but only a coach or staff member can start the match, log events, or manage the clock.</string>
     <string name="label_half_length">Half length</string>
-    <string name="label_starting_xi">Starting XI</string>
+    <string name="label_starting_xi">Starting team</string>
     <string name="label_bench">Bench</string>
-    <string name="msg_tap_to_add_to_xi">Tap to add to the XI.</string>
-    <string name="btn_kick_off">Kick off</string>
+    <string name="msg_tap_to_add_to_xi">Tap to add to the starting team.</string>
+    <string name="btn_kick_off">Start game</string>
     <string name="label_half_time_badge">HALF TIME</string>
     <string name="label_first_half">1st half</string>
     <string name="label_second_half">2nd half</string>
@@ -1444,9 +1447,6 @@
     <string name="label_match_format">Format</string>
     <string name="match_format_value">%1$dx%1$d</string>
     <string name="msg_age_group_conflict_rows">Rows %1$s use birth years that already have an age group in this season.</string>
-    <string name="btn_save_callup">Save call-up</string>
-    <string name="btn_saving_callup">Saving…</string>
-    <string name="msg_callup_not_ready">The call-up isn't ready yet.</string>
     <string name="msg_callup_save_failed">Couldn't save the call-up. Try again.</string>
     <string name="label_venue">Where</string>
     <string name="venue_home">Home</string>
@@ -1584,12 +1584,18 @@
     <string name="md_tl_step">%1$d of %2$d</string>
     <string name="md_tl_slider">Moment in the match</string>
     <string name="label_vs">vs</string>
-    <string name="btn_save_lineup">Save</string>
     <string name="lm_comes_in_for">Comes in for</string>
     <string name="btn_leave">Leave</string>
     <string name="lm_own_goal_mark">(OG)</string>
     <string name="lm_final_result">Final result</string>
     <string name="md_no_cards">No cards in this match.</string>
+    <!-- The game screen before kickoff -->
+    <string name="md_call_up_count">Call-up · %1$d</string>
+    <string name="md_no_call_up_yet">No call-up yet</string>
+    <string name="md_call_up_not_made">The call-up hasn't been made yet</string>
+    <string name="btn_call_up">Call up</string>
+    <string name="btn_set_starting_team">Set starting team</string>
+    <string name="btn_view_starting_team">View starting team</string>
     <!-- Match record (after the game) -->
     <string name="title_enter_result">Enter result</string>
     <string name="title_match_record">Edit match record</string>
@@ -1689,4 +1695,34 @@
     <string name="msg_leave_age_group_wrong_password">Wrong password.</string>
     <string name="leave_age_group_password">Your password</string>
     <string name="msg_leave_age_group_failed">Couldn't leave the age group. Check your connection and try again.</string>
+    <!-- The call-up screen -->
+    <string name="cu_title">Call-up</string>
+    <string name="cu_player">Player</string>
+    <string name="cu_ranking">Ranking</string>
+    <string name="cu_period">Period</string>
+    <string name="cu_period_hint">The ranking is the final ranking of this period's games and trainings.</string>
+    <string name="cu_last_7_days">Last 7 days</string>
+    <string name="cu_last_month">Last month</string>
+    <string name="cu_this_season">This season</string>
+    <string name="cu_custom">Custom</string>
+    <string name="cu_starter_tag">Starting team</string>
+    <string name="cu_count">%1$d called up · minimum %2$d</string>
+    <string name="cu_close">Close call-up</string>
+    <string name="cu_close_title">Close the call-up?</string>
+    <string name="cu_starter_leaving_one">%1$s is in the starting team. Leaving the call-up empties their position.</string>
+    <string name="cu_starter_leaving_many">%1$d players are in the starting team. Leaving the call-up empties their positions.</string>
+    <string name="cu_col_position_short">Pos.</string>
+    <string name="st_title">Starting team</string>
+    <string name="st_editing">Editing</string>
+    <string name="st_saved">Saved</string>
+    <string name="st_formation">Formation</string>
+    <string name="st_format">%1$d-a-side</string>
+    <string name="st_bench">Bench · %1$d</string>
+    <string name="st_positions_left">%1$d positions left</string>
+    <string name="st_positions_left_one">1 position left</string>
+    <string name="st_all_filled">Every position filled</string>
+    <string name="st_save">Save starting team</string>
+    <string name="st_edit">Edit</string>
+    <string name="st_half_length">Half length</string>
+    <string name="st_game_length">Game length</string>
 </resources>

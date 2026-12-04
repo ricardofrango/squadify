@@ -14,6 +14,7 @@ import com.sportssoftw.squadcall.presentation.ui.creatematch.CreateMatchScreen
 import com.sportssoftw.squadcall.presentation.ui.createplayers.CreatePlayersScreen
 import com.sportssoftw.squadcall.presentation.ui.createteams.CreateTeamsScreen
 import com.sportssoftw.squadcall.presentation.ui.editagegroup.EditAgeGroupScreen
+import com.sportssoftw.squadcall.presentation.ui.callup.CallUpScreen
 import com.sportssoftw.squadcall.presentation.ui.editplayer.EditPlayerScreen
 import com.sportssoftw.squadcall.presentation.ui.editteam.EditTeamScreen
 import com.sportssoftw.squadcall.presentation.ui.fullstats.FullStatsScreen
@@ -618,6 +619,8 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
             matchId = screen.matchId,
             onNavigateBack = { navigator.popBackStack() },
             onEnterLiveMatch = { matchId -> navigator.navigate(Screen.LiveMatch(matchId)) },
+            // Closing the call-up there flags this entry, which reloads it (refreshOnReturn).
+            onOpenCallUp = { matchId -> navigator.navigate(Screen.CallUp(matchId)) },
             onOpenReport = { matchId, edit -> navigator.navigate(Screen.MatchReport(matchId, edit)) },
             onOpenRecord = { matchId -> navigator.navigate(Screen.MatchRecord(matchId)) },
             onOpenPlayer = { playerId, seasonId -> navigator.navigate(Screen.PlayerDetails(playerId, seasonId = seasonId)) },
@@ -629,6 +632,19 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
                 }
             },
             refreshOnReturn = structureChanged
+        )
+    }
+
+    screen<Screen.CallUp> { backStackEntry ->
+        val screen: Screen.CallUp = backStackEntry.toRoute()
+        // Closed: back to the game, which reloads (and cascades to the lists that show the call-up).
+        CallUpScreen(
+            matchId = screen.matchId,
+            onNavigateBack = { navigator.popBackStack() },
+            onClosed = {
+                navigator.setIfAlive(navigator.previousBackStackEntry, KEY_CLUB_STRUCTURE_CHANGED, true)
+                navigator.popBackStack()
+            }
         )
     }
 

@@ -94,6 +94,11 @@
     <string name="label_position_midfield">Médio</string>
     <string name="label_position_winger">Extremo</string>
     <string name="label_position_striker">Avançado</string>
+    <string name="label_position_goalkeeper_short">GR</string>
+    <string name="label_position_defender_short">D</string>
+    <string name="label_position_midfield_short">M</string>
+    <string name="label_position_winger_short">E</string>
+    <string name="label_position_striker_short">A</string>
     <string name="label_height">Altura</string>
     <string name="label_height_value">%1$d cm</string>
     <string name="label_weight">Peso</string>
@@ -364,9 +369,7 @@
     <string name="label_match_directions">Direções</string>
     <string name="label_call_up">Convocatória</string>
     <string name="label_callup_summary">%1$d/%2$d convocados</string>
-    <string name="msg_squad_hint">%1$d convocados — costuma alinhar %2$d.</string>
     <string name="msg_no_callups">Ainda ninguém foi convocado.</string>
-    <string name="btn_start_match">Iniciar jogo</string>
     <string name="btn_enter_live_match">Entrar no jogo ao vivo</string>
     <string name="title_live_match">Jogo ao vivo</string>
 
@@ -374,9 +377,9 @@
     <string name="msg_live_match_action_failed">Ocorreu um erro. Por favor, tente novamente.</string>
     <string name="msg_live_match_read_only">Pode acompanhar aqui, mas só um treinador ou membro da equipa técnica pode iniciar o jogo, registar eventos ou gerir o cronómetro.</string>
     <string name="label_half_length">Duração da parte</string>
-    <string name="label_starting_xi">Onze inicial</string>
+    <string name="label_starting_xi">Equipa inicial</string>
     <string name="label_bench">Suplentes</string>
-    <string name="msg_tap_to_add_to_xi">Toque para adicionar ao onze.</string>
+    <string name="msg_tap_to_add_to_xi">Toque para adicionar à equipa inicial.</string>
     <string name="btn_kick_off">Iniciar jogo</string>
     <string name="label_half_time_badge">INTERVALO</string>
     <string name="label_first_half">1ª parte</string>
@@ -1441,9 +1444,6 @@
     <string name="label_match_format">Formato</string>
     <string name="match_format_value">%1$dx%1$d</string>
     <string name="msg_age_group_conflict_rows">As linhas %1$s usam anos de nascimento que já têm escalão nesta época.</string>
-    <string name="btn_save_callup">Guardar convocatória</string>
-    <string name="btn_saving_callup">A guardar…</string>
-    <string name="msg_callup_not_ready">A convocatória ainda não está pronta.</string>
     <string name="msg_callup_save_failed">Não foi possível guardar a convocatória. Tente novamente.</string>
     <string name="label_venue">Onde</string>
     <string name="venue_home">Casa</string>
@@ -1581,19 +1581,25 @@
     <string name="md_tl_step">%1$d de %2$d</string>
     <string name="md_tl_slider">Momento do jogo</string>
     <string name="label_vs">vs</string>
-    <string name="btn_save_lineup">Guardar</string>
     <string name="lm_comes_in_for">Entra para o lugar de</string>
     <string name="btn_leave">Sair</string>
     <string name="lm_own_goal_mark">(p.b.)</string>
     <string name="lm_final_result">Resultado Final</string>
     <string name="md_no_cards">Sem cartões neste jogo.</string>
+    <!-- The game screen before kickoff -->
+    <string name="md_call_up_count">Convocatória · %1$d</string>
+    <string name="md_no_call_up_yet">Ainda não há convocatória</string>
+    <string name="md_call_up_not_made">A convocatória ainda não foi feita</string>
+    <string name="btn_call_up">Convocar</string>
+    <string name="btn_set_starting_team">Definir equipa inicial</string>
+    <string name="btn_view_starting_team">Ver equipa inicial</string>
     <!-- Match record (after the game) -->
     <string name="title_enter_result">Inserir resultado</string>
     <string name="title_match_record">Editar registo do jogo</string>
     <string name="btn_enter_result">Inserir resultado</string>
     <string name="cd_edit_match_record">Editar registo do jogo</string>
     <string name="btn_save_result">Guardar resultado</string>
-    <string name="msg_record_live_kept">Os minutos jogados, as substituições e o onze inicial vêm do jogo ao vivo e ficam como estavam.</string>
+    <string name="msg_record_live_kept">Os minutos jogados, as substituições e a equipa inicial vêm do jogo ao vivo e ficam como estavam.</string>
     <string name="btn_add_event">+ Adicionar evento</string>
     <string name="msg_record_no_events">Ainda sem golos nem cartões.</string>
     <string name="label_minutes_played">Minutos jogados</string>
@@ -1686,4 +1692,34 @@
     <string name="msg_leave_age_group_wrong_password">Palavra-passe errada.</string>
     <string name="leave_age_group_password">A tua palavra-passe</string>
     <string name="msg_leave_age_group_failed">Não foi possível sair do escalão. Verifica a ligação e tenta outra vez.</string>
+    <!-- The call-up screen -->
+    <string name="cu_title">Convocatória</string>
+    <string name="cu_player">Jogador</string>
+    <string name="cu_ranking">Ranking</string>
+    <string name="cu_period">Período</string>
+    <string name="cu_period_hint">O ranking é a classificação final dos jogos e treinos deste período.</string>
+    <string name="cu_last_7_days">Últimos 7 dias</string>
+    <string name="cu_last_month">Último mês</string>
+    <string name="cu_this_season">Esta época</string>
+    <string name="cu_custom">Personalizado</string>
+    <string name="cu_starter_tag">Equipa inicial</string>
+    <string name="cu_count">%1$d convocados · mínimo %2$d</string>
+    <string name="cu_close">Fechar convocatória</string>
+    <string name="cu_close_title">Fechar convocatória?</string>
+    <string name="cu_starter_leaving_one">%1$s está na equipa inicial. Ao sair da convocatória, a posição fica vazia.</string>
+    <string name="cu_starter_leaving_many">%1$d jogadores estão na equipa inicial. Ao saírem da convocatória, as posições ficam vazias.</string>
+    <string name="cu_col_position_short">Pos.</string>
+    <string name="st_title">Equipa inicial</string>
+    <string name="st_editing">A editar</string>
+    <string name="st_saved">Guardada</string>
+    <string name="st_formation">Formação</string>
+    <string name="st_format">Futebol de %1$d</string>
+    <string name="st_bench">Suplentes · %1$d</string>
+    <string name="st_positions_left">Faltam %1$d posições</string>
+    <string name="st_positions_left_one">Falta 1 posição</string>
+    <string name="st_all_filled">Todas as posições preenchidas</string>
+    <string name="st_save">Guardar equipa inicial</string>
+    <string name="st_edit">Editar</string>
+    <string name="st_half_length">Duração da parte</string>
+    <string name="st_game_length">Duração do jogo</string>
 </resources>

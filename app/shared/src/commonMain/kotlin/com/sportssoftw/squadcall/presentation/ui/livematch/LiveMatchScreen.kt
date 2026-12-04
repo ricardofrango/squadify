@@ -70,7 +70,6 @@ import com.sportssoftw.squadcall.presentation.ui.theme.screenContentPadding
 import com.sportssoftw.squadcall.presentation.ui.components.labelRes
 import squadcall.app.shared.generated.resources.*
 import androidx.compose.material3.OutlinedButton
-import com.sportssoftw.squadcall.presentation.ui.components.shortDateLabel
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import com.sportssoftw.squadcall.presentation.ui.theme.SectionBorderColor
 import com.sportssoftw.squadcall.presentation.ui.theme.ClubChrome
@@ -83,8 +82,6 @@ import com.sportssoftw.squadcall.presentation.ui.matchdetails.MatchReportCard
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import kotlinx.coroutines.delay
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -94,11 +91,9 @@ import kotlin.time.Instant
 private val CardShape = RoundedCornerShape(16.dp)
 private val LiveRed = Color(0xFFC0392B)
 private val CardYellow = Color(0xFFF1C40F)
-// 45 is the standard 11-a-side half from the older age groups up.
-private val HALF_LENGTH_OPTIONS = listOf(20, 25, 30, 40, 45)
 
 /**
- * The touchline tool: the pitch before kickoff (placing the starters), the live pitch/squad/events
+ * The touchline tool: the starting team before kickoff (StartingTeamContent.kt), the live pitch/squad/events
  * console, and the full-time summary, all in one dark screen (design canvas artboard "16" and the
  * "Squadcall Pitch View" canvas, see AI_GUIDELINES.md "UI Design Reference"). Which layout renders is
  * driven entirely by `details.match.status`.
@@ -185,7 +180,7 @@ private fun MatchStatus.isOver() = this == MatchStatus.FINISHED || this == Match
 @Composable
 private fun IdleBody(state: LiveMatchUiState.Idle, actions: LiveMatchActions, onNavigateBack: () -> Unit, onOpenReport: (String, Boolean) -> Unit) {
     when (state.details.match.status) {
-        MatchStatus.SCHEDULED -> PreKickoffContent(state, actions, onNavigateBack)
+        MatchStatus.SCHEDULED -> StartingTeamContent(state, actions, onNavigateBack)
         MatchStatus.LIVE, MatchStatus.HALF_TIME -> LiveConsoleContent(state, actions, onNavigateBack)
         MatchStatus.FINISHED, MatchStatus.CANCELLED -> SummaryContent(state, onNavigateBack, onOpenReport)
     }
@@ -226,237 +221,6 @@ private fun ConsoleHeader(
             }
         }
         trailing()
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Pre-kickoff: placing the starters on the pitch (the live pitch view)
-// ---------------------------------------------------------------------------------------------
-
-private sealed class PreKickoffSheet {
-    data class WhoPlaysHere(val slot: Int) : PreKickoffSheet()
-    data class SlotOptions(val slot: Int, val player: Player) : PreKickoffSheet()
-    // A bench player tapped with every position taken: who they replace.
-    data class ReplaceOnPitch(val player: Player) : PreKickoffSheet()
-    data object Formation : PreKickoffSheet()
-}
-
-/**
- * Before kickoff the console opens straight on the pitch, every position empty. Tapping one picks a
- * called-up player for it; holding a player drags them to another position or back to the bench. Each
- * change is saved and shown on every device at once. Kick-off unlocks once every position is filled;
- * Save, beside it, leaves with the starting team kept, to kick off later (on once the pitch differs
- * from how it opened). A player taken out of the
- * call-up meanwhile leaves their position empty (their call-up, and its position, is gone).
- */
-@Composable
-private fun PreKickoffContent(state: LiveMatchUiState.Idle, actions: LiveMatchActions, onNavigateBack: () -> Unit) {
-    val details = state.details
-    val canManage = details.canManageLiveMatch
-    val teamSize = details.teamSize
-    val formation = details.formation()
-    val formationText = formation.formationText()
-    val playersById = remember(details.callUps) { details.callUps.associate { it.callUp.playerId to it.player } }
-    val slotIds = details.storedSlots()
-    val slots = slotIds.mapNotNull { (slot, id) -> playersById[id]?.let { slot to it } }.toMap()
-    val bench = details.callUps.map { it.player }.filter { it.id !in slotIds.values }.sortedByPosition()
-    val remaining = teamSize - slots.size
-
-    var halfLength by rememberSaveable { mutableStateOf(30) }
-    var sheet by remember { mutableStateOf<PreKickoffSheet?>(null) }
-    var flipped by rememberSaveable { mutableStateOf(false) }
-    val editable = canManage && !state.isSubmitting
-    fun save(next: Map<Int, String>) = actions.onSetLineup(formationText, next)
-
-    val onDrop: (PitchDropKey, PitchDropKey?) -> Unit = { from, to ->
-        when {
-            from is PitchDropKey.Bench && to is PitchDropKey.Slot -> save(slotIds.placed(to.slot, from.playerId))
-            from is PitchDropKey.Slot && to is PitchDropKey.Slot -> save(slotIds.swapped(from.slot, to.slot))
-            from is PitchDropKey.Slot && to is PitchDropKey.Bench -> save(slotIds.placed(from.slot, to.playerId))
-            from is PitchDropKey.Slot && to == PitchDropKey.BenchArea -> save(slotIds - from.slot)
-            else -> Unit
-        }
-    }
-
-    // The two sides, home first as on the scoreboard (ours first on neutral ground), and the kickoff time.
-    val ourFirst = details.match.venue.ourSideFirst()
-    val ours = ScoreSide(details.team.name, ourSideLogoUrl(details.ageGroup.logoUrl, details.clubLogoUrl), 0)
-    val theirs = ScoreSide(details.opponent.shortName ?: details.opponent.name, details.opponent.logoUrl, 0)
-    val kickoff = details.match.dateTime.toLocalDateTime(TimeZone.currentSystemDefault())
-    val kickoffLabel = "${shortDateLabel(kickoff.date)} · ${kickoff.hour.toString().padStart(2, '0')}:${kickoff.minute.toString().padStart(2, '0')}"
-    val matchup: @Composable (Modifier, Boolean) -> Unit = { modifier, stacked ->
-        MatchupCard(if (ourFirst) ours else theirs, if (ourFirst) theirs else ours, kickoffLabel, stacked, modifier)
-    }
-
-    // Save (keeps the starting team and leaves; every change is already sent as it's made) beside Kick
-    // off, which needs every position filled. Lying down they're one over the other.
-    val kickOffBar: @Composable (Modifier, Boolean) -> Unit = { modifier, stacked ->
-        Column(modifier) {
-            state.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(8.dp))
-            }
-            if (canManage) {
-                val save: @Composable (Modifier) -> Unit = { m ->
-                    OutlinedButton(
-                        onClick = { actions.onSaveLineup(onNavigateBack) },
-                        // Nothing to keep until the pitch differs from how it opened.
-                        enabled = state.lineupChanged && !state.isSubmitting,
-                        modifier = m.height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.5.dp, Color.White.copy(alpha = if (state.lineupChanged && !state.isSubmitting) 0.5f else 0.2f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White, disabledContentColor = Color.White.copy(alpha = 0.4f))
-                    ) {
-                        Text(stringResource(Res.string.btn_save_lineup).uppercase(), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), maxLines = 1)
-                    }
-                }
-                val kickOff: @Composable (Modifier) -> Unit = { m ->
-                    Button(
-                        onClick = { actions.onKickOff(halfLength) },
-                        enabled = remaining == 0 && !state.isSubmitting,
-                        modifier = m.height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PitchGreen,
-                            contentColor = Color.White,
-                            disabledContainerColor = CarbonGray,
-                            disabledContentColor = Color.White.copy(alpha = 0.4f)
-                        )
-                    ) {
-                        if (state.isSubmitting) {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp))
-                        } else {
-                            Text(stringResource(Res.string.btn_kick_off).uppercase(), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), maxLines = 1)
-                        }
-                    }
-                }
-                if (stacked) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        kickOff(Modifier.fillMaxWidth())
-                        save(Modifier.fillMaxWidth())
-                    }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        save(Modifier.weight(1f))
-                        kickOff(Modifier.weight(1f))
-                    }
-                }
-            } else {
-                Text(
-                    stringResource(Res.string.msg_live_match_read_only),
-                    color = Color.White.copy(alpha = 0.5f),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
-
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val landscape = isLandscapeLayout
-        // No app bar: the matchup sits at the top (system back leaves the screen).
-        Column(Modifier.fillMaxSize().safeTopPadding().padding(top = 8.dp)) {
-            if (!landscape) matchup(Modifier.padding(horizontal = ScreenPadding.Horizontal).padding(bottom = 8.dp), false)
-            if (details.callUps.isEmpty()) {
-                Text(
-                    stringResource(Res.string.msg_no_callups),
-                    color = Color.White.copy(alpha = 0.5f),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    textAlign = TextAlign.Center
-                )
-            }
-            PitchPanel(
-                formation = formation,
-                sport = details.match.sport,
-                slots = slots,
-                bench = bench,
-                sentOff = emptyList(),
-                tokenInfo = { PitchTokenInfo() },
-                horizontal = landscape,
-                // The pitch faces the scoreboard: our goal on our side of it (home first, or ours on neutral ground).
-                ourGoalAtStart = ourFirst != flipped,
-                dragEnabled = editable,
-                onSlotTap = if (editable) {
-                    { slot, player -> sheet = if (player == null) PreKickoffSheet.WhoPlaysHere(slot) else PreKickoffSheet.SlotOptions(slot, player) }
-                } else null,
-                // A bench player tapped goes into the first empty position; with none left, the coach
-                // picks who they replace.
-                onBenchTap = if (editable) {
-                    { player ->
-                        val free = slotIds.firstFreeSlot(teamSize)
-                        if (free != null) save(slotIds.placed(free, player.id)) else sheet = PreKickoffSheet.ReplaceOnPitch(player)
-                    }
-                } else null,
-                onDrop = onDrop,
-                formationLabel = formationText,
-                onFormationClick = if (editable) { { sheet = PreKickoffSheet.Formation } } else null,
-                onFlip = if (landscape) { { flipped = !flipped } } else null,
-                besideKeeper = { HalfLengthChip(halfLength, HALF_LENGTH_OPTIONS, enabled = canManage) { halfLength = it } },
-                modifier = Modifier.weight(1f).fillMaxWidth().then(if (landscape) Modifier.padding(horizontal = 16.dp, vertical = 8.dp) else Modifier),
-                // Lying down, the column beside the pitch: the matchup on top, the buttons at the bottom.
-                footer = if (landscape) {
-                    {
-                        matchup(Modifier, true)
-                        Spacer(Modifier.weight(1f))
-                        kickOffBar(Modifier.fillMaxWidth().safeBottomPadding(), true)
-                    }
-                } else null
-            )
-            if (!landscape) {
-                kickOffBar(Modifier.fillMaxWidth().safeBottomPadding().padding(horizontal = ScreenPadding.Horizontal, vertical = 16.dp), false)
-            }
-        }
-    }
-
-    when (val s = sheet) {
-        is PreKickoffSheet.WhoPlaysHere -> PitchPickSheet(
-            title = stringResource(Res.string.lm_who_plays_here),
-            subtitle = zoneLabel(pitchSpot(formation, s.slot).zone),
-            sections = listOf(PitchPickSection(null, bench.map { p -> PitchPickRow(pickLabel(p), p) { save(slotIds.placed(s.slot, p.id)); sheet = null } })),
-            emptyText = stringResource(Res.string.lm_everyone_placed),
-            onDismiss = { sheet = null }
-        )
-        is PreKickoffSheet.SlotOptions -> PitchPickSheet(
-            title = "${s.player.firstName} ${s.player.lastName}",
-            subtitle = listOfNotNull(s.player.shirtNumber?.let { "#$it" }, zoneLabel(pitchSpot(formation, s.slot).zone)).joinToString(" · "),
-            player = s.player,
-            sections = listOf(
-                PitchPickSection(null, listOf(PitchPickRow(stringResource(Res.string.lm_take_off_pitch)) { save(slotIds - s.slot); sheet = null })),
-                PitchPickSection(stringResource(Res.string.lm_put_in_instead), bench.map { p -> PitchPickRow(pickLabel(p), p) { save(slotIds.placed(s.slot, p.id)); sheet = null } }),
-                PitchPickSection(
-                    stringResource(Res.string.lm_swap_with),
-                    slots.filterKeys { it != s.slot }.entries.sortedBy { it.key }.map { (slot, p) -> PitchPickRow(pickLabel(p), p) { save(slotIds.swapped(s.slot, slot)); sheet = null } }
-                )
-            ),
-            emptyText = null,
-            onDismiss = { sheet = null }
-        )
-        is PreKickoffSheet.ReplaceOnPitch -> PitchPickSheet(
-            title = "${s.player.firstName} ${s.player.lastName}",
-            subtitle = listOfNotNull(s.player.shirtNumber?.let { "#$it" }, s.player.position?.let { stringResource(it.labelRes()) }).joinToString(" · ").ifEmpty { null },
-            player = s.player,
-            sections = listOf(
-                PitchPickSection(
-                    stringResource(Res.string.lm_comes_in_for),
-                    slots.entries.sortedBy { it.key }.map { (slot, p) -> PitchPickRow(pickLabel(p), p) { save(slotIds.placed(slot, s.player.id)); sheet = null } }
-                )
-            ),
-            emptyText = null,
-            onDismiss = { sheet = null }
-        )
-        // Before kickoff the team size can change too (not once the game is on): the positions
-        // past the new count empty.
-        PreKickoffSheet.Formation -> FormationSheet(
-            formationText, teamSize,
-            onApply = { f, size ->
-                if (size == teamSize) actions.onSetLineup(f, slotIds) else actions.onSetLineup(f, slotIds.filterKeys { it < size }, size)
-                sheet = null
-            },
-            onDismiss = { sheet = null },
-            teamSizes = details.teamSizeOptions
-        )
-        null -> Unit
     }
 }
 
@@ -1525,23 +1289,37 @@ internal fun previewLiveDetails(match: Match, placed: Int = 7): MatchDetails {
     )
 }
 
+private fun previewStartingTeam(placed: Int = 7, canManage: Boolean = true): LiveMatchUiState.Idle {
+    val match = Match(id = "m1", clubId = "c1", teamId = "t1", opponentId = "o1", dateTime = Instant.fromEpochMilliseconds(0), status = MatchStatus.SCHEDULED)
+    val details = previewLiveDetails(match, placed).copy(canManageLiveMatch = canManage)
+    return LiveMatchUiState.Idle(details = details, score = MatchScore("m1", 0, 0))
+}
+
+/** The starting team, editing: three positions still empty, Save off. */
 @Preview
 @Composable
 private fun LiveMatchPreKickoffPreview() {
-    val match = Match(id = "m1", clubId = "c1", teamId = "t1", opponentId = "o1", dateTime = Instant.fromEpochMilliseconds(0), status = MatchStatus.SCHEDULED)
-    SquadcallTheme {
-        IdleBody(LiveMatchUiState.Idle(details = previewLiveDetails(match, placed = 4), score = MatchScore("m1", 0, 0)), PreviewLiveMatchActions, {}, { _, _ -> })
-    }
+    SquadcallTheme { IdleBody(previewStartingTeam(placed = 4), PreviewLiveMatchActions, {}, { _, _ -> }) }
 }
 
-/** Every position filled: Kick-off is ready. */
+/** Every position filled: the starting team opens saved, with the half length, Edit and Start game. */
 @Preview
 @Composable
 private fun LiveMatchPreKickoffReadyPreview() {
-    val match = Match(id = "m1", clubId = "c1", teamId = "t1", opponentId = "o1", dateTime = Instant.fromEpochMilliseconds(0), status = MatchStatus.SCHEDULED)
-    SquadcallTheme {
-        IdleBody(LiveMatchUiState.Idle(details = previewLiveDetails(match), score = MatchScore("m1", 0, 0)), PreviewLiveMatchActions, {}, { _, _ -> })
-    }
+    SquadcallTheme { IdleBody(previewStartingTeam(), PreviewLiveMatchActions, {}, { _, _ -> }) }
+}
+
+@Preview(widthDp = 900, heightDp = 420)
+@Composable
+private fun LiveMatchPreKickoffLandscapePreview() {
+    SquadcallTheme { IdleBody(previewStartingTeam(), PreviewLiveMatchActions, {}, { _, _ -> }) }
+}
+
+/** Without the right to start the game: read-only, no buttons. */
+@Preview
+@Composable
+private fun LiveMatchPreKickoffReadOnlyPreview() {
+    SquadcallTheme { IdleBody(previewStartingTeam(canManage = false), PreviewLiveMatchActions, {}, { _, _ -> }) }
 }
 
 /** The Pitch tab during the game: a booking and a red card that left a position empty. */

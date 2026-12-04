@@ -135,7 +135,7 @@ class LiveMatchViewModel(
     // A team size picked before kickoff, sent with the next lineup.
     private var desiredTeamSize: Int? = null
     private var lineupJob: Job? = null
-    // The last lineup save was refused (Save then stays on the screen).
+    // The last lineup save was refused (Save then keeps the coach editing).
     private var lineupRefused = false
     private var awaitingEcho: Map<Int, String>? = null
 
@@ -169,7 +169,7 @@ class LiveMatchViewModel(
                 val started = details.match.status != MatchStatus.SCHEDULED
                 val events = if (started) getMatchEventsUseCase(matchId) else emptyList()
                 val score = if (started) getMatchScoreUseCase(matchId) else MatchScore(matchId, 0, 0)
-                _state.update { LiveMatchUiState.Idle(details = details, events = events, score = score, openedLineup = details.storedLineup()) }
+                _state.update { LiveMatchUiState.Idle(details = details, events = events, score = score) }
                 subscribeToLiveUpdates()
             } catch (e: Exception) {
                 _state.update { LiveMatchUiState.Error(getString(Res.string.msg_failed_to_load_match)) }
@@ -285,9 +285,22 @@ class LiveMatchViewModel(
         _state.update { if (it is LiveMatchUiState.Idle) it.copy(error = null) else it }
     }
 
+    /**
+     * Starts the game with the team shown. A refused kickoff reloads the pitch before the error shows:
+     * the team may have changed on another phone (a call-up saved without a starter publishes nothing
+     * live), and without the reload every retry would send the same team and be refused again. The
+     * server's team, missing that player, puts the screen back to editing on its own.
+     */
     override fun onKickOff(halfLengthMinutes: Int) = runSubmitting { current ->
         val lineup = current.details.storedLineup()
-        startMatchUseCase(matchId, StartMatchRequest(lineup.slots.values.toList(), halfLengthMinutes, lineup.formation))
+        try {
+            startMatchUseCase(matchId, StartMatchRequest(lineup.slots.values.toList(), halfLengthMinutes, lineup.formation))
+        } catch (e: Exception) {
+            runCatching { fetchDetails() }.getOrNull()?.let { details ->
+                _state.update { (it as? LiveMatchUiState.Idle)?.copy(details = details) ?: it }
+            }
+            throw e
+        }
         val details = fetchDetails()
         subscribeToLiveUpdates()
         ({ it.copy(details = details, events = emptyList(), score = MatchScore(matchId, 0, 0)) })
@@ -341,13 +354,14 @@ class LiveMatchViewModel(
     }
 
     /**
-     * "Save" before kickoff: every change is already sent as it's made, so this waits for the last one
-     * to reach the server (runSubmitting runs after any pending lineup save) and then [onSaved] -- the
-     * screen leaves. A refused save keeps the coach here with its error, on the server's pitch.
+     * "Save starting team" before kickoff: every change is already sent as it's made, so this waits for
+     * the last one to reach the server (runSubmitting runs after any pending lineup save) and then
+     * [onSaved] -- the screen switches to its saved mode. A refused save keeps the coach editing with its
+     * error, on the server's pitch.
      * (`current` isn't used: the refusal is [lineupRefused], since its message may not load.)
      */
     override fun onSaveLineup(onSaved: () -> Unit) = runSubmitting { _ ->
-        // A second tap, with nothing more pending, leaves on the server's pitch.
+        // A second tap, with nothing more pending, saves the server's pitch.
         val refused = lineupRefused
         lineupRefused = false
         if (!refused) onSaved()

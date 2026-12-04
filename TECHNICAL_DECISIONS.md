@@ -3069,6 +3069,8 @@ Per the developer, 2026-10-23: screens padded their content differently (16, 20,
 
 ## 62. Match Details: the Call-up Is a Draft Until Saved
 
+**Who sees what, and "Save call-up" / "Start match", are replaced by §90** (2026-12-04): the call-up now has its own screen, and a closed call-up is shown to everyone who can open the game. The draft on screen, the discard dialog and the minimum still hold.
+
 Per the developer, 2026-10-23: adding or removing a player used to save straight away, one request each, and a failed request left the list in a confusing state (an optimistic change rolled back).
 
 - **Draft:** the call-up on screen (`MatchDetailsUiState.Idle.selectedIds`) starts as the saved one. Adding or removing only changes it on screen. "Save call-up" sends the whole list (`ManageCallUpsUseCase`, batch replace) and reloads, which makes it the saved call-up. A failed save keeps the draft and shows the error.
@@ -3835,3 +3837,38 @@ server still refuses its actions while someone else manages the game, and it sho
 **Keystore.** A new upload key, `keystore/squadcall-keystore.jks`. The new fingerprints go into both Firebase projects; the old key stays until the old app is unpublished.
 
 **Not yet done.** The baseline profiles were renamed by text and must be re-recorded: `:app:coachAndroidApp:generateBaselineProfile` (and the clubs counterpart) runs on a USB-connected phone, as their modules set `useConnectedDevices`. The clubs and coach `google-services.json` files name the new packages (`3b548f09`).
+
+## 90. The Call-up Flow
+
+**Why** (the developer, 2026-12-04). The game screen before kickoff was one long list: the whole squad with ticks, "Save call-up", then "Start match". It didn't say where the game stood or what came next, and people who could only view the game saw no players. The flow is now four steps, each with its own button: call up, close the call-up, set the starting team, start the game. The screens are shared (`app/shared`), so both apps get it. There are no server changes. The design is in `docs/superpowers/specs/2026-12-04-call-up-flow-design.md`.
+
+**Saving closes the call-up.** "Fechar convocatória" saves the call-up with the existing request (`ManageCallUpsUseCase`) and goes back to the game screen, which reloads (the `KEY_CLUB_STRUCTURE_CHANGED` flag in the saved state, as other screens do). The other choice, a draft kept on the server and a separate "publish" step, needs a new state on both servers and isn't needed while parents aren't notified of call-ups (see "Later" below).
+
+**"Closed" and "saved" are worked out from data the server already sends**, in `ui/matchdetails/MatchSteps.kt`:
+- The call-up is **closed** when it has at least the game's team size (`callUps.size >= minimumCallUp()`), as "ready" was before.
+- The starting team is **saved** when every slot `0 until teamSize` is filled in `storedSlots()`. Slots past the team size (left from a game changed to fewer a side) don't count.
+- `preKickoffView()` turns the game's status, the two rights (`canManageCallUps`, `canManageLiveMatch`) and those two facts into the section and the one button the game screen draws. Tested in `PreKickoffViewTest`.
+- A starting team is only possible once the call-up is closed.
+
+**The game screen** (Match details, before kickoff). The header, status band and details card are unchanged. Below them, the call-up section: "Ainda não há convocatória" with **Convocar** (can call up), "A convocatória ainda não foi feita" (can start the game only), or once closed the players, read-only, sorted goalkeeper to striker, with "Editar" in the section header (can call up). The one bottom button is **Definir equipa inicial**, or **Ver equipa inicial** once the team is saved (can start the game). A cancelled game follows the same rule for who sees the players. From 600dp wide the details and the players sit side by side. Live, half time and finished games are unchanged.
+
+**The call-up screen** (`Screen.CallUp(matchId)`, `ui/callup/`: `CallUpScreen`, `CallUpViewModel`, `CallUpUiState`, and the table in `CallUpTable.kt`).
+- **Ranking source.** The age group's Full stats (`GET /age-groups/{id}/full-stats`, the data Full stats already uses), filtered on the device by the period, worked out with Full stats' own code. Only the **final ranking** (games and trainings together, an absent training as 0), shown with two decimals ("8.40", not a comma: §78) in the `RatingPill` colour bands; an unrated player shows "—". The ranking is only loaded for people who edit the call-up.
+- **`CallUpPeriod`:** `LAST_7_DAYS` (the default), `LAST_MONTH`, `SEASON`, `CUSTOM`. "Último mês" is the last **30 days, a rolling window** like the 7 days (my call: the developer's examples were rolling). "Esta época" cuts no dates (`null to null` in `CallUpPeriod.range`): the age group's Full stats data is already one season, so all of it counts. "Personalizado" uses Full stats' date pickers. Only the ranking uses the period.
+- **Position filter** only filters the rows shown: a ticked player hidden by it stays called up, and the footer count still counts them.
+- **Sorting** by tapping Jogador, Posição or Ranking, again to reverse, with the arrow by the header, as in Full stats. It opens on Ranking, highest first; unrated players always last; positions sort goalkeeper to striker.
+- **Without ranking.** When the person may not see ratings (a clubs-app permission setup) or the coach plan has no Full stats, there is no Ranking column and no period chip, and the table opens sorted by position. The server decides, as it does today (§82, §84).
+- **Starters.** A player in the saved starting team carries a small "Equipa inicial" tag (my call). If the save would untick starters (`startersLeaving`), a confirmation comes first: "{Nome} está na equipa inicial. Ao sair da convocatória, a posição fica vazia." (several: "{n} jogadores estão na equipa inicial…"). The wording is for the developer to check.
+- **Leaving with changes** shows the existing "discard changes?" dialog. Disabled players can't be newly ticked (the server refuses them).
+
+**A starter removed with the call-up row.** The starting team is stored on each player's call-up row (`pitch_slot`), and saving a call-up without a player deletes their row (`ExposedMatchRepository.manageCallUps`). So their position empties on the server and the team is no longer complete: the game screen shows **Definir equipa inicial** again and the starting team opens in editing. This already worked; `CoachCallUpStarterTest` (`server/coach`) pins it.
+
+**The starting team's two modes** (`ui/livematch/StartingTeamContent.kt`, `StartingTeamMode.kt`; the pitch's own interactions are unchanged).
+- **EDITING:** the pitch as before. Each change is **still sent as it's made**, so other staff phones see it live. "Faltam {n} posições" while positions are empty. One button, **Guardar equipa inicial**, enabled once every position is filled and the pending saves have finished.
+- **SAVED:** the pitch read-only, the bench ("Suplentes"), the half length ("Duração da parte", "Duração do jogo" for a one-period game), **Editar** and **Iniciar jogo**. Someone who can't start the game gets the same read-only look.
+- **Which opens:** SAVED only when the stored team is complete and no edit was asked for, EDITING otherwise. A half-done team stays on the server, so leaving and coming back carries on.
+- The old separate "Guardar" (leave keeping the team) is gone, since every change is already stored. Landscape keeps the two-pane layout with these buttons.
+
+**Copy.** The starting team is the "equipa inicial", never "onze" or "XI": games are 5, 7, 9 or 11-a-side (the developer's rule). The older strings `label_starting_xi` and `msg_tap_to_add_to_xi` keep their keys but say "starting team".
+
+**Later: a draft mode for parents.** In the clubs app, players and parents who can open a game (`ClubAccessPolicy.requireViewGames` lets them) already see its call-up once it's closed, that is saved with at least the game's team size. That is intended (the developer: view-only people see the call-up once it's done). The draft mode matters when parents are **notified** of call-ups (REQUIREMENTS "Parent/Player Notifications", not started): saved on the server but not yet published, so they aren't told about a call-up still being built. Today saving closes it. The same note is by the "closed" rule in `MatchSteps.kt`.

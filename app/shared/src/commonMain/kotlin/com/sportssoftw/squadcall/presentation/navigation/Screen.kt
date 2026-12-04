@@ -298,6 +298,11 @@ sealed class Screen {
     @SerialName("match")
     data class MatchDetails(val matchId: String) : Screen()
 
+    // Picking a game's call-up, with each player's ranking (opened from the game screen).
+    @Serializable
+    @SerialName("call-up")
+    data class CallUp(val matchId: String) : Screen()
+
     // The live match console: pre-kickoff line-up, live squad/events, full-time summary.
     @Serializable
     @SerialName("live-match")
