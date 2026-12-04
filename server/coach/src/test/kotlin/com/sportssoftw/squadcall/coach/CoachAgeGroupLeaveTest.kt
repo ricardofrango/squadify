@@ -83,6 +83,9 @@ class CoachAgeGroupLeaveTest {
         application { module() }
         val f = fixture()
         f.api.setPlan(f.spaceId, SpacePlan("FREE"))
+        // Free has room for no staff: A is locked for the staff member before they leave it.
+        val listed = f.api.get("/v1/spaces") { bearerAuth(f.staff) }.body<List<SpaceAgeGroups>>().first { it.space.id == f.spaceId }
+        assertTrue(listed.items.first { it.ageGroup.id == f.a }.locked)
 
         assertEquals(HttpStatusCode.NoContent, f.leave(f.staff, f.a))
     }

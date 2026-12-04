@@ -132,6 +132,20 @@ class LeaveAgeGroupTest {
     }
 
     @Test
+    fun leavingBeforeTheScreenCollectsIsStillDelivered() = runTest {
+        // The screen isn't collecting (rotating) as the leave finishes: it still hears of it once it's back.
+        val vm = viewModel(FakeAgeGroups(canLeave = true))
+        vm.onLeaveOpened()
+        vm.onLeavePasswordChanged("right")
+        vm.leaveAgeGroup("ag1")
+        assertNull(vm.leaveDialog.value)
+
+        val left = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.left.collect { left += it } }
+        assertEquals(1, left.size)
+    }
+
+    @Test
     fun noLeaveWithoutTheFlag() = runTest {
         // The clubs server never sets it, nor the coach server for the space's owner.
         assertFalse((viewModel(FakeAgeGroups(canLeave = false)).state.value as AgeGroupDetailsUiState.Idle).canLeave)

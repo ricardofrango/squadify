@@ -68,6 +68,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallMark
 import com.sportssoftw.squadcall.presentation.ui.components.displayName
 import com.sportssoftw.squadcall.presentation.ui.components.isWide
+import com.sportssoftw.squadcall.presentation.ui.components.shortWindow
 import com.sportssoftw.squadcall.presentation.ui.components.previewPlans
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentsBrowser
 import com.sportssoftw.squadcall.presentation.ui.theme.ClubChrome
@@ -94,7 +95,8 @@ import squadcall.app.shared.generated.resources.Res as SharedRes
  * "O meu espaço" (the coach app, the owner's; design "7 · O meu espaço"): the space's crest, name, season and plan,
  * and two tabs. "Adversários": the space's one opponents list, for every age group. "Definições": the space's name and
  * sport (read-only), its Plan card, its age groups ("Escalões deste espaço": open, or ⋮ › Editar), the import from the
- * clubs app, and deleting the space ([SpaceSettings]). On a wide window both side by side, with no tabs.
+ * clubs app, and deleting the space ([SpaceSettings]). On a wide window that isn't short both side by side, with no tabs
+ * ([mySpaceSideBySide]); a phone lying down keeps the tabs.
  */
 @Composable
 fun SpaceDetailsScreen(
@@ -140,7 +142,13 @@ fun SpaceDetailsScreen(
         spaceId = spaceId,
         onNavigateBack = onNavigateBack,
         onRetry = { viewModel.load(spaceId, force = true) },
-        opponents = { OpponentsBrowser(spaceId, onOpponentClick = { onOpenOpponent(it.id) }, onCreateOpponent = onCreateOpponent, refresh = refresh) },
+        opponents = {
+            OpponentsBrowser(
+                spaceId, onOpponentClick = { onOpenOpponent(it.id) }, onCreateOpponent = onCreateOpponent, refresh = refresh,
+                // Room under the last row for "Novo adversário", which floats over the list.
+                listBottomPadding = 88.dp
+            )
+        },
         onCreateOpponent = { onCreateOpponent("") },
         settings = { modifier ->
             // Pull down to read the space again (the server, not the cache: TECHNICAL_DECISIONS §83).
@@ -194,7 +202,7 @@ private fun SpaceDetailsContent(
     onRetry: () -> Unit,
     opponents: @Composable () -> Unit,
     onCreateOpponent: () -> Unit,
-    // Definições, given the room to leave at its bottom.
+    // Definições, given its pane's modifier.
     settings: @Composable (Modifier) -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     initialTab: Int = OPPONENTS_TAB
@@ -202,29 +210,34 @@ private fun SpaceDetailsContent(
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     val loaded = state as? SpaceDetailsUiState.Loaded
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Wide: the opponents and the settings side by side, no tabs.
-        val wide = isWide
+        // A wide window that isn't short: the opponents and the settings side by side, no tabs. A phone lying down
+        // keeps the tabs, or the opponents' floating button would sit over Definições.
+        val sideBySide = mySpaceSideBySide(wide = isWide, short = shortWindow())
+        val newOpponent: @Composable () -> Unit = {
+            PrimaryFab(stringResource(Res.string.space_details_new_opponent), onClick = onCreateOpponent)
+        }
         Scaffold(
             contentWindowInsets = ScreenWindowInsets,
             containerColor = ScreenBackground,
-            topBar = { SpaceHeader(loaded?.details, tab = tab.takeUnless { wide }, onSelectTab = { tab = it }, onNavigateBack = onNavigateBack) },
+            topBar = { SpaceHeader(loaded?.details, tab = tab.takeUnless { sideBySide }, onSelectTab = { tab = it }, onNavigateBack = onNavigateBack) },
             bottomBar = { AdBanner(spaceId = spaceId, alone = true) },
             snackbarHost = { SnackbarHost(snackbar) },
             floatingActionButton = {
-                if (loaded != null && (wide || tab == OPPONENTS_TAB)) {
-                    PrimaryFab(stringResource(Res.string.space_details_new_opponent), onClick = onCreateOpponent)
-                }
+                // Side by side, the button floats in the opponents' pane instead.
+                if (loaded != null && !sideBySide && tab == OPPONENTS_TAB) newOpponent()
             }
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when {
                     state == SpaceDetailsUiState.Failed -> ErrorScreen(title = stringResource(Res.string.msg_space_details_failed), body = null, onRetry = onRetry, modifier = Modifier.fillMaxSize())
                     loaded == null -> Unit
-                    wide -> Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(1f).fillMaxHeight()) { opponents() }
+                    sideBySide -> Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            opponents()
+                            Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) { newOpponent() }
+                        }
                         VerticalDivider(color = SectionBorderColor)
-                        // Room under Definições for the opponents' floating button.
-                        Box(Modifier.weight(1f).fillMaxHeight()) { settings(Modifier.padding(bottom = 80.dp)) }
+                        Box(Modifier.weight(1f).fillMaxHeight()) { settings(Modifier) }
                     }
                     tab == OPPONENTS_TAB -> opponents()
                     else -> settings(Modifier)
@@ -233,6 +246,12 @@ private fun SpaceDetailsContent(
         }
     }
 }
+
+/**
+ * Adversários and Definições side by side (no tabs) on a [wide] window that isn't [short]; a phone lying down is
+ * wide but short, and keeps the tabs.
+ */
+internal fun mySpaceSideBySide(wide: Boolean, short: Boolean): Boolean = wide && !short
 
 private const val OPPONENTS_TAB = 0
 private const val SETTINGS_TAB = 1
@@ -254,8 +273,8 @@ private fun SettingsPane(
     modifier: Modifier = Modifier
 ) {
     when (state) {
-        MySpaceUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PitchGreen) }
-        MySpaceUiState.Failed -> ErrorScreen(title = stringResource(Res.string.msg_space_details_failed), body = null, onRetry = onRetry, modifier = Modifier.fillMaxSize())
+        MySpaceUiState.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PitchGreen) }
+        MySpaceUiState.Failed -> ErrorScreen(title = stringResource(Res.string.msg_space_details_failed), body = null, onRetry = onRetry, modifier = modifier.fillMaxSize())
         is MySpaceUiState.Loaded -> SpaceSettings(state, onSeePlans = onSeePlans, onDeleteSpace = onDeleteSpace, modifier = modifier) {
             SpaceSettingsAgeGroups(ageGroups, onOpenAgeGroup, onEditAgeGroup, onSeePlans, onImport)
         }
@@ -412,7 +431,15 @@ private fun SpaceDetailsSettingsPreview() {
     SpaceDetailsPreviewContent(initialTab = SETTINGS_TAB)
 }
 
-@Preview(widthDp = 900, heightDp = 480)
+// A tablet or an unfolded foldable: side by side, the button in the opponents' pane.
+@Preview(widthDp = 900, heightDp = 700)
+@Composable
+private fun SpaceDetailsWidePreview() {
+    SpaceDetailsPreviewContent()
+}
+
+// A phone lying down (wide but short): the tabs stay.
+@Preview(widthDp = 800, heightDp = 360)
 @Composable
 private fun SpaceDetailsLandscapePreview() {
     SpaceDetailsPreviewContent()

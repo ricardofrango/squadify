@@ -28,6 +28,9 @@ import com.sportssoftw.squadcall.data.remote.ApiException
 import io.ktor.http.HttpStatusCode
 import com.sportssoftw.squadcall.model.StatsFilter
 import com.sportssoftw.squadcall.presentation.errorMessage
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -69,8 +72,9 @@ class AgeGroupDetailsViewModel(
     // Leaving this age group (the coach app's staff): the password step while it's open, then once it's done.
     private val _leaveDialog = MutableStateFlow<LeaveAgeGroupConfirmation?>(null)
     val leaveDialog: StateFlow<LeaveAgeGroupConfirmation?> = _leaveDialog.asStateFlow()
-    private val _left = MutableSharedFlow<Unit>()
-    val left: SharedFlow<Unit> = _left.asSharedFlow()
+    // A channel, so a leave that finishes while the screen isn't collecting (rotating) is still delivered.
+    private val _left = Channel<Unit>(Channel.BUFFERED)
+    val left: Flow<Unit> = _left.receiveAsFlow()
 
     // The Stats tab's leaders card, from the Full stats data (games and trainings); null until loaded or on failure.
     private val _fullStats = MutableStateFlow<FullStatsData?>(null)
@@ -289,7 +293,7 @@ class AgeGroupDetailsViewModel(
             try {
                 leaveAgeGroupUseCase(ageGroupId, dialog.password)
                 _leaveDialog.value = null
-                _left.emit(Unit)
+                _left.send(Unit)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

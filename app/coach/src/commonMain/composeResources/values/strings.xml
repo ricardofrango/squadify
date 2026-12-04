@@ -105,7 +105,7 @@
     <string name="msg_delete_space_failed">Couldn't delete the space. Check your connection and try again.</string>
     <string name="msg_delete_account_load_failed">Couldn't load your account.</string>
 
-    <!-- Plans: My Space's Plan card and the Plans screen (REQUIREMENTS §5c) -->
+    <!-- Plans: the Plan card in Definições ("O meu espaço") and the Plans screen (REQUIREMENTS §5c) -->
     <string name="plan_card_title">Plan</string>
     <string name="plan_card_this_season">This season</string>
     <string name="plan_age_groups_of">Age groups: %1$d of %2$d</string>

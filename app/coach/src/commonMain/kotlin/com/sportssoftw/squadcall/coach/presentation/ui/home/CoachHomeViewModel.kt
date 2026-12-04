@@ -77,7 +77,7 @@ class CoachHomeViewModel(
     private suspend fun reload(showLoading: Boolean) {
         if (showLoading) _state.value = CoachHomeUiState.Loading
         val loaded = try {
-            val spaces = getSpacesUseCase().also { spaces = it }
+            val fetched = getSpacesUseCase().also { spaces = it }
             // The coach themselves, for the welcome and the menu; best effort.
             val user = try {
                 getCurrentUserUseCase().let { HomeUser(it.firstName, "${it.firstName} ${it.lastName}".trim(), it.email) }
@@ -86,7 +86,7 @@ class CoachHomeViewModel(
             } catch (e: Exception) {
                 null
             }
-            CoachHomeUiState.Loaded(homeSections(spaces, newAgeGroupIds), spaces.firstOrNull { it.isOwner }, user)
+            CoachHomeUiState.Loaded(homeSections(fetched, newAgeGroupIds), fetched.firstOrNull { it.isOwner }, user)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

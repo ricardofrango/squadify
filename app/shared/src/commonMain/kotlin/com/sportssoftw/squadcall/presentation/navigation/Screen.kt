@@ -70,8 +70,8 @@ sealed class Screen {
     @SerialName("add-age-groups")
     data class AddAgeGroups(val spaceId: String? = null) : Screen()
 
-    // What each plan has, with the coach's own plan marked, both from the coach server: from My Space's
-    // Plan card and every plan box's See plans (the coach app).
+    // What each plan has, with the coach's own plan marked, both from the coach server: from the Plan card
+    // in "O meu espaço" › Definições and every plan box's See plans (the coach app).
     @Serializable
     @SerialName("plans")
     data object Plans : Screen()
