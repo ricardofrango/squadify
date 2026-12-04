@@ -39,7 +39,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -659,74 +661,89 @@ private fun EditMatchSheet(details: MatchDetails, submitting: Boolean, onSave: (
     var showTime by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color.White) {
-        // The fields scroll; Save stays pinned to the bottom of the sheet, so it's always reachable
-        // on a short screen or with the keyboard up.
-        Column(
-            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(stringResource(Res.string.title_edit_match), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon)
-            // The type comes first, in the same vertical rows as Schedule match (design 29c). An older
-            // match with no type has nothing preselected, and Save stays enabled for other edits.
-            Row {
-                Text(stringResource(Res.string.label_match_type).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
-                Spacer(Modifier.width(6.dp))
-                Text("*", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.error)
+    // The sheet moves as one piece when dragged down. By default it pads its content with the status
+    // bar and gives that padding up as it moves, so the edge and Save slid away while the fields stayed
+    // put. Here it takes no insets: the content stops short of the status bar by its own height limit,
+    // and Save keeps clear of the navigation bar and the keyboard itself.
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val maxSheetContent = windowHeight - topInset - EditSheetTopRoom
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color.White,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(max = maxSheetContent)) {
+            // The fields scroll; Save stays pinned to the bottom of the sheet, so it's always reachable
+            // on a short screen or with the keyboard up.
+            Column(
+                Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(stringResource(Res.string.title_edit_match), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon)
+                // The type comes first, in the same vertical rows as Schedule match (design 29c). An older
+                // match with no type has nothing preselected, and Save stays enabled for other edits.
+                Row {
+                    Text(stringResource(Res.string.label_match_type).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
+                    Spacer(Modifier.width(6.dp))
+                    Text("*", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.error)
+                }
+                MatchTypeSelector(selected = type, onSelected = { type = it }, showHint = false)
+                if (canChangeHalves) {
+                    Text(stringResource(Res.string.label_halves).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
+                    HalvesSelector(halves = halves, onSelected = { halves = it })
+                }
+                if (canChangeTeamSize) {
+                    Text(stringResource(Res.string.label_match_format).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
+                    TeamSizeSelector(options = details.teamSizeOptions, selected = teamSize, onSelected = { teamSize = it }, edgePadding = 24.dp)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(Res.string.label_venue).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
+                    // Changing where it's played moves the location with it; it can still be edited after.
+                    VenueSelector(selected = venue, onSelected = { venue = it; location = venueLocation(it, details.clubLocation, details.opponent) })
+                }
+                ValueField(stringResource(Res.string.label_match_date), longDateLabel(date)) { showDate = true }
+                ValueField(stringResource(Res.string.label_match_kickoff), timeOf(time)) { showTime = true }
+                OutlinedTextField(
+                    value = location, onValueChange = { location = it },
+                    label = { Text(stringResource(Res.string.label_match_location)) },
+                    placeholder = { Text(stringResource(Res.string.label_match_location_placeholder)) },
+                    // Next moves to Notes (multi-line, so its Enter key adds a line).
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    singleLine = true, modifier = Modifier.fillMaxWidth(), shape = CardShape, colors = editFieldColors()
+                )
+                OutlinedTextField(
+                    value = notes, onValueChange = { notes = it },
+                    label = { Text(stringResource(Res.string.label_match_notes)) },
+                    placeholder = { Text(stringResource(Res.string.label_match_notes_placeholder)) },
+                    minLines = 2, modifier = Modifier.fillMaxWidth(), shape = CardShape, colors = editFieldColors()
+                )
             }
-            MatchTypeSelector(selected = type, onSelected = { type = it }, showHint = false)
-            if (canChangeHalves) {
-                Text(stringResource(Res.string.label_halves).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
-                HalvesSelector(halves = halves, onSelected = { halves = it })
-            }
-            if (canChangeTeamSize) {
-                Text(stringResource(Res.string.label_match_format).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
-                TeamSizeSelector(options = details.teamSizeOptions, selected = teamSize, onSelected = { teamSize = it }, edgePadding = 24.dp)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(Res.string.label_venue).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
-                // Changing where it's played moves the location with it; it can still be edited after.
-                VenueSelector(selected = venue, onSelected = { venue = it; location = venueLocation(it, details.clubLocation, details.opponent) })
-            }
-            ValueField(stringResource(Res.string.label_match_date), longDateLabel(date)) { showDate = true }
-            ValueField(stringResource(Res.string.label_match_kickoff), timeOf(time)) { showTime = true }
-            OutlinedTextField(
-                value = location, onValueChange = { location = it },
-                label = { Text(stringResource(Res.string.label_match_location)) },
-                placeholder = { Text(stringResource(Res.string.label_match_location_placeholder)) },
-                // Next moves to Notes (multi-line, so its Enter key adds a line).
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = CardShape, colors = editFieldColors()
-            )
-            OutlinedTextField(
-                value = notes, onValueChange = { notes = it },
-                label = { Text(stringResource(Res.string.label_match_notes)) },
-                placeholder = { Text(stringResource(Res.string.label_match_notes_placeholder)) },
-                minLines = 2, modifier = Modifier.fillMaxWidth(), shape = CardShape, colors = editFieldColors()
-            )
-        }
-        Column(Modifier.fillMaxWidth().background(Color.White)) {
-            HorizontalDivider(color = CarbonGray.copy(alpha = 0.1f))
-            Button(
-                onClick = {
-                    onSave(
-                        UpdateMatchRequest(
-                            dateTime = date.atTime(time).toInstant(tz),
-                            // Sent even when emptied: blank clears it (neutral ground), null would keep it.
-                            location = location.trim(),
-                            notes = notes.trim().ifBlank { null },
-                            type = type,
-                            venue = venue,
-                            halves = halves.takeIf { canChangeHalves },
-                            teamSize = teamSize.takeIf { canChangeTeamSize && it != details.teamSize }
+            Column(Modifier.fillMaxWidth().background(Color.White)) {
+                HorizontalDivider(color = CarbonGray.copy(alpha = 0.1f))
+                Button(
+                    onClick = {
+                        onSave(
+                            UpdateMatchRequest(
+                                dateTime = date.atTime(time).toInstant(tz),
+                                // Sent even when emptied: blank clears it (neutral ground), null would keep it.
+                                location = location.trim(),
+                                notes = notes.trim().ifBlank { null },
+                                type = type,
+                                venue = venue,
+                                halves = halves.takeIf { canChangeHalves },
+                                teamSize = teamSize.takeIf { canChangeTeamSize && it != details.teamSize }
+                            )
                         )
-                    )
-                },
-                enabled = !submitting,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 24.dp, vertical = 12.dp).height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PitchGreen, contentColor = Color.White)
-            ) { Text(stringResource(Res.string.btn_save_changes), fontWeight = FontWeight.Bold) }
+                    },
+                    enabled = !submitting,
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 24.dp, vertical = 12.dp).height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PitchGreen, contentColor = Color.White)
+                ) { Text(stringResource(Res.string.btn_save_changes), fontWeight = FontWeight.Bold) }
+            }
         }
     }
 
@@ -773,6 +790,9 @@ private fun editFieldColors() = OutlinedTextFieldDefaults.colors(
 )
 
 // ---- Helpers ----
+
+/** Above the edit sheet's content: the drag handle (48dp) and a little of the screen behind it. */
+private val EditSheetTopRoom = 72.dp
 
 /** Wide, the body's two columns together are no wider than this (design GameScreen, wide). */
 private val WideBodyMaxWidth = 808.dp
