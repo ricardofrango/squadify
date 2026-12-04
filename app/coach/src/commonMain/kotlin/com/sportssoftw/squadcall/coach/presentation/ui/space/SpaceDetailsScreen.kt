@@ -1,7 +1,5 @@
 package com.sportssoftw.squadcall.coach.presentation.ui.space
 
-import com.sportssoftw.squadcall.domain.config.FeatureFlagsStore
-import org.koin.compose.koinInject
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,8 +34,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import squadcall.app.coach.generated.resources.wizard_summary_teams
 import squadcall.app.coach.generated.resources.wizard_summary_age_groups
 import squadcall.app.coach.generated.resources.space_details_ok
-import squadcall.app.coach.generated.resources.space_details_import_failed
-import squadcall.app.coach.generated.resources.space_details_import_training_skipped
 import squadcall.app.coach.generated.resources.space_details_import_age_groups
 import squadcall.app.coach.generated.resources.space_details_new
 import squadcall.app.coach.generated.resources.space_details_created_no_crest
@@ -79,12 +75,7 @@ import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
 import com.sportssoftw.squadcall.presentation.ui.components.PrimaryFab
-import com.sportssoftw.squadcall.presentation.ui.components.AgeGroupsNotInPlanDialog
 import com.sportssoftw.squadcall.presentation.ui.components.AgeGroupsNotInPlanNotice
-import com.sportssoftw.squadcall.data.remote.isNotInPlan
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallMark
@@ -98,10 +89,6 @@ import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.ClubChrome
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
-import com.sportssoftw.squadcall.presentation.agegroupimport.AgeGroupHandoff
-import com.sportssoftw.squadcall.presentation.agegroupimport.AgeGroupImportDialog
-import com.sportssoftw.squadcall.presentation.agegroupimport.CLUBS_APP_PACKAGES
-import com.sportssoftw.squadcall.presentation.agegroupimport.rememberAgeGroupHandoff
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
@@ -132,7 +119,6 @@ import squadcall.app.shared.generated.resources.ic_edit
 import squadcall.app.shared.generated.resources.label_back
 import kotlin.time.Instant
 import squadcall.app.shared.generated.resources.Res as SharedRes
-import squadcall.app.shared.generated.resources.import_still_running
 
 /**
  * One space's details (the coach app; design "Detalhes do espaço"): the space's crest, name, season and plan,
@@ -162,33 +148,11 @@ fun SpaceDetailsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     LaunchedEffect(spaceId) { viewModel.load(spaceId) }
-    // Copying an age group from the clubs app (TECHNICAL_DECISIONS §81): shown to the owner when that app is installed.
-    var importing by remember { mutableStateOf<AgeGroupHandoff?>(null) }
-    val handoff = rememberAgeGroupHandoff(CLUBS_APP_PACKAGES) { importing = it }
-    // The import is shown only when the server's feature flag is on, and the clubs app is installed.
-    val featureFlags by koinInject<FeatureFlagsStore>().flags.collectAsStateWithLifecycle()
-    // Adding or importing an age group first asks the coach server for room (its plan decides, not the app). A refusal
-    // opens the popup; anything else goes on, and the server refuses again if the room has gone by the time it's made.
-    val scope = rememberCoroutineScope()
-    var planRefused by remember { mutableStateOf(false) }
-    // The imports that left out their training (the space's plan has none): counted, so each shows once.
-    var importedWithoutTraining by remember { mutableIntStateOf(0) }
-    // The imports that failed: the dialog closes on a failure (its grant is used up), so the failure is said in a snackbar.
-    var importFailures by remember { mutableIntStateOf(0) }
-    // The last one wasn't a failure: no answer in time, the server goes on with the copy (TECHNICAL_DECISIONS §81).
-    var importStillRunning by remember { mutableStateOf(false) }
-    fun askRoom(then: () -> Unit) {
-        scope.launch {
-            try {
-                viewModel.checkAgeGroupRoom(spaceId)
-                then()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (e.isNotInPlan) planRefused = true else then()
-            }
-        }
-    }
+    // Copying an age group from the clubs app (TECHNICAL_DECISIONS §81): shown to the owner when it's available. Adding
+    // age groups asks the coach server for room first too.
+    val import = rememberAgeGroupImport()
+    val snackbar = remember { SnackbarHostState() }
+    AgeGroupImportMessages(import, snackbar)
     LaunchedEffect(refresh) {
         if (refresh) {
             onRefreshed()
@@ -203,15 +167,12 @@ fun SpaceDetailsScreen(
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refreshContent,
         onOpenAgeGroup = onOpenAgeGroup,
-        onAddAgeGroups = { space -> askRoom { onAddAgeGroups(space) } },
+        onAddAgeGroups = { space -> import.askRoom(spaceId) { onAddAgeGroups(space) } },
         onEditSpace = onEditSpace,
         opponents = { OpponentsBrowser(spaceId, onOpponentClick = { onOpenOpponent(it.id) }, onCreateOpponent = onCreateOpponent, refresh = refresh) },
         onCreateOpponent = { onCreateOpponent("") },
-        onImport = if (handoff.installed && featureFlags.ageGroupImport) ({ askRoom(handoff::start) }) else null,
-        importedWithoutTraining = importedWithoutTraining,
-        trainingSkippedMessage = stringResource(Res.string.space_details_import_training_skipped),
-        importFailures = importFailures,
-        importFailedMessage = if (importStillRunning) stringResource(SharedRes.string.import_still_running) else stringResource(Res.string.space_details_import_failed),
+        onImport = if (import.available) ({ import.start(spaceId) }) else null,
+        snackbar = snackbar,
         newAgeGroupIds = newAgeGroupIds,
         createdMessage = if (newAgeGroupIds.isEmpty()) null else stringResource(
             if (crestSaved) Res.string.space_details_created else Res.string.space_details_created_no_crest,
@@ -219,36 +180,14 @@ fun SpaceDetailsScreen(
             pluralStringResource(Res.plurals.wizard_summary_teams, newTeams, newTeams)
         )
     )
-    importing?.let { handoff ->
-        val details = (state as? SpaceDetailsUiState.Loaded)?.details
-        AgeGroupImportDialog(
-            clubId = spaceId,
-            clubSport = details?.space?.sport ?: SportType.FOOTBALL,
-            ownPlan = details?.plan,
-            handoff = handoff,
-            onImported = { result ->
-                importing = null
-                if (result.trainingSkipped) importedWithoutTraining++
-                viewModel.load(spaceId, force = true)
-            },
-            onFailed = {
-                importing = null
-                importStillRunning = false
-                importFailures++
-            },
-            onStillRunning = {
-                importing = null
-                importStillRunning = true
-                importFailures++
-            },
-            onDismiss = { importing = null }
-        )
-    }
-    if (planRefused) {
-        (state as? SpaceDetailsUiState.Loaded)?.details?.plan?.let { plan ->
-            AgeGroupsNotInPlanDialog(plan, onDismiss = { planRefused = false })
-        }
-    }
+    val details = (state as? SpaceDetailsUiState.Loaded)?.details
+    AgeGroupImportDialogs(
+        import,
+        spaceId = spaceId,
+        sport = details?.space?.sport ?: SportType.FOOTBALL,
+        plan = details?.plan,
+        onImported = { viewModel.load(spaceId, force = true) }
+    )
 }
 
 @Composable
@@ -265,15 +204,11 @@ private fun SpaceDetailsContent(
     newAgeGroupIds: List<String> = emptyList(),
     createdMessage: String? = null,
     onImport: (() -> Unit)? = null,
-    importedWithoutTraining: Int = 0,
-    trainingSkippedMessage: String = "",
-    importFailures: Int = 0,
-    importFailedMessage: String = "",
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {}
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val snackbar = remember { SnackbarHostState() }
     // Once, not again after a rotation.
     var announced by rememberSaveable { mutableStateOf(false) }
     val ok = stringResource(Res.string.space_details_ok)
@@ -282,12 +217,6 @@ private fun SpaceDetailsContent(
             announced = true
             snackbar.showSnackbar(createdMessage, actionLabel = ok, duration = SnackbarDuration.Long)
         }
-    }
-    LaunchedEffect(importedWithoutTraining) {
-        if (importedWithoutTraining > 0) snackbar.showSnackbar(trainingSkippedMessage, duration = SnackbarDuration.Long)
-    }
-    LaunchedEffect(importFailures) {
-        if (importFailures > 0) snackbar.showSnackbar(importFailedMessage, duration = SnackbarDuration.Long)
     }
     val loaded = state as? SpaceDetailsUiState.Loaded
     val isOwner = loaded?.details?.isOwner == true

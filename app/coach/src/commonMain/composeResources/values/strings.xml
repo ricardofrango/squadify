@@ -194,6 +194,18 @@
     <string name="home_welcome_body">To get started, create the age groups you coach or join another coach's age group.</string>
     <string name="home_create_mine">Create my age groups</string>
     <string name="home_create_mine_sub">Club, birth years and teams in 3 steps</string>
+    <!-- Home v2: the "+" sheet and the side menu. -->
+    <string name="home_add">Add</string>
+    <string name="home_add_create_sub_own">In your space</string>
+    <string name="home_add_create_sub_new">Also creates your space</string>
+    <string name="home_add_join_sub">Join another coach's age group</string>
+    <string name="home_add_import_sub">From Squadcall for clubs</string>
+    <string name="home_menu_my_space_sub">%1$s · %2$s</string>
+    <string name="home_menu_no_space">No space yet</string>
+    <string name="home_menu_create_space">Create my space</string>
+    <string name="home_menu_sign_out">Sign out</string>
+    <string name="home_sign_out_title">Sign out?</string>
+    <string name="home_sign_out_body">You'll need to sign in again to see your age groups.</string>
     <!-- The age-group wizard (the coach app). -->
     <string name="wizard_title">Add age groups</string>
     <string name="wizard_step_club">Club</string>

@@ -194,6 +194,18 @@
     <string name="home_welcome_body">Para começar, cria os escalões que treinas ou junta-te ao escalão de outro treinador.</string>
     <string name="home_create_mine">Criar os meus escalões</string>
     <string name="home_create_mine_sub">Clube, anos e equipas em 3 passos</string>
+    <!-- Home v2: the "+" sheet and the side menu. -->
+    <string name="home_add">Adicionar</string>
+    <string name="home_add_create_sub_own">No teu espaço</string>
+    <string name="home_add_create_sub_new">Cria também o teu espaço</string>
+    <string name="home_add_join_sub">Junta-te ao escalão de outro treinador</string>
+    <string name="home_add_import_sub">Do Squadcall para clubes</string>
+    <string name="home_menu_my_space_sub">%1$s · %2$s</string>
+    <string name="home_menu_no_space">Ainda sem espaço</string>
+    <string name="home_menu_create_space">Criar o meu espaço</string>
+    <string name="home_menu_sign_out">Terminar sessão</string>
+    <string name="home_sign_out_title">Terminar sessão?</string>
+    <string name="home_sign_out_body">Vais ter de iniciar sessão outra vez para ver os teus escalões.</string>
     <!-- O assistente de escalões (a app de treinadores). -->
     <string name="wizard_title">Adicionar escalões</string>
     <string name="wizard_step_club">Clube</string>

@@ -300,7 +300,6 @@ private fun coachScreens(navigator: AppNavigator): ScreenRegistry = screens {
             onOpenPlans = { navigator.navigate(Screen.Plans) },
             onCreateAgeGroups = { spaceId -> navigator.navigate(Screen.AddAgeGroups(spaceId)) },
             onJoinWithCode = { navigator.navigate(Screen.JoinWithCode) },
-            onImport = { spaceId -> navigator.navigate(Screen.SpaceDetails(spaceId)) },
             onOpenMySpace = { spaceId -> navigator.navigate(Screen.SpaceDetails(spaceId)) },
             onOpenAccount = { navigator.navigate(Screen.Account) },
             refresh = changed,

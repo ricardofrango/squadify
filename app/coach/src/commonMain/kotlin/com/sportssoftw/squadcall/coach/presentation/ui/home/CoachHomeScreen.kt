@@ -2,32 +2,23 @@ package com.sportssoftw.squadcall.coach.presentation.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
@@ -37,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +45,9 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.sportssoftw.squadcall.coach.domain.CoachAds
 import com.sportssoftw.squadcall.coach.presentation.ads.rememberPrivacyOptions
+import com.sportssoftw.squadcall.coach.presentation.ui.space.AgeGroupImportDialogs
+import com.sportssoftw.squadcall.coach.presentation.ui.space.AgeGroupImportMessages
+import com.sportssoftw.squadcall.coach.presentation.ui.space.rememberAgeGroupImport
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.ClubStatus
@@ -65,18 +60,16 @@ import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
 import com.sportssoftw.squadcall.presentation.ui.components.LargeWidth
-import com.sportssoftw.squadcall.presentation.ui.components.LocalPlansEnabled
 import com.sportssoftw.squadcall.presentation.ui.components.PasswordConfirmDialog
+import com.sportssoftw.squadcall.presentation.ui.components.PrimaryIconFab
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
 import com.sportssoftw.squadcall.presentation.ui.components.isWide
 import com.sportssoftw.squadcall.presentation.ui.components.readableListPadding
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
-import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -84,39 +77,29 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import squadcall.app.coach.generated.resources.Res
 import squadcall.app.coach.generated.resources.cd_coach_menu
-import squadcall.app.coach.generated.resources.coach_app_name
-import squadcall.app.coach.generated.resources.coach_home_create_age_groups
-import squadcall.app.coach.generated.resources.coach_home_join
 import squadcall.app.coach.generated.resources.coach_home_no_age_groups
 import squadcall.app.coach.generated.resources.coach_home_title
-import squadcall.app.coach.generated.resources.coach_menu_account
-import squadcall.app.coach.generated.resources.coach_menu_privacy_options
 import squadcall.app.coach.generated.resources.delete_account_password
+import squadcall.app.coach.generated.resources.home_add
 import squadcall.app.coach.generated.resources.home_leave_age_group
 import squadcall.app.coach.generated.resources.home_loading
 import squadcall.app.coach.generated.resources.home_locked_shared
 import squadcall.app.coach.generated.resources.home_locked_shared_body
 import squadcall.app.coach.generated.resources.home_locked_shared_no_owner
+import squadcall.app.coach.generated.resources.home_menu_sign_out
 import squadcall.app.coach.generated.resources.home_section_own
 import squadcall.app.coach.generated.resources.home_section_shared
+import squadcall.app.coach.generated.resources.home_sign_out_body
+import squadcall.app.coach.generated.resources.home_sign_out_title
 import squadcall.app.coach.generated.resources.home_welcome
 import squadcall.app.coach.generated.resources.home_welcome_no_name
-import squadcall.app.coach.generated.resources.ic_join
 import squadcall.app.coach.generated.resources.ic_menu
-import squadcall.app.coach.generated.resources.ic_plans
 import squadcall.app.coach.generated.resources.leave_age_group_body
 import squadcall.app.coach.generated.resources.leave_age_group_title
 import squadcall.app.coach.generated.resources.msg_coach_home_failed
 import squadcall.app.coach.generated.resources.msg_leave_age_group_failed
 import squadcall.app.coach.generated.resources.msg_leave_age_group_wrong_password
-import squadcall.app.coach.generated.resources.plans_title
-import squadcall.app.shared.generated.resources.btn_logout
-import squadcall.app.shared.generated.resources.ic_account
-import squadcall.app.shared.generated.resources.ic_add
-import squadcall.app.shared.generated.resources.ic_lock
-import squadcall.app.shared.generated.resources.ic_logout
 import kotlin.time.Instant
-import squadcall.app.shared.generated.resources.Res as SharedRes
 
 /**
  * The coach app's home (design `CoachHome.dc.html`, "Os meus escalões"): the age groups the coach coaches, those
@@ -124,8 +107,9 @@ import squadcall.app.shared.generated.resources.Res as SharedRes
  * have some. Tapping a card opens the age group; a locked one of their own opens Plans; a locked one shared with
  * them (another coach's plan) offers leaving it, with their password. With no age groups, a welcome (or, for an
  * owner whose space has none, "No age groups yet") with creating them or joining with a code. Two columns on a
- * wide window. The ☰ side menu has creating age groups, joining with a code, Plans (an owner), Account and Sign
- * out. The root of the back stack.
+ * wide window. The "+" ([HomeAddSheet]) creates age groups, joins with a code, or imports one from the clubs app into
+ * their own space, in place. The ☰ side menu ([HomeDrawer]) has their own space (or creating it), Plans (an owner),
+ * Account and Sign out, after a confirmation. The root of the back stack.
  */
 @Composable
 fun CoachHomeScreen(
@@ -135,8 +119,6 @@ fun CoachHomeScreen(
     // Into the coach's own space (null: none yet, the wizard sets it up with the first age groups).
     onCreateAgeGroups: (spaceId: String?) -> Unit,
     onJoinWithCode: () -> Unit,
-    // Importing an age group from the clubs app into the coach's own space.
-    onImport: (spaceId: String) -> Unit,
     // The coach's own space (its opponents and settings).
     onOpenMySpace: (spaceId: String) -> Unit,
     onOpenAccount: () -> Unit,
@@ -171,7 +153,11 @@ fun CoachHomeScreen(
         }
     }
 
-    val ownSpaceId = (uiState as? CoachHomeUiState.Loaded)?.ownSpace?.space?.id
+    val ownSpace = (uiState as? CoachHomeUiState.Loaded)?.ownSpace
+    // Importing an age group from the clubs app into their own space, here (the space's details offer it too).
+    val import = rememberAgeGroupImport()
+    val snackbar = remember { SnackbarHostState() }
+    AgeGroupImportMessages(import, snackbar)
     CoachHomeContent(
         uiState = uiState,
         onRetry = viewModel::load,
@@ -185,13 +171,20 @@ fun CoachHomeScreen(
                 is HomeTap.LockedShared -> lockedShared = tap
             }
         },
-        onCreateAgeGroups = { onCreateAgeGroups(ownSpaceId) },
+        onCreateAgeGroups = { onCreateAgeGroups(ownSpace?.space?.id) },
         onJoinWithCode = onJoinWithCode,
+        // Shown only when the import can run here (the server's flag, the clubs app installed).
+        onImport = ownSpace?.takeIf { import.available }?.let { { import.start(it.space.id) } },
+        onOpenMySpace = { ownSpace?.let { onOpenMySpace(it.space.id) } },
         onOpenAccount = onOpenAccount,
         onOpenPlans = onOpenPlans,
         adSpaceId = adSpaceId,
-        onPrivacyOptions = rememberPrivacyOptions()
+        onPrivacyOptions = rememberPrivacyOptions(),
+        snackbar = snackbar
     )
+    ownSpace?.let { space ->
+        AgeGroupImportDialogs(import, space.space.id, space.space.sport, space.plan, onImported = viewModel::reloadKeepingContent)
+    }
 
     lockedShared?.let { tap ->
         ConfirmDialog(
@@ -232,6 +225,9 @@ private fun CoachHomeContent(
     onCardTap: (HomeCard) -> Unit = {},
     onCreateAgeGroups: () -> Unit = {},
     onJoinWithCode: () -> Unit = {},
+    // Null when the import can't run here; the "+" offers it only with their own space too.
+    onImport: (() -> Unit)? = null,
+    onOpenMySpace: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
     onOpenPlans: () -> Unit = {},
     adSpaceId: String? = null,
@@ -239,9 +235,14 @@ private fun CoachHomeContent(
     onPrivacyOptions: (() -> Unit)? = null,
     drawerState: DrawerState = rememberDrawerState(DrawerValue.Closed),
     isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    addSheetOpen: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
+    val loaded = uiState as? CoachHomeUiState.Loaded
+    var showAddSheet by rememberSaveable { mutableStateOf(addSheetOpen) }
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     // Closes the menu, then does what was picked.
     fun fromMenu(action: () -> Unit): () -> Unit = { scope.launch { drawerState.close() }; action() }
     // Back closes the open menu first; Home is the stack's root, so without this it left the app.
@@ -254,32 +255,18 @@ private fun CoachHomeContent(
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            // Opens from the start edge: its items keep clear of the camera cutout there on a phone lying
-            // down too (Material's default only covers the system bars).
-            ModalDrawerSheet(
-                drawerContainerColor = Color.White,
-                modifier = Modifier.widthIn(max = 300.dp),
-                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
-            ) {
-                // Scrolls: lying down on a phone the items run past the bottom (Sign out was cut off).
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(
-                        stringResource(Res.string.coach_app_name),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = DeepCarbon,
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp)
-                    )
-                    MenuItem(SharedRes.drawable.ic_add, stringResource(Res.string.coach_home_create_age_groups), fromMenu(onCreateAgeGroups))
-                    MenuItem(Res.drawable.ic_join, stringResource(Res.string.coach_home_join), fromMenu(onJoinWithCode))
-                    // Only once they own a space, and while plans are on: its plan.
-                    if (LocalPlansEnabled.current && (uiState as? CoachHomeUiState.Loaded)?.ownSpace != null) {
-                        MenuItem(Res.drawable.ic_plans, stringResource(Res.string.plans_title), fromMenu(onOpenPlans))
-                    }
-                    MenuItem(SharedRes.drawable.ic_account, stringResource(Res.string.coach_menu_account), fromMenu(onOpenAccount))
-                    onPrivacyOptions?.let { MenuItem(SharedRes.drawable.ic_lock, stringResource(Res.string.coach_menu_privacy_options), fromMenu(it)) }
-                    MenuItem(SharedRes.drawable.ic_logout, stringResource(SharedRes.string.btn_logout), fromMenu(onSignOut))
-                }
-            }
+            HomeDrawer(
+                user = loaded?.user,
+                ownSpace = loaded?.ownSpace,
+                spaceKnown = loaded != null,
+                onMyAgeGroups = fromMenu {},
+                onOpenMySpace = fromMenu(onOpenMySpace),
+                onCreateSpace = fromMenu(onCreateAgeGroups),
+                onOpenPlans = fromMenu(onOpenPlans),
+                onOpenAccount = fromMenu(onOpenAccount),
+                onPrivacyOptions = onPrivacyOptions?.let { fromMenu(it) },
+                onSignOut = fromMenu { confirmSignOut = true }
+            )
         }
     ) {
         Scaffold(
@@ -287,6 +274,11 @@ private fun CoachHomeContent(
             containerColor = ScreenBackground,
             // The Free plan's banner, at the bottom.
             bottomBar = { AdBanner(spaceId = adSpaceId, alone = true) },
+            snackbarHost = { SnackbarHost(snackbar) },
+            // Not while loading, on an error or on the welcome. The Scaffold keeps it 16dp above the banner.
+            floatingActionButton = {
+                if (loaded?.showsFab == true) PrimaryIconFab(contentDescription = stringResource(Res.string.home_add), onClick = { showAddSheet = true })
+            },
             topBar = {
                 SquadcallTopBar(
                     title = stringResource(Res.string.coach_home_title),
@@ -324,6 +316,30 @@ private fun CoachHomeContent(
             }
         }
     }
+
+    if (showAddSheet && loaded != null) {
+        HomeAddSheet(
+            items = addMenuItems(loaded.ownSpace).filter { it != AddMenuItem.IMPORT || onImport != null },
+            hasOwnSpace = loaded.ownSpace != null,
+            onCreateAgeGroups = onCreateAgeGroups,
+            onJoinWithCode = onJoinWithCode,
+            onImport = { onImport?.invoke() },
+            onDismiss = { showAddSheet = false }
+        )
+    }
+    if (confirmSignOut) {
+        ConfirmDialog(
+            title = stringResource(Res.string.home_sign_out_title),
+            body = stringResource(Res.string.home_sign_out_body),
+            confirmLabel = stringResource(Res.string.home_menu_sign_out),
+            destructive = false,
+            onConfirm = {
+                confirmSignOut = false
+                onSignOut()
+            },
+            onDismiss = { confirmSignOut = false }
+        )
+    }
 }
 
 /** Home's widest content: 792dp, or 1040dp from Material's large width (the design's foldable and tablet). */
@@ -338,7 +354,8 @@ private fun AgeGroupGrid(sections: HomeSections, onCardTap: (HomeCard) -> Unit) 
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = readableListPadding(max = homeMaxWidth(maxWidth)),
+            // Room at the bottom for the "+" (56dp, 16dp above the banner), so it never covers the last card.
+            contentPadding = readableListPadding(bottom = 88.dp, max = homeMaxWidth(maxWidth)),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(gap)
         ) {
@@ -389,17 +406,6 @@ private fun HomeSkeleton(modifier: Modifier) {
             items(4) { HomeSkeletonCard() }
         }
     }
-}
-
-@Composable
-private fun MenuItem(icon: DrawableResource, label: String, onClick: () -> Unit) {
-    NavigationDrawerItem(
-        icon = { Icon(painterResource(icon), contentDescription = null, tint = DeepCarbon) },
-        label = { Text(label, color = DeepCarbon) },
-        selected = false,
-        onClick = onClick,
-        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-    )
 }
 
 private fun previewClub(id: String, name: String) =
@@ -493,7 +499,25 @@ private fun CoachHomeLoadingPreview() {
 @Preview
 @Composable
 private fun CoachHomeMenuPreview() {
-    SquadcallTheme { CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {}, drawerState = rememberDrawerState(DrawerValue.Open)) }
+    SquadcallTheme { CoachHomeContent(previewLoaded(previewSpaces, previewUser), onRetry = {}, onSignOut = {}, drawerState = rememberDrawerState(DrawerValue.Open)) }
+}
+
+@Preview
+@Composable
+private fun CoachHomeMenuNoSpacePreview() {
+    SquadcallTheme { CoachHomeContent(previewLoaded(previewSpaces.drop(1), previewUser), onRetry = {}, onSignOut = {}, drawerState = rememberDrawerState(DrawerValue.Open)) }
+}
+
+@Preview(widthDp = 844, heightDp = 390)
+@Composable
+private fun CoachHomeMenuLandscapePreview() {
+    SquadcallTheme { CoachHomeContent(previewLoaded(previewSpaces, previewUser), onRetry = {}, onSignOut = {}, drawerState = rememberDrawerState(DrawerValue.Open)) }
+}
+
+@Preview
+@Composable
+private fun CoachHomeAddSheetPreview() {
+    SquadcallTheme { CoachHomeContent(previewLoaded(previewSpaces), onRetry = {}, onSignOut = {}, onImport = {}, addSheetOpen = true) }
 }
 
 @Preview

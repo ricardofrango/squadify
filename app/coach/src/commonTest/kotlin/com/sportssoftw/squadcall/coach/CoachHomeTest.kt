@@ -3,7 +3,9 @@ package com.sportssoftw.squadcall.coach
 import com.sportssoftw.squadcall.coach.presentation.navigation.CoachSignedInHome
 import com.sportssoftw.squadcall.coach.presentation.navigation.coachPushLinkBackStack
 import com.sportssoftw.squadcall.model.PushLink
+import com.sportssoftw.squadcall.coach.presentation.ui.home.AddMenuItem
 import com.sportssoftw.squadcall.coach.presentation.ui.home.CoachHomeUiState
+import com.sportssoftw.squadcall.coach.presentation.ui.home.addMenuItems
 import com.sportssoftw.squadcall.coach.presentation.ui.home.HomeTap
 import com.sportssoftw.squadcall.coach.presentation.ui.home.LeaveAgeGroupDialog
 import com.sportssoftw.squadcall.coach.presentation.ui.home.cardTap
@@ -154,6 +156,13 @@ class CoachHomeTest {
     fun namesCompareNumbersAsNumbers() {
         val sorted = listOf("Sub 11", "sub 9", "Sub 10").sortedWith(ageGroupNameOrder())
         assertEquals(listOf("sub 9", "Sub 10", "Sub 11"), sorted)
+    }
+
+    @Test
+    fun importOnlyWithASpace() {
+        // Importing copies into the coach's own space: without one, only creating (which makes it) and joining.
+        assertEquals(listOf(AddMenuItem.CREATE, AddMenuItem.JOIN), addMenuItems(null))
+        assertEquals(listOf(AddMenuItem.CREATE, AddMenuItem.JOIN, AddMenuItem.IMPORT), addMenuItems(ownSpace("Sub 9")))
     }
 
     @Test

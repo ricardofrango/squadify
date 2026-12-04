@@ -2,7 +2,6 @@ package com.sportssoftw.squadcall.coach.presentation.ui.space
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sportssoftw.squadcall.coach.domain.CheckAgeGroupRoomUseCase
 import com.sportssoftw.squadcall.coach.domain.GetSpaceDetailsUseCase
 import com.sportssoftw.squadcall.data.cache.ForceRefresh
 import com.sportssoftw.squadcall.presentation.refresh.RefreshFlag
@@ -38,12 +37,8 @@ fun sortedAgeGroups(ageGroups: List<SpaceAgeGroup>): List<SpaceAgeGroup> =
 
 /** One space's details (the coach app): its age groups, as `GET /v1/spaces/{id}` has them. */
 class SpaceDetailsViewModel(
-    private val getSpaceDetailsUseCase: GetSpaceDetailsUseCase,
-    private val checkAgeGroupRoomUseCase: CheckAgeGroupRoomUseCase
+    private val getSpaceDetailsUseCase: GetSpaceDetailsUseCase
 ) : ViewModel() {
-    /** Asks the coach server for room for one more age group before the wizard or the import opens; throws its refusal. */
-    suspend fun checkAgeGroupRoom(spaceId: String) = checkAgeGroupRoomUseCase(spaceId)
-
     private val _state = MutableStateFlow<SpaceDetailsUiState>(SpaceDetailsUiState.Loading)
     val state: StateFlow<SpaceDetailsUiState> = _state.asStateFlow()
 
