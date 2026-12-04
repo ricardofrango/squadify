@@ -231,7 +231,7 @@ private fun coachScreens(navigator: AppNavigator): ScreenRegistry = screens {
         )
     }
 
-    // The owner's own space: a new logo reloads Home's rows.
+    // The owner's space settings on their own, for links saved before "O meu espaço" (SpaceDetails) took them in.
     screen<Screen.MySpace> { entry ->
         val screen: Screen.MySpace = entry.toRoute()
         // Set when a plan changed while this was under Plans: it reloads its plan card.
@@ -242,13 +242,12 @@ private fun coachScreens(navigator: AppNavigator): ScreenRegistry = screens {
             onRefreshed = { entry.savedStateHandle[KEY_CLUB_STRUCTURE_CHANGED] = false },
             onNavigateBack = { navigator.popBackStack() },
             onSeePlans = { navigator.navigate(Screen.Plans) },
-            // The space is gone or left: back to Home, which lists what's left.
-            onSpaceDeleted = { openAsRoot(Screen.CoachHome) },
-            onSpaceLeft = { openAsRoot(Screen.CoachHome) }
+            // The space is gone: back to Home, which lists what's left.
+            onSpaceDeleted = { openAsRoot(Screen.CoachHome) }
         )
     }
 
-    // A space's details: its age groups and opponents. The screens opened from here reload it on return.
+    // "O meu espaço": the owner's space, its opponents and settings. The screens opened from here reload it on return.
     screen<Screen.SpaceDetails> { entry ->
         val screen: Screen.SpaceDetails = entry.toRoute()
         val changed by entry.savedStateHandle.getStateFlow(KEY_CLUB_STRUCTURE_CHANGED, false).collectAsStateWithLifecycle()
@@ -256,15 +255,14 @@ private fun coachScreens(navigator: AppNavigator): ScreenRegistry = screens {
             spaceId = screen.spaceId,
             onNavigateBack = { navigator.popBackStack() },
             onOpenAgeGroup = { ageGroupId -> navigator.navigate(Screen.AgeGroupDetails(ageGroupId)) },
-            onAddAgeGroups = { space -> navigator.navigate(Screen.AddAgeGroups(space.id)) },
-            onEditSpace = { navigator.navigate(Screen.MySpace(spaceId = screen.spaceId)) },
+            onEditAgeGroup = { ageGroupId -> navigator.navigate(Screen.EditAgeGroup(ageGroupId)) },
             onOpenOpponent = { opponentId -> navigator.navigate(Screen.OpponentDetails(opponentId)) },
             onCreateOpponent = { name -> navigator.navigate(Screen.CreateOpponent(screen.spaceId, name = name)) },
+            onSeePlans = { navigator.navigate(Screen.Plans) },
+            // The space is gone: back to Home, which lists what's left.
+            onSpaceDeleted = { openAsRoot(Screen.CoachHome) },
             refresh = changed,
-            onRefreshed = { entry.savedStateHandle[KEY_CLUB_STRUCTURE_CHANGED] = false },
-            newAgeGroupIds = screen.newAgeGroupIds,
-            newTeams = screen.newTeams,
-            crestSaved = screen.crestSaved
+            onRefreshed = { entry.savedStateHandle[KEY_CLUB_STRUCTURE_CHANGED] = false }
         )
     }
 

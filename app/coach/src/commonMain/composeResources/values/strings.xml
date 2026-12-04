@@ -23,7 +23,6 @@
     <string name="coach_home_title">My age groups</string>
     <string name="cd_coach_menu">Menu</string>
     <string name="coach_home_join">Join with a code</string>
-    <string name="coach_home_locked">Locked on the %1$s plan, kept until the plan allows it</string>
     <string name="coach_menu_account">Account</string>
     <string name="coach_menu_privacy_options">Privacy options</string>
     <string name="msg_coach_home_failed">Couldn't load your age groups</string>
@@ -104,11 +103,6 @@
     <string name="delete_space_plan">Its plan doesn't stop when you delete it: cancel the subscription in Google Play first.</string>
     <string name="msg_delete_space_wrong_password">Wrong password.</string>
     <string name="msg_delete_space_failed">Couldn't delete the space. Check your connection and try again.</string>
-    <string name="btn_leave_space">Leave space</string>
-    <string name="leave_space_title">Leave this space?</string>
-    <string name="leave_space_body">You lose access to its age groups. Your account stays, and so do the reports and ratings you wrote, under the owner's name.</string>
-    <string name="msg_leave_space_wrong_password">Wrong password.</string>
-    <string name="msg_leave_space_failed">Couldn't leave the space. Check your connection and try again.</string>
     <string name="msg_delete_account_load_failed">Couldn't load your account.</string>
 
     <!-- My club or team: the owner's own space, its logo -->
@@ -146,16 +140,11 @@
     <string name="plans_pending">%1$s until %2$s, then %3$s.</string>
     <string name="plans_purchase_failed">The purchase didn't go through. Try again.</string>
     <!-- Space details (the coach app): a space's age groups and opponents. -->
-    <string name="space_details_tab_age_groups">Age groups</string>
     <string name="space_details_tab_opponents">Opponents</string>
-    <string name="space_details_edit">Edit space</string>
-    <string name="space_details_staff">Staff</string>
+    <string name="space_details_tab_settings">Settings</string>
+    <string name="space_settings_age_groups">This space's age groups</string>
+    <string name="space_settings_import">Import from the clubs app</string>
     <string name="space_details_owned_by">by %1$s</string>
-    <string name="space_details_staff_note">You only see the age groups you're staff in.</string>
-    <plurals name="space_details_count">
-        <item quantity="one">%1$d age group · sorted by club and age</item>
-        <item quantity="other">%1$d age groups · sorted by club and age</item>
-    </plurals>
     <string name="space_details_born">Born in %1$s</string>
     <plurals name="space_details_teams">
         <item quantity="one">%1$d team · %2$s</item>
@@ -163,10 +152,8 @@
     </plurals>
     <string name="space_details_no_teams">No teams yet</string>
     <string name="space_details_next_game">Next game · %1$s · vs %2$s</string>
-    <string name="space_details_add_age_groups">Add age groups</string>
     <string name="space_details_new_opponent">New opponent</string>
     <string name="space_details_empty_title">No age groups yet</string>
-    <string name="space_details_empty_body">Add this space's age groups. Each one has the name and crest of the club it plays for, for example "Povoense - Sub 11".</string>
     <string name="msg_space_details_failed">Couldn't load this space.</string>
     <!-- Home: the coach's spaces. -->
     <string name="coach_home_my_space">My space</string>

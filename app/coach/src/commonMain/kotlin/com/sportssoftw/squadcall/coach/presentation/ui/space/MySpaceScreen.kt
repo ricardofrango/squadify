@@ -63,7 +63,6 @@ import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
 import com.sportssoftw.squadcall.presentation.ui.components.DialogButtons
 import com.sportssoftw.squadcall.presentation.ui.components.FormErrorLine
 import com.sportssoftw.squadcall.presentation.ui.components.FormTextField
-import com.sportssoftw.squadcall.presentation.ui.components.PasswordConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallDialog
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -77,11 +76,6 @@ import squadcall.app.coach.generated.resources.delete_space_title
 import squadcall.app.coach.generated.resources.msg_delete_space_failed
 import squadcall.app.coach.generated.resources.msg_delete_space_wrong_password
 import squadcall.app.coach.generated.resources.btn_delete_account_deleting
-import squadcall.app.coach.generated.resources.btn_leave_space
-import squadcall.app.coach.generated.resources.leave_space_body
-import squadcall.app.coach.generated.resources.leave_space_title
-import squadcall.app.coach.generated.resources.msg_leave_space_failed
-import squadcall.app.coach.generated.resources.msg_leave_space_wrong_password
 import com.sportssoftw.squadcall.presentation.ui.components.readableWidth
 import com.sportssoftw.squadcall.presentation.ui.theme.AlertRed
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
@@ -104,8 +98,8 @@ import squadcall.app.shared.generated.resources.Res as SharedRes
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 
 /**
- * A space's edit screen: its name and sport (a space has no logo: it's shown with the Squadcall mark). The owner sees
- * the Plan card and deleting the space; staff see only the header and "Leave space". [spaceId] null is the owner's own.
+ * The owner's space settings on their own, from a link saved before "O meu espaço" (`SpaceDetailsScreen`) took them
+ * in: its name and sport, the Plan card and deleting the space ([SpaceSettings]). [spaceId] null is the owner's own.
  */
 @Composable
 fun MySpaceScreen(
@@ -113,7 +107,6 @@ fun MySpaceScreen(
     onSeePlans: () -> Unit,
     onSpaceDeleted: () -> Unit,
     spaceId: String? = null,
-    onSpaceLeft: () -> Unit = {},
     // Set when the plan changed while this screen was under Plans: it reloads the space, then says it has.
     refresh: Boolean = false,
     onRefreshed: () -> Unit = {},
@@ -127,11 +120,9 @@ fun MySpaceScreen(
         }
     }
     val deleteDialog by viewModel.deleteDialog.collectAsStateWithLifecycle()
-    val leaveDialog by viewModel.leaveDialog.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     LaunchedEffect(spaceId) { viewModel.open(spaceId) }
     LaunchedEffect(viewModel) { viewModel.spaceDeleted.collect { onSpaceDeleted() } }
-    LaunchedEffect(viewModel) { viewModel.spaceLeft.collect { onSpaceLeft() } }
     MySpaceContent(
         uiState = uiState,
         onRetry = viewModel::load,
@@ -139,16 +130,14 @@ fun MySpaceScreen(
         onRefresh = viewModel::refreshContent,
         onSeePlans = onSeePlans,
         onNavigateBack = onNavigateBack,
-        deleteDialog = deleteDialog,
-        onOpenDeleteSpace = viewModel::onDeleteSpaceOpened,
-        onDismissDeleteSpace = viewModel::onDeleteSpaceDismissed,
-        onDeletePasswordChanged = viewModel::onDeletePasswordChanged,
-        onConfirmDeleteSpace = viewModel::onDeleteSpaceConfirmed,
-        leaveDialog = leaveDialog,
-        onOpenLeaveSpace = viewModel::onLeaveSpaceOpened,
-        onDismissLeaveSpace = viewModel::onLeaveSpaceDismissed,
-        onLeavePasswordChanged = viewModel::onLeavePasswordChanged,
-        onConfirmLeaveSpace = viewModel::onLeaveSpaceConfirmed
+        onOpenDeleteSpace = viewModel::onDeleteSpaceOpened
+    )
+    DeleteSpaceDialogs(
+        uiState,
+        deleteDialog,
+        onPasswordChanged = viewModel::onDeletePasswordChanged,
+        onConfirm = viewModel::onDeleteSpaceConfirmed,
+        onDismiss = viewModel::onDeleteSpaceDismissed
     )
 }
 
@@ -160,16 +149,7 @@ private fun MySpaceContent(
     onRefresh: () -> Unit = {},
     onSeePlans: () -> Unit,
     onNavigateBack: () -> Unit,
-    deleteDialog: DeleteSpaceDialog? = null,
-    onOpenDeleteSpace: () -> Unit = {},
-    onDismissDeleteSpace: () -> Unit = {},
-    onDeletePasswordChanged: (String) -> Unit = {},
-    onConfirmDeleteSpace: () -> Unit = {},
-    leaveDialog: LeaveSpaceDialog? = null,
-    onOpenLeaveSpace: () -> Unit = {},
-    onDismissLeaveSpace: () -> Unit = {},
-    onLeavePasswordChanged: (String) -> Unit = {},
-    onConfirmLeaveSpace: () -> Unit = {}
+    onOpenDeleteSpace: () -> Unit = {}
 ) {
     Scaffold(
         contentWindowInsets = ScreenWindowInsets,
@@ -182,73 +162,57 @@ private fun MySpaceContent(
             }
             MySpaceUiState.Failed -> ErrorScreen(title = stringResource(Res.string.msg_my_space_failed), body = null, onRetry = onRetry, modifier = Modifier.fillMaxSize().padding(paddingValues))
             is MySpaceUiState.Loaded -> PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            Column(
-              modifier = Modifier
-                  .fillMaxSize()
-                  .verticalScroll(rememberScrollState())
-                  .readableWidth()
-                  .screenContentPadding(),
-              verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-              SectionCard { SpaceHeader(uiState) }
-              if (uiState.isOwner) {
-                  if (LocalPlansEnabled.current) PlanCard(uiState.plan, uiState.ageGroupsThisSeason, onSeePlans = onSeePlans)
-                  // Deleting the space takes its age groups, players, games and staff with it.
-                  TextButton(onClick = onOpenDeleteSpace, modifier = Modifier.fillMaxWidth()) {
-                      Text(stringResource(Res.string.btn_delete_space), color = AlertRed, fontWeight = FontWeight.Bold)
-                  }
-              } else {
-                  // Staff leave the space: their access to its age groups goes with it, their account stays.
-                  TextButton(onClick = onOpenLeaveSpace, modifier = Modifier.fillMaxWidth()) {
-                      Text(stringResource(Res.string.btn_leave_space), color = AlertRed, fontWeight = FontWeight.Bold)
-                  }
-              }
-            }
+                SpaceSettings(uiState, onSeePlans = onSeePlans, onDeleteSpace = onOpenDeleteSpace)
             }
         }
     }
-    if (uiState is MySpaceUiState.Loaded && uiState.isOwner && deleteDialog != null) {
-        DeleteSpaceConfirmation(
-            loaded = uiState,
-            dialog = deleteDialog,
-            onPasswordChanged = onDeletePasswordChanged,
-            onConfirm = onConfirmDeleteSpace,
-            onDismiss = onDismissDeleteSpace
-        )
-    }
-    if (uiState is MySpaceUiState.Loaded && !uiState.isOwner && leaveDialog != null) {
-        LeaveSpaceConfirmation(
-            dialog = leaveDialog,
-            onPasswordChanged = onLeavePasswordChanged,
-            onConfirm = onConfirmLeaveSpace,
-            onDismiss = onDismissLeaveSpace
-        )
+}
+
+/**
+ * A space's settings ("O meu espaço" › Definições), scrolling: its name and sport, read-only (renaming it comes later),
+ * then for the owner the Plan card (while plans are on), [ageGroups] (the space's age groups and the import) and
+ * deleting the space.
+ */
+@Composable
+fun SpaceSettings(
+    state: MySpaceUiState.Loaded,
+    onSeePlans: () -> Unit,
+    onDeleteSpace: () -> Unit,
+    modifier: Modifier = Modifier,
+    ageGroups: @Composable () -> Unit = {}
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .readableWidth()
+            .screenContentPadding(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SectionCard { SpaceHeader(state) }
+        if (state.isOwner && LocalPlansEnabled.current) PlanCard(state.plan, state.ageGroupsThisSeason, onSeePlans = onSeePlans)
+        ageGroups()
+        if (state.isOwner) {
+            // Deleting the space takes its age groups, players, games and staff with it.
+            TextButton(onClick = onDeleteSpace, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(Res.string.btn_delete_space), color = AlertRed, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
-/** A staff member's password to leave the space: they lose its age groups, and nothing else of theirs goes. */
+/** The delete-space confirmation while [dialog] is open, for the owner of the space [uiState] holds. */
 @Composable
-private fun LeaveSpaceConfirmation(
-    dialog: LeaveSpaceDialog,
+fun DeleteSpaceDialogs(
+    uiState: MySpaceUiState,
+    dialog: DeleteSpaceDialog?,
     onPasswordChanged: (String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    PasswordConfirmDialog(
-        title = stringResource(Res.string.leave_space_title),
-        body = stringResource(Res.string.leave_space_body),
-        password = dialog.password,
-        onPasswordChanged = onPasswordChanged,
-        confirmLabel = stringResource(Res.string.btn_leave_space),
-        confirmEnabled = dialog.canLeave,
-        onConfirm = onConfirm,
-        onDismiss = onDismiss,
-        wrongPasswordMessage = stringResource(Res.string.msg_leave_space_wrong_password),
-        failedMessage = stringResource(Res.string.msg_leave_space_failed),
-        isWorking = dialog.isLeaving,
-        error = dialog.error,
-        passwordLabel = stringResource(Res.string.delete_account_password)
-    )
+    if (uiState is MySpaceUiState.Loaded && uiState.isOwner && dialog != null) {
+        DeleteSpaceConfirmation(uiState, dialog, onPasswordChanged, onConfirm, onDismiss)
+    }
 }
 
 /** The owner's password, and what goes with the space; the space is deleted at once and for good. */

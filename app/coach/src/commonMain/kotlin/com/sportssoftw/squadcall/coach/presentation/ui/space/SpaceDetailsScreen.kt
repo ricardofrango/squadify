@@ -5,63 +5,52 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import squadcall.app.coach.generated.resources.wizard_summary_teams
-import squadcall.app.coach.generated.resources.wizard_summary_age_groups
-import squadcall.app.coach.generated.resources.space_details_ok
-import squadcall.app.coach.generated.resources.space_details_import_age_groups
-import squadcall.app.coach.generated.resources.space_details_new
-import squadcall.app.coach.generated.resources.space_details_created_no_crest
-import squadcall.app.coach.generated.resources.space_details_created
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sportssoftw.squadcall.model.AgeGroup
@@ -69,87 +58,72 @@ import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.ClubStatus
 import com.sportssoftw.squadcall.model.SpaceAgeGroup
 import com.sportssoftw.squadcall.model.SpaceDetails
-import com.sportssoftw.squadcall.model.SpaceNextMatch
 import com.sportssoftw.squadcall.model.SpacePlan
 import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
+import com.sportssoftw.squadcall.presentation.ui.components.LocalPlans
 import com.sportssoftw.squadcall.presentation.ui.components.PrimaryFab
-import com.sportssoftw.squadcall.presentation.ui.components.AgeGroupsNotInPlanNotice
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
-import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallMark
 import com.sportssoftw.squadcall.presentation.ui.components.displayName
-import com.sportssoftw.squadcall.presentation.ui.components.readableWidth
+import com.sportssoftw.squadcall.presentation.ui.components.isWide
+import com.sportssoftw.squadcall.presentation.ui.components.previewPlans
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentsBrowser
-import com.sportssoftw.squadcall.presentation.ui.theme.AlertRed
-import com.sportssoftw.squadcall.presentation.ui.theme.Amber
-import com.sportssoftw.squadcall.presentation.ui.theme.AmberText
-import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.ClubChrome
-import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
-import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
+import com.sportssoftw.squadcall.presentation.ui.theme.SectionBorderColor
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import squadcall.app.coach.generated.resources.Res
-import squadcall.app.coach.generated.resources.coach_home_locked
+import squadcall.app.coach.generated.resources.coach_home_my_space
 import squadcall.app.coach.generated.resources.msg_space_details_failed
-import squadcall.app.coach.generated.resources.space_details_add_age_groups
-import squadcall.app.coach.generated.resources.space_details_born
-import squadcall.app.coach.generated.resources.space_details_count
-import squadcall.app.coach.generated.resources.space_details_edit
-import squadcall.app.coach.generated.resources.space_details_empty_body
-import squadcall.app.coach.generated.resources.space_details_empty_title
 import squadcall.app.coach.generated.resources.space_details_new_opponent
-import squadcall.app.coach.generated.resources.space_details_next_game
-import squadcall.app.coach.generated.resources.space_details_owned_by
-import squadcall.app.coach.generated.resources.space_details_staff
-import squadcall.app.coach.generated.resources.space_details_staff_note
-import squadcall.app.coach.generated.resources.space_details_tab_age_groups
 import squadcall.app.coach.generated.resources.space_details_tab_opponents
-import squadcall.app.shared.generated.resources.ic_add
+import squadcall.app.coach.generated.resources.space_details_tab_settings
 import squadcall.app.shared.generated.resources.ic_back
 import squadcall.app.shared.generated.resources.ic_calendar
-import squadcall.app.shared.generated.resources.ic_edit
 import squadcall.app.shared.generated.resources.label_back
 import kotlin.time.Instant
 import squadcall.app.shared.generated.resources.Res as SharedRes
 
 /**
- * One space's details (the coach app; design "Detalhes do espaço"): the space's crest, name, season and plan,
- * and two tabs. "Escalões": its age groups (all of them for the owner, their own for staff), by club and
- * age, each with its crest, birth years, teams and next game; the owner adds more. "Adversários": the
- * space's one opponents list, for every age group. The owner edits the space (its name and image) from the
- * pencil. Staff see whose space it is and only their age groups.
+ * "O meu espaço" (the coach app, the owner's; design "7 · O meu espaço"): the space's crest, name, season and plan,
+ * and two tabs. "Adversários": the space's one opponents list, for every age group. "Definições": the space's name and
+ * sport (read-only), its Plan card, its age groups ("Escalões deste espaço": open, or ⋮ › Editar), the import from the
+ * clubs app, and deleting the space ([SpaceSettings]). On a wide window both side by side, with no tabs.
  */
 @Composable
 fun SpaceDetailsScreen(
     spaceId: String,
     onNavigateBack: () -> Unit,
     onOpenAgeGroup: (ageGroupId: String) -> Unit,
-    onAddAgeGroups: (space: Club) -> Unit,
-    onEditSpace: () -> Unit,
+    onEditAgeGroup: (ageGroupId: String) -> Unit,
     onOpenOpponent: (opponentId: String) -> Unit,
     onCreateOpponent: (name: String) -> Unit,
+    onSeePlans: () -> Unit,
+    onSpaceDeleted: () -> Unit,
     // Set when a screen opened from here changed something: reload.
     refresh: Boolean = false,
     onRefreshed: () -> Unit = {},
-    // The age groups the wizard just created, marked new, with a message saying so once.
-    newAgeGroupIds: List<String> = emptyList(),
-    newTeams: Int = 0,
-    crestSaved: Boolean = true,
-    viewModel: SpaceDetailsViewModel = koinViewModel()
+    viewModel: SpaceDetailsViewModel = koinViewModel(),
+    // Definições' plan card (this season's age groups, as `/spaces` counts them) and deleting the space.
+    settingsViewModel: MySpaceViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-    LaunchedEffect(spaceId) { viewModel.load(spaceId) }
-    // Copying an age group from the clubs app (TECHNICAL_DECISIONS §81): shown to the owner when it's available. Adding
-    // age groups asks the coach server for room first too.
+    val settings by settingsViewModel.state.collectAsStateWithLifecycle()
+    val settingsRefreshing by settingsViewModel.isRefreshing.collectAsStateWithLifecycle()
+    val deleteDialog by settingsViewModel.deleteDialog.collectAsStateWithLifecycle()
+    LaunchedEffect(spaceId) {
+        viewModel.load(spaceId)
+        settingsViewModel.open(spaceId)
+    }
+    LaunchedEffect(settingsViewModel) { settingsViewModel.spaceDeleted.collect { onSpaceDeleted() } }
+    // Copying an age group from the clubs app (TECHNICAL_DECISIONS §81): offered to the owner when it's available.
     val import = rememberAgeGroupImport()
     val snackbar = remember { SnackbarHostState() }
     AgeGroupImportMessages(import, snackbar)
@@ -157,36 +131,58 @@ fun SpaceDetailsScreen(
         if (refresh) {
             onRefreshed()
             viewModel.load(spaceId, force = true)
+            settingsViewModel.reloadKeepingContent()
         }
     }
+    val details = (state as? SpaceDetailsUiState.Loaded)?.details
     SpaceDetailsContent(
         state = state,
         spaceId = spaceId,
         onNavigateBack = onNavigateBack,
         onRetry = { viewModel.load(spaceId, force = true) },
-        isRefreshing = isRefreshing,
-        onRefresh = viewModel::refreshContent,
-        onOpenAgeGroup = onOpenAgeGroup,
-        onAddAgeGroups = { space -> import.askRoom(spaceId) { onAddAgeGroups(space) } },
-        onEditSpace = onEditSpace,
         opponents = { OpponentsBrowser(spaceId, onOpponentClick = { onOpenOpponent(it.id) }, onCreateOpponent = onCreateOpponent, refresh = refresh) },
         onCreateOpponent = { onCreateOpponent("") },
-        onImport = if (import.available) ({ import.start(spaceId) }) else null,
-        snackbar = snackbar,
-        newAgeGroupIds = newAgeGroupIds,
-        createdMessage = if (newAgeGroupIds.isEmpty()) null else stringResource(
-            if (crestSaved) Res.string.space_details_created else Res.string.space_details_created_no_crest,
-            pluralStringResource(Res.plurals.wizard_summary_age_groups, newAgeGroupIds.size, newAgeGroupIds.size),
-            pluralStringResource(Res.plurals.wizard_summary_teams, newTeams, newTeams)
-        )
+        settings = { modifier ->
+            // Pull down to read the space again (the server, not the cache: TECHNICAL_DECISIONS §83).
+            PullToRefreshBox(
+                isRefreshing = isRefreshing || settingsRefreshing,
+                onRefresh = {
+                    viewModel.refreshContent()
+                    settingsViewModel.refreshContent()
+                },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                SettingsPane(
+                    settings,
+                    ageGroups = (state as? SpaceDetailsUiState.Loaded)?.ageGroups.orEmpty(),
+                    modifier = modifier,
+                    onRetry = settingsViewModel::load,
+                    onSeePlans = onSeePlans,
+                    onDeleteSpace = settingsViewModel::onDeleteSpaceOpened,
+                    onOpenAgeGroup = onOpenAgeGroup,
+                    onEditAgeGroup = onEditAgeGroup,
+                    onImport = if (import.available && details?.isOwner == true) ({ import.start(spaceId) }) else null
+                )
+            }
+        },
+        snackbar = snackbar
     )
-    val details = (state as? SpaceDetailsUiState.Loaded)?.details
+    DeleteSpaceDialogs(
+        settings,
+        deleteDialog,
+        onPasswordChanged = settingsViewModel::onDeletePasswordChanged,
+        onConfirm = settingsViewModel::onDeleteSpaceConfirmed,
+        onDismiss = settingsViewModel::onDeleteSpaceDismissed
+    )
     AgeGroupImportDialogs(
         import,
         spaceId = spaceId,
         sport = details?.space?.sport ?: SportType.FOOTBALL,
         plan = details?.plan,
-        onImported = { viewModel.load(spaceId, force = true) }
+        onImported = {
+            viewModel.load(spaceId, force = true)
+            settingsViewModel.reloadKeepingContent()
+        }
     )
 }
 
@@ -196,72 +192,83 @@ private fun SpaceDetailsContent(
     spaceId: String,
     onNavigateBack: () -> Unit,
     onRetry: () -> Unit,
-    onOpenAgeGroup: (String) -> Unit,
-    onAddAgeGroups: (Club) -> Unit,
-    onEditSpace: () -> Unit,
     opponents: @Composable () -> Unit,
     onCreateOpponent: () -> Unit,
-    newAgeGroupIds: List<String> = emptyList(),
-    createdMessage: String? = null,
-    onImport: (() -> Unit)? = null,
+    // Definições, given the room to leave at its bottom.
+    settings: @Composable (Modifier) -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
-    isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {}
+    initialTab: Int = OPPONENTS_TAB
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    // Once, not again after a rotation.
-    var announced by rememberSaveable { mutableStateOf(false) }
-    val ok = stringResource(Res.string.space_details_ok)
-    LaunchedEffect(createdMessage) {
-        if (createdMessage != null && !announced) {
-            announced = true
-            snackbar.showSnackbar(createdMessage, actionLabel = ok, duration = SnackbarDuration.Long)
-        }
-    }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     val loaded = state as? SpaceDetailsUiState.Loaded
-    val isOwner = loaded?.details?.isOwner == true
-    Scaffold(
-        contentWindowInsets = ScreenWindowInsets,
-        containerColor = ScreenBackground,
-        topBar = { SpaceHeader(loaded?.details, tab, onSelectTab = { tab = it }, onNavigateBack = onNavigateBack, onEditSpace = onEditSpace) },
-        bottomBar = { AdBanner(spaceId = spaceId, alone = true) },
-        snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            // The owner adds age groups, and opponents; staff open what's there.
-            if (loaded != null && isOwner) {
-                val (label, action) = if (tab == 0) {
-                    stringResource(Res.string.space_details_add_age_groups) to { onAddAgeGroups(loaded.details.space) }
-                } else {
-                    stringResource(Res.string.space_details_new_opponent) to onCreateOpponent
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Wide: the opponents and the settings side by side, no tabs.
+        val wide = isWide
+        Scaffold(
+            contentWindowInsets = ScreenWindowInsets,
+            containerColor = ScreenBackground,
+            topBar = { SpaceHeader(loaded?.details, tab = tab.takeUnless { wide }, onSelectTab = { tab = it }, onNavigateBack = onNavigateBack) },
+            bottomBar = { AdBanner(spaceId = spaceId, alone = true) },
+            snackbarHost = { SnackbarHost(snackbar) },
+            floatingActionButton = {
+                if (loaded != null && (wide || tab == OPPONENTS_TAB)) {
+                    PrimaryFab(stringResource(Res.string.space_details_new_opponent), onClick = onCreateOpponent)
                 }
-                PrimaryFab(label, onClick = action)
             }
-        }
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            when (state) {
-                SpaceDetailsUiState.Loading -> Unit
-                SpaceDetailsUiState.Failed -> ErrorScreen(title = stringResource(Res.string.msg_space_details_failed), body = null, onRetry = onRetry, modifier = Modifier.fillMaxSize())
-                is SpaceDetailsUiState.Loaded -> if (tab == 0) {
-                    // Pull down to read the space again (the server, not the cache: TECHNICAL_DECISIONS §83).
-                    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
-                        AgeGroupList(state, newAgeGroupIds, onOpenAgeGroup, onImport)
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when {
+                    state == SpaceDetailsUiState.Failed -> ErrorScreen(title = stringResource(Res.string.msg_space_details_failed), body = null, onRetry = onRetry, modifier = Modifier.fillMaxSize())
+                    loaded == null -> Unit
+                    wide -> Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f).fillMaxHeight()) { opponents() }
+                        VerticalDivider(color = SectionBorderColor)
+                        // Room under Definições for the opponents' floating button.
+                        Box(Modifier.weight(1f).fillMaxHeight()) { settings(Modifier.padding(bottom = 80.dp)) }
                     }
-                } else {
-                    opponents()
+                    tab == OPPONENTS_TAB -> opponents()
+                    else -> settings(Modifier)
                 }
             }
         }
     }
 }
 
+private const val OPPONENTS_TAB = 0
+private const val SETTINGS_TAB = 1
+
+/**
+ * Definições, from [state] (the space and its plan, `/spaces`) and [ageGroups] (the space's details): a spinner until
+ * the space is in, its error with Retry, then [SpaceSettings] with "Escalões deste espaço" in it.
+ */
+@Composable
+private fun SettingsPane(
+    state: MySpaceUiState,
+    ageGroups: List<SpaceAgeGroup>,
+    onRetry: () -> Unit,
+    onSeePlans: () -> Unit,
+    onDeleteSpace: () -> Unit,
+    onOpenAgeGroup: (String) -> Unit,
+    onEditAgeGroup: (String) -> Unit,
+    onImport: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    when (state) {
+        MySpaceUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PitchGreen) }
+        MySpaceUiState.Failed -> ErrorScreen(title = stringResource(Res.string.msg_space_details_failed), body = null, onRetry = onRetry, modifier = Modifier.fillMaxSize())
+        is MySpaceUiState.Loaded -> SpaceSettings(state, onSeePlans = onSeePlans, onDeleteSpace = onDeleteSpace, modifier = modifier) {
+            SpaceSettingsAgeGroups(ageGroups, onOpenAgeGroup, onEditAgeGroup, onSeePlans, onImport)
+        }
+    }
+}
+
+/** The bar: back and "O meu espaço", the space's crest, name, season and plan, then the tabs unless [tab] is null (wide). */
 @Composable
 private fun SpaceHeader(
     details: SpaceDetails?,
-    tab: Int,
+    tab: Int?,
     onSelectTab: (Int) -> Unit,
-    onNavigateBack: () -> Unit,
-    onEditSpace: (() -> Unit)?
+    onNavigateBack: () -> Unit
 ) {
     Column(
         Modifier.fillMaxWidth().background(ClubChrome)
@@ -271,12 +278,11 @@ private fun SpaceHeader(
             IconButton(onClick = onNavigateBack) {
                 Icon(painterResource(SharedRes.drawable.ic_back), stringResource(SharedRes.string.label_back), tint = Color.White)
             }
-            Spacer(Modifier.weight(1f))
-            if (onEditSpace != null) {
-                IconButton(onClick = onEditSpace) {
-                    Icon(painterResource(SharedRes.drawable.ic_edit), stringResource(Res.string.space_details_edit), tint = Color.White)
-                }
-            }
+            Text(
+                stringResource(Res.string.coach_home_my_space),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = Color.White
+            )
         }
         if (details != null) {
             Row(
@@ -295,33 +301,28 @@ private fun SpaceHeader(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         details.seasonName?.let { SeasonChip(it) }
-                        if (details.isOwner) {
-                            Badge(details.plan.displayName(), PitchGreen)
-                        } else {
-                            Badge(stringResource(Res.string.space_details_staff), Color.White.copy(alpha = 0.2f))
-                            details.ownerName?.let {
-                                Text(stringResource(Res.string.space_details_owned_by, it), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
+                        if (details.isOwner) Badge(details.plan.displayName(), PitchGreen)
                     }
                 }
             }
         }
-        PrimaryTabRow(
-            selectedTabIndex = tab,
-            containerColor = ClubChrome,
-            contentColor = Color.White,
-            indicator = { TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(tab), width = 64.dp, color = PitchGreen) },
-            divider = {}
-        ) {
-            listOf(Res.string.space_details_tab_age_groups, Res.string.space_details_tab_opponents).forEachIndexed { index, label ->
-                Tab(
-                    selected = tab == index,
-                    onClick = { onSelectTab(index) },
-                    selectedContentColor = Color.White,
-                    unselectedContentColor = Color.White.copy(alpha = 0.6f),
-                    text = { Text(stringResource(label), fontWeight = if (tab == index) FontWeight.Bold else FontWeight.Normal) }
-                )
+        if (tab != null) {
+            PrimaryTabRow(
+                selectedTabIndex = tab,
+                containerColor = ClubChrome,
+                contentColor = Color.White,
+                indicator = { TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(tab), width = 64.dp, color = PitchGreen) },
+                divider = {}
+            ) {
+                listOf(OPPONENTS_TAB to Res.string.space_details_tab_opponents, SETTINGS_TAB to Res.string.space_details_tab_settings).forEach { (index, label) ->
+                    Tab(
+                        selected = tab == index,
+                        onClick = { onSelectTab(index) },
+                        selectedContentColor = Color.White,
+                        unselectedContentColor = Color.White.copy(alpha = 0.6f),
+                        text = { Text(stringResource(label), fontWeight = if (tab == index) FontWeight.Bold else FontWeight.Normal) }
+                    )
+                }
             }
         }
     }
@@ -329,7 +330,7 @@ private fun SpaceHeader(
 
 /** The space's image, or the Squadcall mark on green until it has one. */
 @Composable
-fun SpaceCrest(space: Club, size: androidx.compose.ui.unit.Dp) {
+fun SpaceCrest(space: Club, size: Dp) {
     if (space.logoUrl != null) {
         SpaceLogo(space, size)
     } else {
@@ -364,168 +365,63 @@ private fun Badge(text: String, background: Color) {
     )
 }
 
-@Composable
-private fun AgeGroupList(
-    state: SpaceDetailsUiState.Loaded,
-    newAgeGroupIds: List<String>,
-    onOpenAgeGroup: (String) -> Unit,
-    onImport: (() -> Unit)? = null
-) {
-    val details = state.details
-    if (state.ageGroups.isEmpty()) {
-        // The box, and the import under it: the floating button adds age groups.
-        Column(Modifier.fillMaxSize()) {
-            EmptyAgeGroups()
-            if (details.isOwner && onImport != null) ImportAgeGroupsButton(onImport)
-        }
-        return
-    }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().readableWidth(),
-        // Room at the bottom for the floating button.
-        contentPadding = PaddingValues(start = ScreenPadding.Horizontal, end = ScreenPadding.Horizontal, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        if (!details.isOwner) {
-            item(key = "staff-note") { Note(stringResource(Res.string.space_details_staff_note)) }
-        }
-        // The owner's plan has no room for more age groups this season.
-        if (details.isOwner && !details.canAddAgeGroups) {
-            item(key = "plan-full") { AgeGroupsNotInPlanNotice(details.plan) }
-        }
-        if (details.isOwner && onImport != null) item(key = "import") { ImportAgeGroupsButton(onImport) }
-        item(key = "count") {
-            Text(
-                pluralStringResource(Res.plurals.space_details_count, state.ageGroups.size, state.ageGroups.size),
-                style = MaterialTheme.typography.bodySmall,
-                color = CarbonGray.copy(alpha = 0.7f)
-            )
-        }
-        items(state.ageGroups, key = { it.ageGroup.id }) { row ->
-            AgeGroupCard(row, details.plan, isNew = row.ageGroup.id in newAgeGroupIds, onClick = { onOpenAgeGroup(row.ageGroup.id) }.takeUnless { row.locked })
-        }
-    }
-}
-
-@Composable
-private fun AgeGroupCard(row: SpaceAgeGroup, plan: SpacePlan, isNew: Boolean, onClick: (() -> Unit)?) {
-    val modifier = when {
-        row.locked -> Modifier.alpha(0.6f)
-        isNew -> Modifier.border(BorderStroke(1.5.dp, PitchGreen), RoundedCornerShape(16.dp))
-        else -> Modifier
-    }
-    SectionCard(onClick = onClick, contentPadding = PaddingValues(0.dp), modifier = modifier) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            AgeGroupCrest(row.ageGroup, size = 40.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.ageGroup.name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (isNew) {
-                        Spacer(Modifier.width(6.dp))
-                        Badge(stringResource(Res.string.space_details_new), PitchGreen)
-                    }
-                }
-                Text(stringResource(Res.string.space_details_born, bornYears(row.ageGroup)), style = MaterialTheme.typography.bodySmall, color = CarbonGray.copy(alpha = 0.7f))
-                Text(teamsLine(row.teams), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon)
-                if (row.locked) {
-                    Text(stringResource(Res.string.coach_home_locked, plan.displayName()), style = MaterialTheme.typography.bodySmall, color = AlertRed)
-                }
-            }
-            Text("›", style = MaterialTheme.typography.titleLarge, color = CarbonGray.copy(alpha = 0.4f))
-        }
-        row.nextMatch?.let { match ->
-            HorizontalDivider(color = CarbonGray.copy(alpha = 0.08f))
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(SharedRes.drawable.ic_calendar), contentDescription = null, tint = PitchGreen, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    stringResource(Res.string.space_details_next_game, nextGameDate(match), match.opponentName),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = PitchGreen,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun Note(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = CarbonGray.copy(alpha = 0.75f))
-}
-
-@Composable
-private fun ImportAgeGroupsButton(onImport: () -> Unit) {
-    TextButton(onClick = onImport, modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding.Horizontal)) {
-        Text(stringResource(Res.string.space_details_import_age_groups), color = PitchGreen, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun EmptyAgeGroups() {
-    Box(Modifier.fillMaxWidth().padding(ScreenPadding.Horizontal), contentAlignment = Alignment.TopCenter) {
-        SectionCard(modifier = Modifier.widthIn(max = 480.dp).padding(top = 12.dp)) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(PitchGreen.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-                    SquadcallMark(size = 44.dp, onTile = false)
-                }
-                Text(stringResource(Res.string.space_details_empty_title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon)
-                Text(stringResource(Res.string.space_details_empty_body), style = MaterialTheme.typography.bodySmall, color = CarbonGray.copy(alpha = 0.75f))
-            }
-        }
-    }
-}
-
 private val previewSpace = Club(id = "space-1", name = "Espaço de Ana Silva", status = ClubStatus.ACTIVE, createdAt = Instant.fromEpochMilliseconds(0), sport = SportType.FOOTBALL)
 
-private fun previewAgeGroup(id: String, name: String, year: Int, teams: List<String>, next: Boolean = false) = SpaceAgeGroup(
+private fun previewAgeGroup(id: String, name: String, year: Int) = SpaceAgeGroup(
     AgeGroup(id = id, clubId = "space-1", name = name, seasonId = "s1", startYear = year, endYear = year, teamSize = 7),
-    teams,
-    nextMatch = if (next) SpaceNextMatch("m1", Instant.parse("2026-11-14T10:00:00Z"), "Alverca") else null
+    teams = listOf("A")
 )
 
 private val previewDetails = SpaceDetails(
     space = previewSpace, isOwner = true, plan = SpacePlan("PRO"), seasonName = "26/27",
     ageGroups = listOf(
-        previewAgeGroup("1", "CF Santa Iria - Sub 9", 2018, listOf("A"), next = true),
-        previewAgeGroup("2", "Povoense - Sub 12", 2015, listOf("A", "B"), next = true),
-        previewAgeGroup("3", "Povoense - Sub 13", 2014, listOf("A"))
+        previewAgeGroup("1", "CF Santa Iria - Sub 9", 2018),
+        previewAgeGroup("2", "Povoense - Sub 12", 2015),
+        previewAgeGroup("3", "Povoense - Sub 13", 2014)
     )
 )
+
+@Composable
+private fun SpaceDetailsPreviewContent(initialTab: Int = OPPONENTS_TAB) {
+    SquadcallTheme {
+        CompositionLocalProvider(LocalPlans provides previewPlans) {
+            val loaded = SpaceDetailsUiState.Loaded(previewDetails)
+            SpaceDetailsContent(
+                loaded, "space-1", onNavigateBack = {}, onRetry = {}, opponents = {}, onCreateOpponent = {},
+                initialTab = initialTab,
+                settings = { modifier ->
+                    SettingsPane(
+                        MySpaceUiState.Loaded(previewSpace, SpacePlan("PRO"), ageGroupsThisSeason = 3, ageGroupCount = 3),
+                        loaded.ageGroups, onRetry = {}, onSeePlans = {}, onDeleteSpace = {}, onOpenAgeGroup = {}, onEditAgeGroup = {}, onImport = {}, modifier = modifier
+                    )
+                }
+            )
+        }
+    }
+}
 
 @Preview
 @Composable
 private fun SpaceDetailsPreview() {
-    SquadcallTheme {
-        SpaceDetailsContent(SpaceDetailsUiState.Loaded(previewDetails), "space-1", {}, {}, {}, {}, {}, opponents = {}, onCreateOpponent = {})
-    }
+    SpaceDetailsPreviewContent()
 }
 
 @Preview
 @Composable
-private fun SpaceDetailsStaffPreview() {
-    SquadcallTheme {
-        SpaceDetailsContent(
-            SpaceDetailsUiState.Loaded(previewDetails.copy(isOwner = false, ownerName = "João Pereira", space = previewSpace.copy(name = "Espaço de João Pereira"))),
-            "space-1", {}, {}, {}, {}, {}, opponents = {}, onCreateOpponent = {}
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun SpaceDetailsEmptyPreview() {
-    SquadcallTheme {
-        SpaceDetailsContent(SpaceDetailsUiState.Loaded(previewDetails.copy(ageGroups = emptyList(), plan = SpacePlan("FREE"))), "space-1", {}, {}, {}, {}, {}, opponents = {}, onCreateOpponent = {})
-    }
+private fun SpaceDetailsSettingsPreview() {
+    SpaceDetailsPreviewContent(initialTab = SETTINGS_TAB)
 }
 
 @Preview(widthDp = 900, heightDp = 480)
 @Composable
 private fun SpaceDetailsLandscapePreview() {
+    SpaceDetailsPreviewContent()
+}
+
+@Preview
+@Composable
+private fun SpaceDetailsFailedPreview() {
     SquadcallTheme {
-        SpaceDetailsContent(SpaceDetailsUiState.Loaded(previewDetails), "space-1", {}, {}, {}, {}, {}, opponents = {}, onCreateOpponent = {})
+        SpaceDetailsContent(SpaceDetailsUiState.Failed, "space-1", onNavigateBack = {}, onRetry = {}, opponents = {}, onCreateOpponent = {}, settings = {})
     }
 }
