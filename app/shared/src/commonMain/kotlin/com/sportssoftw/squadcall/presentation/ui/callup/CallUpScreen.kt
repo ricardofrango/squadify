@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
@@ -362,7 +363,7 @@ private fun CallUpTable(
                 Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Color(0xFF757575), modifier = Modifier.size(16.dp))
             }
             HeaderCell(stringResource(Res.string.cu_player), CallUpColumn.NAME, state.order, onColumnTapped, Modifier.weight(1f))
-            HeaderCell(stringResource(Res.string.fs_col_position), CallUpColumn.POSITION, state.order, onColumnTapped, Modifier.width(positionColumnWidth(wide)))
+            HeaderCell(stringResource(Res.string.fs_col_position), CallUpColumn.POSITION, state.order, onColumnTapped, Modifier.width(positionColumnWidth(wide)), centred = true)
             if (state.showRankings) {
                 HeaderCell(
                     stringResource(Res.string.cu_ranking), CallUpColumn.RANKING, state.order, onColumnTapped,
@@ -453,6 +454,7 @@ private fun PlayerRow(row: CallUpTableRow, checked: Boolean, showRanking: Boolea
             color = if (player.position == null) StatsSecondaryText else SecondaryCellText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
             modifier = Modifier.width(positionColumnWidth(wide))
         )
         if (showRanking) {
