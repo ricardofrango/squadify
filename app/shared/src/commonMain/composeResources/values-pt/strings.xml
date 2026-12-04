@@ -1581,7 +1581,6 @@
     <string name="md_tl_step">%1$d de %2$d</string>
     <string name="md_tl_slider">Momento do jogo</string>
     <string name="label_vs">vs</string>
-    <string name="btn_save_lineup">Guardar</string>
     <string name="lm_comes_in_for">Entra para o lugar de</string>
     <string name="btn_leave">Sair</string>
     <string name="lm_own_goal_mark">(p.b.)</string>
@@ -1709,4 +1708,17 @@
     <string name="cu_close_title">Fechar convocatória?</string>
     <string name="cu_starter_leaving_one">%1$s está na equipa inicial. Ao sair da convocatória, a posição fica vazia.</string>
     <string name="cu_starter_leaving_many">%1$d jogadores estão na equipa inicial. Ao saírem da convocatória, as posições ficam vazias.</string>
+    <string name="st_title">Equipa inicial</string>
+    <string name="st_editing">A editar</string>
+    <string name="st_saved">Guardada</string>
+    <string name="st_formation">Formação</string>
+    <string name="st_format">Futebol de %1$d</string>
+    <string name="st_bench">Suplentes · %1$d</string>
+    <string name="st_positions_left">Faltam %1$d posições</string>
+    <string name="st_positions_left_one">Falta 1 posição</string>
+    <string name="st_all_filled">Todas as posições preenchidas</string>
+    <string name="st_save">Guardar equipa inicial</string>
+    <string name="st_edit">Editar</string>
+    <string name="st_half_length">Duração da parte</string>
+    <string name="st_game_length">Duração do jogo</string>
 </resources>

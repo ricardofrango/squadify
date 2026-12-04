@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -30,7 +31,8 @@ import org.jetbrains.compose.resources.painterResource
  * The app's standard secondary action, beside or under a [PrimaryLoadingButton]: the same height (58dp)
  * and shape, outlined in `PitchGreen` on the screen's background, with a readable label (the green's,
  * or [DeepCarbon] when [neutral], e.g. Back next to Next) and an optional [icon] before it. Full width
- * unless [modifier] says otherwise (e.g. a `weight` in a row).
+ * unless [modifier] says otherwise (e.g. a `weight` in a row). [color] takes the green's place, label and
+ * border, at full strength: on a dark screen the 35% green border doesn't read (the starting team's Edit).
  */
 @Composable
 fun SecondaryButton(
@@ -39,16 +41,19 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: DrawableResource? = null,
-    neutral: Boolean = false
+    neutral: Boolean = false,
+    color: Color? = null
 ) {
-    val color = if (neutral) DeepCarbon else PitchGreen
+    val content = color ?: if (neutral) DeepCarbon else PitchGreen
+    val border = color?.copy(alpha = if (enabled) 1f else 0.4f)
+        ?: (if (neutral) DeepCarbon else PitchGreen).copy(alpha = if (enabled) 0.35f else 0.15f)
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(58.dp),
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.5.dp, (if (neutral) DeepCarbon else PitchGreen).copy(alpha = if (enabled) 0.35f else 0.15f)),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = color, disabledContentColor = color.copy(alpha = 0.4f))
+        border = BorderStroke(1.5.dp, border),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = content, disabledContentColor = content.copy(alpha = 0.4f))
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
