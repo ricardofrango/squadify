@@ -125,6 +125,13 @@ class AppNavigator internal constructor(entries: List<AppBackStackEntry>) {
         return true
     }
 
+    /** Back to the first screen (the app's home), the same entry kept. False when it's already the only one. */
+    fun popToRoot(): Boolean {
+        if (backStack.size <= 1) return false
+        replaceAll(listOf(backStack.first()))
+        return true
+    }
+
     /** Back to the topmost screen of type [T] (popped too when [inclusive]). False when there's none. */
     inline fun <reified T : Screen> popBackStack(inclusive: Boolean): Boolean = popBackStackTo({ it is T }, inclusive)
 

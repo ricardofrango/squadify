@@ -253,9 +253,10 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
                 navigator.navigate(if (edit) Screen.EditWeekPlan(ageGroupId, monday.toString()) else Screen.WeekPlan(ageGroupId, monday.toString()))
             },
             refreshOnReturn = structureChanged,
-            // The coach app's staff left it: back to what listed it (the coach's Home), which reloads without it.
+            // The coach app's staff left it: back to the root (the coach's Home, under every coach back stack), which
+            // reloads without it. Whatever is between was about this age group, now closed to them. Never in the clubs app.
             onLeftAgeGroup = {
-                if (!navigator.popBackStack<Screen.AgeGroupDetails>(inclusive = true)) navigator.popBackStack()
+                navigator.popToRoot()
                 navigator.setIfAlive(navigator.currentBackStackEntry, KEY_CLUB_STRUCTURE_CHANGED, true)
             }
         )
