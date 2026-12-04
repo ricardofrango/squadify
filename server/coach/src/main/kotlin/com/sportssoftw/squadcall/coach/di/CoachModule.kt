@@ -28,6 +28,7 @@ import com.sportssoftw.squadcall.coach.domain.PlanRequestMailer
 import com.sportssoftw.squadcall.coach.domain.RequestPlanUseCase
 import com.sportssoftw.squadcall.coach.domain.DeleteAccountUseCase
 import com.sportssoftw.squadcall.coach.domain.DeleteSpaceUseCase
+import com.sportssoftw.squadcall.coach.domain.LeaveAgeGroupUseCase
 import com.sportssoftw.squadcall.coach.domain.LeaveSpaceUseCase
 import com.sportssoftw.squadcall.coach.data.ExposedSpaceMembershipRepository
 import com.sportssoftw.squadcall.coach.data.SpaceMembershipRepository
@@ -267,6 +268,7 @@ val coachModule = module {
     factory { DeleteSpaceUseCase(get(), get(), get(), get(), get()) }
     single<SpaceMembershipRepository> { ExposedSpaceMembershipRepository() }
     factory { LeaveSpaceUseCase(get(), get(), get()) }
+    factory { LeaveAgeGroupUseCase(get(), get(), get()) }
 
     // Who may do what: the space's owner everywhere, its staff in their age groups.
     // Plans (REQUIREMENTS §5c): what each space's plan allows and locks, and the admin who sets them.
@@ -278,7 +280,7 @@ val coachModule = module {
     factory<AccessPolicy> { CoachAccessPolicy(get(), get(), get(), get(), get()) }
     factory { CoachSeasons(get()) }
     factory { SetUpSpaceUseCase(get(), get(), get(), get(), get()) }
-    factory { GetSpacesUseCase(get(), get(), get(), get(), get(), get()) }
+    factory { GetSpacesUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { GetSpaceDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { AddAgeGroupsUseCase(get(), get(), get(), get(), get(), get()) }
     // How plans change: at once locally; deployed, in the store once it can check purchases, else by request.

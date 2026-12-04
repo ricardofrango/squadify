@@ -19,6 +19,8 @@ interface AgeGroupRepository {
     suspend fun addStaffToAgeGroup(ageGroupId: String, request: AddStaffToAgeGroupRequest)
     // The coach server only, for now (TECHNICAL_DECISIONS §72): the owner takes someone off the age group.
     suspend fun removeStaffFromAgeGroup(ageGroupId: String, userId: String)
+    /** The coach server only: a staff member leaves this one age group, with their current password. */
+    suspend fun leaveAgeGroup(ageGroupId: String, currentPassword: String)
     /** Uploads or replaces the age group's crest (the coach app); returns its path. */
     suspend fun uploadAgeGroupLogo(ageGroupId: String, bytes: ByteArray): String
     /** Removes the age group's crest; it shows initials again. */

@@ -268,6 +268,7 @@ val domainModule = module {
     factory { GetAgeGroupStaffUseCase(get()) }
     factory { AddStaffToAgeGroupUseCase(get()) }
     factory { RemoveStaffFromAgeGroupUseCase(get()) }
+    factory { LeaveAgeGroupUseCase(get()) }
     factory { AddClubMembersUseCase(get()) }
     factory { GetClubMembersOverviewUseCase(get()) }
     factory { UpdateClubMemberRoleUseCase(get()) }

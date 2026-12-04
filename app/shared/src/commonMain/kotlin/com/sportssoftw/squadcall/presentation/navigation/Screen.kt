@@ -59,22 +59,10 @@ sealed class Screen {
     @SerialName("join")
     data object JoinWithCode : Screen()
 
-    // A space's edit screen (My club or team): the owner's (the ☰ menu, [spaceId] null) or one they're staff in, where they can leave it.
-    @Serializable
-    @SerialName("my-space")
-    data class MySpace(val spaceId: String? = null) : Screen()
-
-    // The coach app: one space's details, its age groups and opponents (the owner's or one they're staff in).
-    // [newAgeGroupIds]: the ones the wizard just created, shown as new once with how many [newTeams], and
-    // whether every one got its crest ([crestSaved]).
+    // The coach app's "O meu espaço": the owner's space, its opponents and settings (☰ menu).
     @Serializable
     @SerialName("space-details")
-    data class SpaceDetails(
-        val spaceId: String,
-        val newAgeGroupIds: List<String> = emptyList(),
-        val newTeams: Int = 0,
-        val crestSaved: Boolean = true
-    ) : Screen()
+    data class SpaceDetails(val spaceId: String) : Screen()
 
     // The coach app's age-group wizard, into the coach's own space ([spaceId]); null before they have one,
     // which the first age groups make.
@@ -82,8 +70,8 @@ sealed class Screen {
     @SerialName("add-age-groups")
     data class AddAgeGroups(val spaceId: String? = null) : Screen()
 
-    // What each plan has, with the coach's own plan marked, both from the coach server: from My Space's
-    // Plan card and every plan box's See plans (the coach app).
+    // What each plan has, with the coach's own plan marked, both from the coach server: from the Plan card
+    // in "O meu espaço" › Definições and every plan box's See plans (the coach app).
     @Serializable
     @SerialName("plans")
     data object Plans : Screen()

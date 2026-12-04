@@ -915,7 +915,10 @@ data class AgeGroupDetails(
     val canDeleteAgeGroup: Boolean = false,
     // The coach server's: the space's plan when it has no room for more staff on this age group (the box
     // on the Members tab and Invite staff), null while there's room. Always null on the clubs server.
-    val staffFullOnPlan: SpacePlan? = null
+    val staffFullOnPlan: SpacePlan? = null,
+    // The coach server's: the caller has a role on this age group and isn't the space's owner, so they may
+    // leave it. Always false on the clubs server: the clubs app never leaves an age group.
+    val canLeaveAgeGroup: Boolean = false
 )
 
 /**

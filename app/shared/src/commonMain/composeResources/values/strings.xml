@@ -1682,4 +1682,11 @@
     <string name="import_dialog_clash">This club already has %1$s for birth years %2$s this season.</string>
     <string name="btn_import_age_group">Import</string>
     <string name="club_details_import_age_groups">Import an age group from the coach app</string>
+    <!-- Leaving an age group (the coach app's staff): its screen and the coach Home. -->
+    <string name="leave_age_group">Leave this age group</string>
+    <string name="leave_age_group_title">Leave this age group?</string>
+    <string name="leave_age_group_body">You lose access to it. Your account stays, and so do the reports and ratings you wrote, under the owner's name.</string>
+    <string name="msg_leave_age_group_wrong_password">Wrong password.</string>
+    <string name="leave_age_group_password">Your password</string>
+    <string name="msg_leave_age_group_failed">Couldn't leave the age group. Check your connection and try again.</string>
 </resources>

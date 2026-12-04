@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sportssoftw.squadcall.model.Opponent
@@ -186,7 +187,8 @@ private fun OpponentsContent(
  * The opponents to browse without a screen of their own: [OpponentsScreen]'s search and list (BROWSE), for
  * a tab (the coach app's space details). Tapping a row calls [onOpponentClick]; [onCreateOpponent], when
  * given and the server says the user may create, backs the empty states' create buttons. [refresh]: reload,
- * keeping the search, after a screen opened from here changed the opponents.
+ * keeping the search, after a screen opened from here changed the opponents. [listBottomPadding]: the room under
+ * the list's last row, more when a floating button sits over it.
  */
 @Composable
 fun OpponentsBrowser(
@@ -194,6 +196,7 @@ fun OpponentsBrowser(
     onOpponentClick: (Opponent) -> Unit,
     onCreateOpponent: ((name: String) -> Unit)?,
     refresh: Boolean = false,
+    listBottomPadding: Dp = ScreenPadding.Bottom,
     viewModel: OpponentsViewModel = koinViewModel(key = "opponents-browser-$clubId")
 ) {
     val state = viewModel.state.collectSettledState()
@@ -211,7 +214,8 @@ fun OpponentsBrowser(
             onOpponentClick = onOpponentClick,
             onCreateOpponent = create,
             isRefreshing = isRefreshing,
-            onRefresh = viewModel::refreshContent
+            onRefresh = viewModel::refreshContent,
+            listBottomPadding = listBottomPadding
         )
     }
 }
@@ -228,7 +232,8 @@ private fun OpponentsBody(
     onOpponentClick: (Opponent) -> Unit,
     onCreateOpponent: ((name: String) -> Unit)?,
     isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    listBottomPadding: Dp = ScreenPadding.Bottom
 ) {
     // Rows stay readable on a landscape phone or a tablet instead of stretching edge to edge.
     Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
@@ -243,7 +248,8 @@ private fun OpponentsBody(
                     selectMode = selectMode,
                     selectedOpponentId = selectedOpponentId,
                     onOpponentClick = onOpponentClick,
-                    onCreateOpponent = onCreateOpponent
+                    onCreateOpponent = onCreateOpponent,
+                    bottomPadding = listBottomPadding
                 )
             }
         }
@@ -286,7 +292,8 @@ private fun OpponentList(
     selectMode: Boolean,
     selectedOpponentId: String?,
     onOpponentClick: (Opponent) -> Unit,
-    onCreateOpponent: ((name: String) -> Unit)?
+    onCreateOpponent: ((name: String) -> Unit)?,
+    bottomPadding: Dp = ScreenPadding.Bottom
 ) {
     val list = state.list
     val query = state.searched
@@ -311,7 +318,7 @@ private fun OpponentList(
             val groups = groupByLetter(list.opponents)
             val listState = rememberLazyListState()
             LoadMoreEffect(listState, enabled = list.hasMore && !state.loadingMore, onLoadMore = onLoadMore)
-            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = ScreenPadding.Bottom)) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = bottomPadding)) {
                 letterGroups(groups, selectMode, selectedOpponentId, onOpponentClick)
                 loadingMoreItem(state.loadingMore)
             }

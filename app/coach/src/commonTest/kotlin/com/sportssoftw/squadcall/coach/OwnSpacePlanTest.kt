@@ -57,7 +57,6 @@ class OwnSpacePlanTest {
         }
         override suspend fun acceptInvite(code: String): CoachSpace = error("not used")
         override suspend fun deleteSpace(spaceId: String, currentPassword: String): Unit = error("not used")
-        override suspend fun leaveSpace(spaceId: String, currentPassword: String): Unit = error("not used")
     }
 
     // Plans off (PLANS_ENABLED): the spaces load, the plans aren't fetched.

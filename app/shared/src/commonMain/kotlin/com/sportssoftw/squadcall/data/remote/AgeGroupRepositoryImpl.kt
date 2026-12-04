@@ -10,6 +10,7 @@ import com.sportssoftw.squadcall.model.AgeGroupDetails
 import com.sportssoftw.squadcall.model.AgeGroupSeasonRecord
 import com.sportssoftw.squadcall.model.AgeGroupStaffMember
 import com.sportssoftw.squadcall.model.CreateAgeGroupsRequest
+import com.sportssoftw.squadcall.model.LeaveAgeGroupRequest
 import com.sportssoftw.squadcall.model.LogoResponse
 import com.sportssoftw.squadcall.model.UpdateAgeGroupRequest
 import io.ktor.client.*
@@ -54,6 +55,13 @@ class AgeGroupRepositoryImpl(
 
     override suspend fun removeStaffFromAgeGroup(ageGroupId: String, userId: String) {
         httpClient.delete("${appConfig.baseUrl}/age-groups/$ageGroupId/staff/$userId").handleResponse<Unit>()
+    }
+
+    override suspend fun leaveAgeGroup(ageGroupId: String, currentPassword: String) {
+        httpClient.post("${appConfig.baseUrl}/age-groups/$ageGroupId/leave") {
+            contentType(ContentType.Application.Json)
+            setBody(LeaveAgeGroupRequest(currentPassword))
+        }.handleResponse<Unit>()
     }
 
     override suspend fun deleteAgeGroup(ageGroupId: String) {

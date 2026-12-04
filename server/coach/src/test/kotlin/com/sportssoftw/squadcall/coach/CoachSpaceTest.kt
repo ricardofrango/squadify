@@ -11,7 +11,11 @@ import com.sportssoftw.squadcall.model.AddAgeGroupsRequest
 import com.sportssoftw.squadcall.model.AgeGroupDetails
 import com.sportssoftw.squadcall.model.AgeGroupItemRequest
 import com.sportssoftw.squadcall.model.CreateAgeGroupsRequest
+import com.sportssoftw.squadcall.model.CreateMatchRequest
 import com.sportssoftw.squadcall.model.CreateOpponentRequest
+import com.sportssoftw.squadcall.model.MatchType
+import com.sportssoftw.squadcall.model.MatchVenue
+import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.model.CreatePlayer
 import com.sportssoftw.squadcall.model.CreatePlayersRequest
 import com.sportssoftw.squadcall.model.Player
@@ -35,6 +39,7 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 
 // The coach's space end to end, on the coach database: the first setup, the season picked by itself,
 // the structure routes on the coach's policy, and someone from outside the space refused.
@@ -182,5 +187,26 @@ class CoachSpaceTest {
             api.post("/v1/space/age-groups") { json(coach, AddAgeGroupsRequest("Povoense - B", listOf(NewAgeGroup("Sub 13", 2014, 2014)))) }.status
         )
         assertEquals(2, api.get("/v1/spaces/$spaceId") { bearerAuth(coach) }.body<SpaceDetails>().ageGroups.size)
+    }
+
+    @Test
+    fun spacesListEachAgeGroupsTeamsNextGameAndLock() = testApplication {
+        application { module() }
+        val api = jsonClient()
+        val owner = api.signUp()
+        val setup = api.post("/v1/space") {
+            json(owner, SetUpSpaceRequest("Ana's team", SportType.FOOTBALL, AgeGroupItemRequest("Sub-12", 2015, 2015, teamSize = 7), "Sub-12 A"))
+        }.body<SpaceSetup>()
+        val opponent = api.post("/v1/opponents?clubId=${setup.space.id}") { json(owner, CreateOpponentRequest("Loures")) }.body<Opponent>()
+        api.post("/v1/matches") {
+            json(owner, CreateMatchRequest(setup.team.id, opponent.id, dateTime = Clock.System.now() + 3.days, type = MatchType.FRIENDLY, venue = MatchVenue.HOME))
+        }
+
+        val own = api.get("/v1/spaces") { bearerAuth(owner) }.body<List<SpaceAgeGroups>>().single()
+        val item = own.items.single()
+        assertEquals(listOf("Sub-12 A"), item.teams)
+        assertEquals("Loures", item.nextMatch?.opponentName)
+        assertEquals(false, item.locked)
+        assertEquals(own.ageGroups.map { it.id }, own.items.map { it.ageGroup.id })
     }
 }

@@ -3122,9 +3122,9 @@ graph TD
 
 All in one transaction, so a refused setup creates nothing. Being staff in other spaces doesn't count.
 
-`GET /v1/spaces` (`GetSpacesUseCase`) returns every space the coach is in from `ClubRepository.getMemberships`, their own first, each as `SpaceAgeGroups` with `isOwner` and their age groups there: all of their own space's, only the ones with a staff row in the others, the space's `plan` and the ones it locks (`lockedAgeGroupIds`), and for their own space `ageGroupsThisSeason` (its age groups in today's season, from `CoachSeasons.currentOrNull`, which creates none; 0 for staff) and `ageGroupsLeft` (the plan's age groups a season less those, none below 0; null with no limit, and for staff), and `showsAds` (`PlanLimits.showsAds`: Free; the app shows a banner on that space's screens). While plans are off (`PLANS_ENABLED`, §84) every space's `plan` is Pro (`CoachPlans.planOf`) and `showsAds` is true (`CoachPlans.showsAds`: every plan's ads are on until plans are); once on, only Free's. An empty list before they set up or join one.
+`GET /v1/spaces` (`GetSpacesUseCase`) returns every space the coach is in from `ClubRepository.getMemberships`, their own first, each as `SpaceAgeGroups` with `isOwner` and their age groups there: all of their own space's, only the ones with a staff row in the others, the space's `plan` and the ones it locks (`lockedAgeGroupIds`), and for their own space `ageGroupsThisSeason` (its age groups in today's season, from `CoachSeasons.currentOrNull`, which creates none; 0 for staff) and `ageGroupsLeft` (the plan's age groups a season less those, none below 0; null with no limit, and for staff), and `showsAds` (`PlanLimits.showsAds`: Free; the app shows a banner on that space's screens). While plans are off (`PLANS_ENABLED`, §84) every space's `plan` is Pro (`CoachPlans.planOf`) and `showsAds` is true (`CoachPlans.showsAds`: every plan's ads are on until plans are); once on, only Free's. Each space also carries `items` (since Home v2, 2026-12-03): one `SpaceAgeGroup` per entry of `ageGroups`, in the same order, with the age group's active teams' names, its next game and whether it's locked for this coach, built by the same private builder as §13.7, so the coach app's Home is one call. `lockedAgeGroupIds` is the `locked` ones of `items`. An empty list before they set up or join one.
 
-`GET /v1/plans` (`GetPlansUseCase`, in the app's `Accept-Language`, or `?language=`) returns `PlansResponse`: every plan from `PlanLimits`, cheapest first, with its name, features (their lines in Portuguese for "pt", English otherwise) and limits, `currentPlan`, the plan of the space the coach owns (`ClubRepository.getMemberships`, the CLUB_ADMIN one; null without one), `requestedPlan`, the plan its owner asked for (`plan_requests`; null: none), `changeBy` (`INSTANT` locally, `STORE` with Google's service account, else `REQUEST`), while plans are off `currentPlan` is Pro (§84), each paid plan's `storeProducts`, and from the space's entitled store subscriptions `currentPeriod`, `pendingPlan` and `pendingFrom`, with `storeAccountId` (the owner's user id) for the app to tag purchases with. The coach server's `GET /v1/age-groups/{id}/details` is `GetAgeGroupDetailsUseCase` (§4.4b) plus `staffFullOnPlan` (`CoachPlans.staffFullOn`: the space's plan when the age group has no room for more staff, else null).
+`GET /v1/plans` (`GetPlansUseCase`, in the app's `Accept-Language`, or `?language=`) returns `PlansResponse`: every plan from `PlanLimits`, cheapest first, with its name, features (their lines in Portuguese for "pt", English otherwise) and limits, `currentPlan`, the plan of the space the coach owns (`ClubRepository.getMemberships`, the CLUB_ADMIN one; null without one), `requestedPlan`, the plan its owner asked for (`plan_requests`; null: none), `changeBy` (`INSTANT` locally, `STORE` with Google's service account, else `REQUEST`), while plans are off `currentPlan` is Pro (§84), each paid plan's `storeProducts`, and from the space's entitled store subscriptions `currentPeriod`, `pendingPlan` and `pendingFrom`, with `storeAccountId` (the owner's user id) for the app to tag purchases with. The coach server's `GET /v1/age-groups/{id}/details` is `GetAgeGroupDetailsUseCase` (§4.4b) plus `staffFullOnPlan` (`CoachPlans.staffFullOn`: the space's plan when the age group has no room for more staff, else null) and `canLeaveAgeGroup` (a staff member who isn't the space's owner; §13.11).
 
 `POST /v1/plans/request?language=` (`RequestPlanUseCase`), the owner asking for a plan until payments, set at once on a local server:
 
@@ -3254,7 +3254,7 @@ graph TD
     U --> Z(["SpaceDetails: space, isOwner, ownerName, plan, seasonName, ageGroups (SpaceAgeGroup: ageGroup, teams, nextMatch, locked), ageGroupsLeft, canAddAgeGroups, showsAds"])
 ```
 
-The app sorts the age groups by the club each plays for (the name's part before " - ") and then youngest first. Its opponents tab is the shared opponents list (`OpponentsBrowser`, the same search and list as the Opponents screen) for the space.
+Since Home v2 (2026-12-03) the screen is the owner's "O meu espaço" (tabs Adversários and Definições; staff no longer open it), and the age groups' details are built by the same code as `GET /v1/spaces`' `items` (§13.2). The app sorts the age groups by the club each plays for (the name's part before " - ") and then youngest first, in Definições' "Escalões deste espaço". Its opponents tab is the shared opponents list (`OpponentsBrowser`, the same search and list as the Opponents screen) for the space.
 
 ### 13.8 The age-group wizard (`AddAgeGroupsUseCase`, `POST /v1/space/age-groups`)
 
@@ -3285,7 +3285,7 @@ Everything is in one transaction, the new space included: a refusal leaves nothi
 
 ### 13.9 Deleting a space (`DeleteSpaceUseCase`, `POST /v1/spaces/{id}/delete`)
 
-The owner deletes their space from My club or team (2026-11-14), after their password. The account stays, with any other space it's staff in.
+The owner deletes their space from O meu espaço (Definições) (2026-11-14), after their password. The account stays, with any other space it's staff in.
 
 ```mermaid
 graph TD
@@ -3302,7 +3302,7 @@ The same deletion as the account's (`AccountDeletionRepository.deleteSpace`, sha
 
 ### 13.10 Leaving a space (`LeaveSpaceUseCase`, `POST /v1/spaces/{id}/leave`)
 
-A staff member leaves a space from My club or team (2026-11-14). The owner can't leave: they delete the space instead.
+A staff member leaves a space (2026-11-14). The coach app no longer calls it since Home v2 (2026-12-03), which leaves one age group at a time (§13.11); the endpoint stays for older apps. The owner can't leave: they delete the space instead.
 
 ```mermaid
 graph TD
@@ -3317,6 +3317,31 @@ graph TD
 ```
 
 One transaction. Their account, their other spaces, and the reports and ratings they wrote here (which stay under the owner's name) are untouched.
+
+### 13.11 Leaving one age group (`LeaveAgeGroupUseCase`, `POST /v1/age-groups/{ageGroupId}/leave`)
+
+A staff member leaves one age group from its screen in the coach app, "Sair deste escalão" (Home v2, 2026-12-03). The clubs server has no such endpoint: in the clubs app nobody leaves an age group (the admins and coordinators decide who is on each).
+
+```mermaid
+graph TD
+    A["Signed in: the age group's id, and the current password"] --> G{CurrentPasswordGuard}
+    G -- wrong --> W(["400 AUTH_003; the third in a row signs them out, AUTH_004"])
+    G -- right --> N{"Age group exists?"}
+    N -- No --> NF(["404"])
+    N -- Yes --> M{"A member of its space?"}
+    M -- No --> F(["403"])
+    M -- Yes --> O{"The owner (CLUB_ADMIN)?"}
+    O -- Yes --> F
+    O -- No --> S{"A staff row on this age group?"}
+    S -- No --> F
+    S -- Yes --> D["Delete their staff row on this age group (a locked one too)"]
+    D --> L{"Staff on another age group of the space?"}
+    L -- Yes --> Z(["204"])
+    L -- No --> R["Delete their membership in the space"]
+    R --> Z
+```
+
+One transaction. Their account, their other spaces, and the reports and ratings they wrote here are untouched. The age group's screen shows the button only when `AgeGroupDetails.canLeaveAgeGroup` is true: set by the coach server for a staff member who isn't the owner, never by the clubs server. The app then returns to Home, which reloads and no longer lists it.
 
 ---
 

@@ -18,7 +18,6 @@ import com.sportssoftw.squadcall.coach.domain.AddAgeGroupsUseCase
 import com.sportssoftw.squadcall.coach.domain.GetSpaceDetailsUseCase
 import com.sportssoftw.squadcall.coach.domain.CheckAgeGroupRoomUseCase
 import com.sportssoftw.squadcall.coach.domain.DeleteSpaceUseCase
-import com.sportssoftw.squadcall.coach.domain.LeaveSpaceUseCase
 import com.sportssoftw.squadcall.coach.domain.GetSpacesUseCase
 import com.sportssoftw.squadcall.coach.domain.LoadPlansUseCase
 import com.sportssoftw.squadcall.coach.domain.RequestPlanUseCase
@@ -60,7 +59,6 @@ val coachModule = module {
     single { CoachAds(remoteBannerUnitId = { get<FeatureFlagsStore>().flags.value.adBannerUnitIdAndroid }) }
     factory { GetSpacesUseCase(get(), get(), get(), get(), plansEnabled = { get<FeatureFlagsStore>().flags.value.plansEnabled }) }
     factory { DeleteSpaceUseCase(get()) }
-    factory { LeaveSpaceUseCase(get()) }
     factory { GetSpaceDetailsUseCase(get()) }
     factory { CheckAgeGroupRoomUseCase(get()) }
     factory { AddAgeGroupsUseCase(get()) }

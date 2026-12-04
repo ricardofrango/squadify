@@ -30,6 +30,9 @@ import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 /** Material's medium width: from here there's room for two panes side by side, or a rail. */
 val MediumWidth: Dp = WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND.dp
 
+/** Material's large width (a tablet on its side, desktop): from here a capped content can be wider. */
+val LargeWidth: Dp = WindowSizeClass.WIDTH_DP_LARGE_LOWER_BOUND.dp
+
 /**
  * True from a medium-width window up (a phone on its side, a tablet, an unfolded foldable, desktop,
  * a browser): the tabs go in a rail on the left instead of a bottom bar. Material's navigation suite

@@ -9,7 +9,6 @@ import com.sportssoftw.squadcall.domain.config.AppConfig
 import com.sportssoftw.squadcall.model.CoachSpace
 import com.sportssoftw.squadcall.model.CreateStaffInviteRequest
 import com.sportssoftw.squadcall.model.DeleteSpaceRequest
-import com.sportssoftw.squadcall.model.LeaveSpaceRequest
 import com.sportssoftw.squadcall.model.GooglePurchaseRequest
 import com.sportssoftw.squadcall.model.PlansResponse
 import com.sportssoftw.squadcall.model.RequestPlanRequest
@@ -44,13 +43,6 @@ class SpaceRepositoryImpl(
         httpClient.post("${appConfig.baseUrl}/spaces/$spaceId/delete") {
             contentType(ContentType.Application.Json)
             setBody(DeleteSpaceRequest(currentPassword))
-        }.handleResponse<Unit>()
-    }
-
-    override suspend fun leaveSpace(spaceId: String, currentPassword: String) {
-        httpClient.post("${appConfig.baseUrl}/spaces/$spaceId/leave") {
-            contentType(ContentType.Application.Json)
-            setBody(LeaveSpaceRequest(currentPassword))
         }.handleResponse<Unit>()
     }
 

@@ -1,9 +1,5 @@
 package com.sportssoftw.squadcall.coach.presentation.ui.space
 
-import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
-import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
-import androidx.compose.runtime.CompositionLocalProvider
-import com.sportssoftw.squadcall.presentation.ui.components.previewPlans
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +22,6 @@ import squadcall.app.coach.generated.resources.plan_people_just_you
 import squadcall.app.coach.generated.resources.plan_people_no_limit
 import squadcall.app.coach.generated.resources.plan_people_up_to
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,28 +33,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sportssoftw.squadcall.model.Club
-import com.sportssoftw.squadcall.model.ClubStatus
 import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.presentation.ui.components.ClubLogo
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
-import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
 import com.sportssoftw.squadcall.presentation.ui.components.DialogButtons
 import com.sportssoftw.squadcall.presentation.ui.components.FormErrorLine
 import com.sportssoftw.squadcall.presentation.ui.components.FormTextField
@@ -76,198 +62,64 @@ import squadcall.app.coach.generated.resources.delete_space_title
 import squadcall.app.coach.generated.resources.msg_delete_space_failed
 import squadcall.app.coach.generated.resources.msg_delete_space_wrong_password
 import squadcall.app.coach.generated.resources.btn_delete_account_deleting
-import squadcall.app.coach.generated.resources.btn_leave_space
-import squadcall.app.coach.generated.resources.leave_space_body
-import squadcall.app.coach.generated.resources.leave_space_title
-import squadcall.app.coach.generated.resources.msg_leave_space_failed
-import squadcall.app.coach.generated.resources.msg_leave_space_wrong_password
 import com.sportssoftw.squadcall.presentation.ui.components.readableWidth
 import com.sportssoftw.squadcall.presentation.ui.theme.AlertRed
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
-import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
-import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
 import com.sportssoftw.squadcall.presentation.ui.theme.screenContentPadding
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import squadcall.app.coach.generated.resources.Res
 import com.sportssoftw.squadcall.presentation.ui.components.LocalPlansEnabled
-import squadcall.app.coach.generated.resources.msg_my_space_failed
-import squadcall.app.coach.generated.resources.my_space_title
-import squadcall.app.shared.generated.resources.btn_retry
 import squadcall.app.shared.generated.resources.sport_football
 import squadcall.app.shared.generated.resources.sport_futsal
-import kotlin.time.Instant
 import squadcall.app.shared.generated.resources.Res as SharedRes
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 
 /**
- * A space's edit screen: its name and sport (a space has no logo: it's shown with the Squadcall mark). The owner sees
- * the Plan card and deleting the space; staff see only the header and "Leave space". [spaceId] null is the owner's own.
+ * A space's settings ("O meu espaço" › Definições), scrolling: its name and sport, read-only (renaming it comes later),
+ * then for the owner the Plan card (while plans are on), [ageGroups] (the space's age groups and the import) and
+ * deleting the space.
  */
 @Composable
-fun MySpaceScreen(
-    onNavigateBack: () -> Unit,
+fun SpaceSettings(
+    state: MySpaceUiState.Loaded,
     onSeePlans: () -> Unit,
-    onSpaceDeleted: () -> Unit,
-    spaceId: String? = null,
-    onSpaceLeft: () -> Unit = {},
-    // Set when the plan changed while this screen was under Plans: it reloads the space, then says it has.
-    refresh: Boolean = false,
-    onRefreshed: () -> Unit = {},
-    viewModel: MySpaceViewModel = koinViewModel()
+    onDeleteSpace: () -> Unit,
+    modifier: Modifier = Modifier,
+    ageGroups: @Composable () -> Unit = {}
 ) {
-    val uiState by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(refresh) {
-        if (refresh) {
-            onRefreshed()
-            viewModel.reloadKeepingContent()
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .readableWidth()
+            .screenContentPadding(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SectionCard { SpaceHeader(state) }
+        if (state.isOwner && LocalPlansEnabled.current) PlanCard(state.plan, state.ageGroupsThisSeason, onSeePlans = onSeePlans)
+        ageGroups()
+        if (state.isOwner) {
+            // Deleting the space takes its age groups, players, games and staff with it.
+            TextButton(onClick = onDeleteSpace, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(Res.string.btn_delete_space), color = AlertRed, fontWeight = FontWeight.Bold)
+            }
         }
     }
-    val deleteDialog by viewModel.deleteDialog.collectAsStateWithLifecycle()
-    val leaveDialog by viewModel.leaveDialog.collectAsStateWithLifecycle()
-    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-    LaunchedEffect(spaceId) { viewModel.open(spaceId) }
-    LaunchedEffect(viewModel) { viewModel.spaceDeleted.collect { onSpaceDeleted() } }
-    LaunchedEffect(viewModel) { viewModel.spaceLeft.collect { onSpaceLeft() } }
-    MySpaceContent(
-        uiState = uiState,
-        onRetry = viewModel::load,
-        isRefreshing = isRefreshing,
-        onRefresh = viewModel::refreshContent,
-        onSeePlans = onSeePlans,
-        onNavigateBack = onNavigateBack,
-        deleteDialog = deleteDialog,
-        onOpenDeleteSpace = viewModel::onDeleteSpaceOpened,
-        onDismissDeleteSpace = viewModel::onDeleteSpaceDismissed,
-        onDeletePasswordChanged = viewModel::onDeletePasswordChanged,
-        onConfirmDeleteSpace = viewModel::onDeleteSpaceConfirmed,
-        leaveDialog = leaveDialog,
-        onOpenLeaveSpace = viewModel::onLeaveSpaceOpened,
-        onDismissLeaveSpace = viewModel::onLeaveSpaceDismissed,
-        onLeavePasswordChanged = viewModel::onLeavePasswordChanged,
-        onConfirmLeaveSpace = viewModel::onLeaveSpaceConfirmed
-    )
 }
 
+/** The delete-space confirmation while [dialog] is open, for the owner of the space [uiState] holds. */
 @Composable
-private fun MySpaceContent(
+fun DeleteSpaceDialogs(
     uiState: MySpaceUiState,
-    onRetry: () -> Unit,
-    isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {},
-    onSeePlans: () -> Unit,
-    onNavigateBack: () -> Unit,
-    deleteDialog: DeleteSpaceDialog? = null,
-    onOpenDeleteSpace: () -> Unit = {},
-    onDismissDeleteSpace: () -> Unit = {},
-    onDeletePasswordChanged: (String) -> Unit = {},
-    onConfirmDeleteSpace: () -> Unit = {},
-    leaveDialog: LeaveSpaceDialog? = null,
-    onOpenLeaveSpace: () -> Unit = {},
-    onDismissLeaveSpace: () -> Unit = {},
-    onLeavePasswordChanged: (String) -> Unit = {},
-    onConfirmLeaveSpace: () -> Unit = {}
-) {
-    Scaffold(
-        contentWindowInsets = ScreenWindowInsets,
-        containerColor = ScreenBackground,
-        topBar = { SquadcallTopBar(title = stringResource(Res.string.my_space_title), onNavigateBack = onNavigateBack) }
-    ) { paddingValues ->
-        when (uiState) {
-            MySpaceUiState.Loading -> Box(Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = PitchGreen)
-            }
-            MySpaceUiState.Failed -> ErrorScreen(title = stringResource(Res.string.msg_my_space_failed), body = null, onRetry = onRetry, modifier = Modifier.fillMaxSize().padding(paddingValues))
-            is MySpaceUiState.Loaded -> PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            Column(
-              modifier = Modifier
-                  .fillMaxSize()
-                  .verticalScroll(rememberScrollState())
-                  .readableWidth()
-                  .screenContentPadding(),
-              verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-              SectionCard { SpaceHeader(uiState) }
-              if (uiState.isOwner) {
-                  if (LocalPlansEnabled.current) PlanCard(uiState.plan, uiState.ageGroupsThisSeason, onSeePlans = onSeePlans)
-                  // Deleting the space takes its age groups, players, games and staff with it.
-                  TextButton(onClick = onOpenDeleteSpace, modifier = Modifier.fillMaxWidth()) {
-                      Text(stringResource(Res.string.btn_delete_space), color = AlertRed, fontWeight = FontWeight.Bold)
-                  }
-              } else {
-                  // Staff leave the space: their access to its age groups goes with it, their account stays.
-                  TextButton(onClick = onOpenLeaveSpace, modifier = Modifier.fillMaxWidth()) {
-                      Text(stringResource(Res.string.btn_leave_space), color = AlertRed, fontWeight = FontWeight.Bold)
-                  }
-              }
-            }
-            }
-        }
-    }
-    if (uiState is MySpaceUiState.Loaded && uiState.isOwner && deleteDialog != null) {
-        DeleteSpaceConfirmation(
-            loaded = uiState,
-            dialog = deleteDialog,
-            onPasswordChanged = onDeletePasswordChanged,
-            onConfirm = onConfirmDeleteSpace,
-            onDismiss = onDismissDeleteSpace
-        )
-    }
-    if (uiState is MySpaceUiState.Loaded && !uiState.isOwner && leaveDialog != null) {
-        LeaveSpaceConfirmation(
-            dialog = leaveDialog,
-            onPasswordChanged = onLeavePasswordChanged,
-            onConfirm = onConfirmLeaveSpace,
-            onDismiss = onDismissLeaveSpace
-        )
-    }
-}
-
-/** A staff member's password to leave the space: they lose its age groups, and nothing else of theirs goes. */
-@Composable
-private fun LeaveSpaceConfirmation(
-    dialog: LeaveSpaceDialog,
+    dialog: DeleteSpaceDialog?,
     onPasswordChanged: (String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    SquadcallDialog(
-        title = stringResource(Res.string.leave_space_title),
-        body = stringResource(Res.string.leave_space_body),
-        onDismiss = onDismiss,
-        content = {
-            Spacer(Modifier.height(12.dp))
-            FormTextField(
-                value = dialog.password,
-                onValueChange = onPasswordChanged,
-                label = stringResource(Res.string.delete_account_password),
-                enabled = !dialog.isLeaving,
-                isError = dialog.error == LeaveSpaceError.WRONG_PASSWORD,
-                keyboardType = KeyboardType.Password,
-                hidden = true,
-                imeAction = ImeAction.Done,
-                onImeAction = { if (dialog.canLeave) onConfirm() }
-            )
-            FormErrorLine(
-                when (dialog.error) {
-                    LeaveSpaceError.WRONG_PASSWORD -> stringResource(Res.string.msg_leave_space_wrong_password)
-                    LeaveSpaceError.FAILED -> stringResource(Res.string.msg_leave_space_failed)
-                    null -> null
-                }
-            )
-        },
-        buttons = {
-            DialogButtons(
-                confirmLabel = stringResource(Res.string.btn_leave_space),
-                onConfirm = onConfirm,
-                onDismiss = onDismiss,
-                destructive = true,
-                confirmEnabled = dialog.canLeave
-            )
-        }
-    )
+    if (uiState is MySpaceUiState.Loaded && uiState.isOwner && dialog != null) {
+        DeleteSpaceConfirmation(uiState, dialog, onPasswordChanged, onConfirm, onDismiss)
+    }
 }
 
 /** The owner's password, and what goes with the space; the space is deleted at once and for good. */
@@ -427,46 +279,4 @@ fun SpaceLogo(space: Club, size: Dp) {
         background = CarbonGray.copy(alpha = 0.1f),
         initialsColor = CarbonGray
     )
-}
-
-private val previewSpace = Club(id = "space-1", name = "Fontelas FC", status = ClubStatus.ACTIVE, createdAt = Instant.fromEpochMilliseconds(0), sport = SportType.FOOTBALL)
-
-@Preview
-@Composable
-private fun MySpacePreview() {
-    SquadcallTheme {
-        CompositionLocalProvider(LocalPlans provides previewPlans) {
-            MySpaceContent(MySpaceUiState.Loaded(previewSpace, SpacePlan("FREE"), ageGroupsThisSeason = 1), onRetry = {}, onSeePlans = {}, onNavigateBack = {})
-        }
-    }
-}
-
-@Preview(widthDp = 900, heightDp = 480)
-@Composable
-private fun MySpaceLandscapePreview() {
-    SquadcallTheme {
-        CompositionLocalProvider(LocalPlans provides previewPlans) {
-            MySpaceContent(MySpaceUiState.Loaded(previewSpace, SpacePlan("FREE")), onRetry = {}, onSeePlans = {}, onNavigateBack = {})
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun MySpaceBasicPreview() {
-    SquadcallTheme {
-        CompositionLocalProvider(LocalPlans provides previewPlans) {
-            MySpaceContent(MySpaceUiState.Loaded(previewSpace, SpacePlan("BASIC"), ageGroupsThisSeason = 2), onRetry = {}, onSeePlans = {}, onNavigateBack = {})
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun MySpaceFailedPreview() {
-    SquadcallTheme {
-        CompositionLocalProvider(LocalPlans provides previewPlans) {
-            MySpaceContent(MySpaceUiState.Failed, onRetry = {}, onSeePlans = {}, onNavigateBack = {})
-        }
-    }
 }
