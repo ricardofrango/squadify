@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.components
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -16,12 +17,11 @@ import squadcall.app.shared.generated.resources.match_format_value
  */
 @Composable
 fun TeamSizeSelector(options: List<Int>, selected: Int?, onSelected: (Int) -> Unit, modifier: Modifier = Modifier, edgePadding: Dp = 0.dp) {
-    SegmentedFilter<Int?>(
+    ChoiceSegments(
         options = options,
         selected = selected,
-        label = { stringResource(Res.string.match_format_value, it ?: 0) },
-        onSelect = { it?.let(onSelected) },
-        modifier = modifier,
-        edgePadding = edgePadding
+        label = { stringResource(Res.string.match_format_value, it) },
+        onSelected = onSelected,
+        modifier = modifier.padding(horizontal = edgePadding)
     )
 }

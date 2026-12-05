@@ -1723,4 +1723,11 @@
     <string name="st_half_length">Duração da parte</string>
     <string name="label_half_length_minutes">%1$d min</string>
     <string name="st_game_length">Duração do jogo</string>
+    <string name="label_half_length_min">Duração da parte (min)</string>
+    <string name="label_game_length_min">Duração do jogo (min)</string>
+    <string name="hint_half_length_default_for">Predefinida para %1$s</string>
+    <string name="hint_half_length_default_futsal">Predefinida para futsal</string>
+    <string name="hint_half_length_locked">O jogo já começou: não pode ser alterada.</string>
+    <string name="btn_reset_default">Repor predefinida</string>
+    <string name="a11y_default_suffix">, predefinida</string>
 </resources>

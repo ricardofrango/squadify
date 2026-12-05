@@ -201,6 +201,20 @@ class GetMatchDetailsUseCaseTest {
     }
 
     @Test
+    fun theDetailsCarryTheClubsSportForItsHalfLengthDefault() = runBlocking {
+        val coach = user("coach")
+        baseStubs()
+        coEvery { userRepository.findById(coach.id) } returns coach
+        coEvery { userRepository.getUserRoleInClub(coach.id, clubId) } returns ClubRole.MEMBER
+        coEvery { ageGroupRepository.getUserRoleInAgeGroup(coach.id, ag1) } returns AgeGroupRole.COACH
+        coEvery { clubRepository.getClubById(clubId) } returns Club(
+            clubId, "CD Ribamar", status = ClubStatus.ACTIVE, createdAt = Instant.fromEpochMilliseconds(0), sport = SportType.FUTSAL
+        )
+
+        assertEquals(SportType.FUTSAL, useCase(coach.id, matchId).sport)
+    }
+
+    @Test
     fun coachSeesDetailsWithPoolMinusCalledUpAndCanManageEverything() = runBlocking {
         val coach = user("coach")
         baseStubs()

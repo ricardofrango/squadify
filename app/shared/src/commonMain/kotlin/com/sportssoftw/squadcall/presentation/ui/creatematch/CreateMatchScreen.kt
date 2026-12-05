@@ -32,8 +32,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.presentation.ui.components.HalvesSelector
-import com.sportssoftw.squadcall.presentation.ui.livematch.HALF_LENGTH_OPTIONS
-import com.sportssoftw.squadcall.presentation.ui.livematch.HalfLengthChip
+import com.sportssoftw.squadcall.presentation.ui.components.HalfLengthField
+import com.sportssoftw.squadcall.presentation.ui.components.defaultHalfLengthHint
+import com.sportssoftw.squadcall.presentation.ui.components.ReadableMaxWidth
+import com.sportssoftw.squadcall.presentation.ui.components.isWide
 import com.sportssoftw.squadcall.presentation.ui.components.TeamSizeSelector
 import com.sportssoftw.squadcall.presentation.ui.components.MatchTypeSelector
 import com.sportssoftw.squadcall.model.MatchType
@@ -59,6 +61,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 private val CardShape = RoundedCornerShape(18.dp)
+// Section cards are a little rounder than the fields inside them (the design, 16 dp).
+private val FieldCardShape = RoundedCornerShape(16.dp)
+// The widest the two-column form goes, on a tablet or an unfolded foldable.
+private val WideFormMaxWidth = 960.dp
 
 
 /**
@@ -125,6 +131,7 @@ fun CreateMatchScreen(
             onMatchTypeSelected = viewModel::onMatchTypeSelected,
             onHalvesSelected = viewModel::onHalvesSelected,
             onHalfLengthSelected = viewModel::onHalfLengthSelected,
+            onHalfLengthReset = viewModel::onHalfLengthReset,
             onTeamSizeSelected = viewModel::onTeamSizeSelected,
             onVenueSelected = viewModel::onVenueSelected,
             onSubmit = viewModel::onSubmit
@@ -148,6 +155,7 @@ private fun CreateMatchContent(
     onMatchTypeSelected: (MatchType) -> Unit,
     onHalvesSelected: (Int) -> Unit = {},
     onHalfLengthSelected: (Int) -> Unit = {},
+    onHalfLengthReset: () -> Unit = {},
     onTeamSizeSelected: (Int) -> Unit = {},
     onVenueSelected: (MatchVenue) -> Unit = {},
     onSubmit: () -> Unit
@@ -187,6 +195,7 @@ private fun CreateMatchContent(
                 onMatchTypeSelected = onMatchTypeSelected,
                 onHalvesSelected = onHalvesSelected,
                 onHalfLengthSelected = onHalfLengthSelected,
+                onHalfLengthReset = onHalfLengthReset,
                 onTeamSizeSelected = onTeamSizeSelected,
                 onVenueSelected = onVenueSelected,
                 onSubmit = onSubmit
@@ -208,140 +217,184 @@ private fun CreateMatchForm(
     onMatchTypeSelected: (MatchType) -> Unit,
     onHalvesSelected: (Int) -> Unit = {},
     onHalfLengthSelected: (Int) -> Unit = {},
+    onHalfLengthReset: () -> Unit = {},
     onTeamSizeSelected: (Int) -> Unit = {},
     onVenueSelected: (MatchVenue) -> Unit = {},
     onSubmit: () -> Unit
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
-    val contextCaption = "${state.ageGroupName} · ${state.seasonName}"
 
     Column(modifier = modifier.background(ScreenBackground)) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .safeSidesPadding()
-                .readableWidth()
-                .screenContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // ---- Team ----
-            FieldCard(label = stringResource(Res.string.label_team_field), required = true) {
-                if (state.teamFixed) {
-                    LockedTeamRow(team = state.selectedTeam, contextCaption = contextCaption)
-                } else {
-                    Text(
-                        contextCaption,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = DeepCarbon.copy(alpha = 0.55f)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Picker(
-                        selectedText = state.selectedTeam?.name,
-                        placeholder = stringResource(Res.string.label_choose_team),
-                        options = state.teams.map { it.id to it.name },
-                        onOptionSelected = onTeamSelected
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            // Two columns when wide (a tablet, an unfolded foldable): the cards split as the design's wide layout.
+            val wide = isWide
+            val contextCaption = "${state.ageGroupName} · ${state.seasonName}"
+            val showFormat = state.teamSize != null && state.teamSizeOptions.size >= 2
+
+            val teamCard: @Composable () -> Unit = {
+                FieldCard(label = stringResource(Res.string.label_team_field), required = true) {
+                    if (state.teamFixed) {
+                        LockedTeamRow(team = state.selectedTeam, contextCaption = contextCaption)
+                    } else {
+                        Text(
+                            contextCaption,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DeepCarbon.copy(alpha = 0.55f)
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Picker(
+                            selectedText = state.selectedTeam?.name,
+                            placeholder = stringResource(Res.string.label_choose_team),
+                            options = state.teams.map { it.id to it.name },
+                            onOptionSelected = onTeamSelected
+                        )
+                    }
+                }
+            }
+            // Opens the searchable Opponents list (design 38h); creating one happens there.
+            val opponentCard: @Composable () -> Unit = {
+                FieldCard(label = stringResource(Res.string.label_opponent_field), required = true) {
+                    OpponentField(opponent = state.selectedOpponent, onClick = onChooseOpponent)
+                }
+            }
+            val matchTypeCard: @Composable () -> Unit = {
+                FieldCard(label = stringResource(Res.string.label_match_type), required = true) {
+                    MatchTypeSelector(selected = state.matchType, onSelected = onMatchTypeSelected, error = state.matchTypeError)
+                }
+            }
+            // Where (required, no default): prefills the location below.
+            val venueCard: @Composable () -> Unit = {
+                FieldCard(label = stringResource(Res.string.label_venue), required = true) {
+                    VenueSelector(selected = state.venue, onSelected = onVenueSelected, error = state.venueError)
+                }
+            }
+            // Two halves by default; one is a single period with no half time.
+            val halvesCard: @Composable () -> Unit = {
+                FieldCard(label = stringResource(Res.string.label_halves), required = false) {
+                    HalvesSelector(halves = state.halves, onSelected = onHalvesSelected)
+                }
+            }
+            // How long a half lasts: the default for the sport and the age group, or the one picked.
+            val halfLengthCard: @Composable () -> Unit = {
+                FieldCard(label = stringResource(if (state.halves == 1) Res.string.label_game_length_min else Res.string.label_half_length_min), required = false) {
+                    HalfLengthField(
+                        value = state.halfLength ?: state.defaultHalfLength,
+                        defaultValue = state.defaultHalfLength,
+                        hint = defaultHalfLengthHint(state.sport, state.ageGroupName),
+                        onPick = onHalfLengthSelected,
+                        onReset = onHalfLengthReset
                     )
                 }
             }
-
-            // ---- Opponent ----
-            // Opens the searchable Opponents list (design 38h); creating one happens there.
-            FieldCard(label = stringResource(Res.string.label_opponent_field), required = true) {
-                OpponentField(opponent = state.selectedOpponent, onClick = onChooseOpponent)
-            }
-
-            // ---- Match type (required, no default) ----
-            FieldCard(label = stringResource(Res.string.label_match_type), required = true) {
-                MatchTypeSelector(selected = state.matchType, onSelected = onMatchTypeSelected, error = state.matchTypeError)
-            }
-
-            // ---- Where (required, no default): prefills the location below ----
-            FieldCard(label = stringResource(Res.string.label_venue), required = true) {
-                VenueSelector(selected = state.venue, onSelected = onVenueSelected, error = state.venueError)
-            }
-
-            // ---- Halves (two by default; one is a single period with no half time) ----
-            FieldCard(label = stringResource(Res.string.label_halves), required = false) {
-                HalvesSelector(halves = state.halves, onSelected = onHalvesSelected)
-            }
-            // How long a half lasts: the default for the sport and the age group, or the one picked.
-            FieldCard(label = stringResource(if (state.halves == 1) Res.string.st_game_length else Res.string.st_half_length), required = false) {
-                HalfLengthChip(state.halfLength ?: state.defaultHalfLength, HALF_LENGTH_OPTIONS, enabled = true, onPick = onHalfLengthSelected)
-            }
-
-            // ---- Format: the team's own count until changed (a 9-a-side team playing 7-a-side) ----
-            if (state.teamSize != null && state.teamSizeOptions.size >= 2) {
+            // The team's own count until changed (a 9-a-side team playing 7-a-side).
+            val formatCard: @Composable () -> Unit = {
                 FieldCard(label = stringResource(Res.string.label_match_format), required = false) {
                     TeamSizeSelector(options = state.teamSizeOptions, selected = state.teamSize, onSelected = onTeamSizeSelected)
                 }
             }
-
-            // ---- When ----
-            FieldCard(label = stringResource(Res.string.label_when_field), required = true) {
-                ValueField(
-                    label = stringResource(Res.string.label_match_date),
-                    value = longDateLabel(state.date),
-                    onClick = { showDatePicker = true }
-                ) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_calendar),
-                        contentDescription = null,
-                        tint = DeepCarbon.copy(alpha = 0.4f),
-                        modifier = Modifier.size(18.dp)
+            val whenCard: @Composable () -> Unit = {
+                FieldCard(label = stringResource(Res.string.label_when_field), required = true) {
+                    ValueField(
+                        label = stringResource(Res.string.label_match_date),
+                        value = longDateLabel(state.date),
+                        onClick = { showDatePicker = true }
+                    ) {
+                        Icon(
+                            painter = painterResource(Res.drawable.ic_calendar),
+                            contentDescription = null,
+                            tint = DeepCarbon.copy(alpha = 0.4f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    ValueField(
+                        label = stringResource(Res.string.label_match_kickoff),
+                        value = formatTime(state.time),
+                        onClick = { showTimePicker = true }
+                    ) {
+                        Text("▾", color = DeepCarbon.copy(alpha = 0.4f), fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(Res.string.msg_match_when_helper),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DeepCarbon.copy(alpha = 0.5f)
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                ValueField(
-                    label = stringResource(Res.string.label_match_kickoff),
-                    value = formatTime(state.time),
-                    onClick = { showTimePicker = true }
-                ) {
-                    Text("▾", color = DeepCarbon.copy(alpha = 0.4f), fontWeight = FontWeight.Bold)
+            }
+            val detailsCard: @Composable () -> Unit = {
+                FieldCard(label = stringResource(Res.string.label_details_section), required = false) {
+                    OutlinedTextField(
+                        value = state.location,
+                        onValueChange = onLocationChange,
+                        label = { Text(stringResource(Res.string.label_match_location)) },
+                        placeholder = { Text(stringResource(Res.string.label_match_location_placeholder)) },
+                        singleLine = true,
+                        // Next moves to Notes. Notes is multi-line, so its Enter key adds a line rather than submitting.
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = CardShape,
+                        colors = fieldColors()
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = state.notes,
+                        onValueChange = onNotesChange,
+                        label = { Text(stringResource(Res.string.label_match_notes)) },
+                        placeholder = { Text(stringResource(Res.string.label_match_notes_placeholder)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        shape = CardShape,
+                        colors = fieldColors()
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(Res.string.msg_match_when_helper),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = DeepCarbon.copy(alpha = 0.5f)
-                )
             }
 
-            // ---- Details ----
-            FieldCard(label = stringResource(Res.string.label_details_section), required = false) {
-                OutlinedTextField(
-                    value = state.location,
-                    onValueChange = onLocationChange,
-                    label = { Text(stringResource(Res.string.label_match_location)) },
-                    placeholder = { Text(stringResource(Res.string.label_match_location_placeholder)) },
-                    singleLine = true,
-                    // Next moves to Notes. Notes is multi-line, so its Enter key adds a line rather than submitting.
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = CardShape,
-                    colors = fieldColors()
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = state.notes,
-                    onValueChange = onNotesChange,
-                    label = { Text(stringResource(Res.string.label_match_notes)) },
-                    placeholder = { Text(stringResource(Res.string.label_match_notes_placeholder)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                    shape = CardShape,
-                    colors = fieldColors()
-                )
-            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .safeSidesPadding()
+                    .readableWidth(if (wide) WideFormMaxWidth else ReadableMaxWidth)
+                    .screenContentPadding(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (wide) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            teamCard()
+                            matchTypeCard()
+                            venueCard()
+                            if (showFormat) formatCard()
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            opponentCard()
+                            halvesCard()
+                            halfLengthCard()
+                            whenCard()
+                            detailsCard()
+                        }
+                    }
+                } else {
+                    teamCard()
+                    opponentCard()
+                    matchTypeCard()
+                    venueCard()
+                    halvesCard()
+                    halfLengthCard()
+                    if (showFormat) formatCard()
+                    whenCard()
+                    detailsCard()
+                }
 
-            if (state.error != null) {
-                Text(
-                    state.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
+                if (state.error != null) {
+                    Text(
+                        state.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
 
@@ -400,7 +453,7 @@ private fun CreateMatchForm(
 private fun FieldCard(label: String, required: Boolean, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = CardShape,
+        shape = FieldCardShape,
         color = Color.White,
         border = BorderStroke(1.dp, CarbonGray.copy(alpha = 0.15f))
     ) {
@@ -409,7 +462,7 @@ private fun FieldCard(label: String, required: Boolean, content: @Composable Col
                 Text(
                     label.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = DeepCarbon.copy(alpha = 0.5f)
+                    color = Color(0xFF616161)
                 )
                 if (required) {
                     Spacer(Modifier.width(4.dp))

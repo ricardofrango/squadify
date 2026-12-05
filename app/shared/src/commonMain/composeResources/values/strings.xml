@@ -1726,4 +1726,11 @@
     <string name="st_half_length">Half length</string>
     <string name="st_game_length">Game length</string>
     <string name="label_half_length_minutes">%1$d min</string>
+    <string name="label_half_length_min">Half length (min)</string>
+    <string name="label_game_length_min">Game length (min)</string>
+    <string name="hint_half_length_default_for">Default for %1$s</string>
+    <string name="hint_half_length_default_futsal">Futsal default</string>
+    <string name="hint_half_length_locked">The game has started, so this can't change.</string>
+    <string name="btn_reset_default">Reset to default</string>
+    <string name="a11y_default_suffix">, default</string>
 </resources>

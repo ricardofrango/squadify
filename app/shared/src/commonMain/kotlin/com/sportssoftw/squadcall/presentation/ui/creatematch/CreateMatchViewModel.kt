@@ -157,7 +157,11 @@ class CreateMatchViewModel(
 
     fun onHalvesSelected(halves: Int) = updateIdle { it.copy(halves = halves) }
 
-    fun onHalfLengthSelected(minutes: Int) = updateIdle { it.copy(halfLength = minutes) }
+    // The default is not kept as a pick: until another length is chosen the half length follows the default
+    // (the date's year can change it).
+    fun onHalfLengthSelected(minutes: Int) = updateIdle { it.copy(halfLength = minutes.takeIf { m -> m != it.defaultHalfLength }) }
+
+    fun onHalfLengthReset() = updateIdle { it.copy(halfLength = null) }
 
     fun onDateChange(date: LocalDate) = updateIdle { it.copy(date = date) }
 

@@ -1323,6 +1323,8 @@ data class MatchDetails(
     // The a-side counts the club's sport is played with (SportType.teamSizes), for changing the
     // match's own team size; empty from a server that predates it.
     val teamSizeOptions: List<Int> = emptyList(),
+    // The club's sport, for the half length a match of this game gets by default (defaultHalfLengthMinutes).
+    val sport: SportType = SportType.FOOTBALL,
     // The Stats tab's players' lines are on the club's plan: false only on the coach server's Free plan
     // (REQUIREMENTS §5c), where the tab says what the plan allows instead.
     val statsInPlan: Boolean = true,
