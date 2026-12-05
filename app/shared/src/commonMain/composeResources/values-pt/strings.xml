@@ -1713,16 +1713,12 @@
     <string name="st_editing">A editar</string>
     <string name="st_saved">Guardada</string>
     <string name="st_formation">Formação</string>
-    <string name="st_format">Futebol de %1$d</string>
     <string name="st_bench">Suplentes · %1$d</string>
-    <string name="st_positions_left">Faltam %1$d posições</string>
-    <string name="st_positions_left_one">Falta 1 posição</string>
-    <string name="st_all_filled">Todas as posições preenchidas</string>
     <string name="st_save">Guardar equipa inicial</string>
     <string name="st_edit">Editar</string>
     <string name="st_half_length">Duração da parte</string>
     <string name="label_half_length_minutes">%1$d min</string>
-    <string name="st_game_length">Duração do jogo</string>
+    <string name="st_duration_two_halves">2 × %1$d min</string>
     <string name="label_half_length_min">Duração da parte (min)</string>
     <string name="label_game_length_min">Duração do jogo (min)</string>
     <string name="hint_half_length_default_for">Predefinida para %1$s</string>

@@ -1716,16 +1716,12 @@
     <string name="st_editing">Editing</string>
     <string name="st_saved">Saved</string>
     <string name="st_formation">Formation</string>
-    <string name="st_format">%1$d-a-side</string>
     <string name="st_bench">Bench · %1$d</string>
-    <string name="st_positions_left">%1$d positions left</string>
-    <string name="st_positions_left_one">1 position left</string>
-    <string name="st_all_filled">Every position filled</string>
     <string name="st_save">Save starting team</string>
     <string name="st_edit">Edit</string>
     <string name="st_half_length">Half length</string>
-    <string name="st_game_length">Game length</string>
     <string name="label_half_length_minutes">%1$d min</string>
+    <string name="st_duration_two_halves">2 × %1$d min</string>
     <string name="label_half_length_min">Half length (min)</string>
     <string name="label_game_length_min">Game length (min)</string>
     <string name="hint_half_length_default_for">Default for %1$s</string>

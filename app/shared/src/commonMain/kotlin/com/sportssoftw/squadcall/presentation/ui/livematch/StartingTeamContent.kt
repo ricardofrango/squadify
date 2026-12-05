@@ -34,6 +34,7 @@ import com.sportssoftw.squadcall.model.Player
 import com.sportssoftw.squadcall.model.formationText
 import com.sportssoftw.squadcall.model.ourSideFirst
 import com.sportssoftw.squadcall.model.pitchSpot
+import com.sportssoftw.squadcall.presentation.ui.components.HALF_LENGTH_OPTIONS
 import com.sportssoftw.squadcall.presentation.ui.components.PrimaryLoadingButton
 import com.sportssoftw.squadcall.presentation.ui.components.SecondaryButton
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
@@ -53,9 +54,6 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import squadcall.app.shared.generated.resources.*
-
-// 45 is the standard 11-a-side half from the older age groups up.
-internal val HALF_LENGTH_OPTIONS = listOf(20, 25, 30, 40, 45)
 
 // The mode pill and the footer's status line: amber while positions are empty, green once saved or full.
 private val EditingAmber = Color(0xFFFFB300)
@@ -95,7 +93,6 @@ internal fun StartingTeamContent(state: LiveMatchUiState.Idle, actions: LiveMatc
     val slotIds = details.storedSlots()
     val slots = slotIds.mapNotNull { (slot, id) -> playersById[id]?.let { slot to it } }.toMap()
     val bench = details.callUps.map { it.player }.filter { it.id !in slotIds.values }.sortedByPosition()
-    val positionsLeft = (0 until teamSize).count { it !in slots }
 
     val complete = details.startingTeamComplete()
     // Opens saved when the stored team is complete; Edit asks for editing, Save (once stored) ends it.
@@ -104,6 +101,7 @@ internal fun StartingTeamContent(state: LiveMatchUiState.Idle, actions: LiveMatc
     val mode = startingTeamMode(complete, editRequested && canManage)
     // The game's length (set when it was created, or here): changing it saves to the game.
     val halfLength = details.match.plannedHalfLengthMinutes ?: 30
+    val singlePeriod = details.match.halves == 1
     var sheet by remember { mutableStateOf<PreKickoffSheet?>(null) }
     var flipped by rememberSaveable { mutableStateOf(false) }
     val editable = canManage && mode == StartingTeamMode.EDITING && !state.isSubmitting
@@ -129,20 +127,27 @@ internal fun StartingTeamContent(state: LiveMatchUiState.Idle, actions: LiveMatc
     val matchup: @Composable (Modifier) -> Unit = { modifier ->
         MatchupCard(if (ourFirst) ours else theirs, if (ourFirst) theirs else ours, kickoffLabel, stacked = false, modifier = modifier)
     }
+    // The game's length, as "2 × 30 min": changed while editing (saved to the game), locked once it's saved.
+    val durationChip: @Composable () -> Unit = {
+        HalfLengthChip(
+            minutes = halfLength,
+            options = HALF_LENGTH_OPTIONS,
+            enabled = editable,
+            onPick = { actions.onSetHalfLength(it) },
+            summary = if (singlePeriod) stringResource(Res.string.lm_minutes_chip, halfLength)
+                else stringResource(Res.string.st_duration_two_halves, halfLength)
+        )
+    }
     val formationRow: @Composable (Modifier) -> Unit = { modifier ->
-        FormationRow(formationText, teamSize, onClick = if (editable) { { sheet = PreKickoffSheet.Formation } } else null, modifier = modifier)
+        FormationRow(formationText, onClick = if (editable) { { sheet = PreKickoffSheet.Formation } } else null, duration = durationChip, modifier = modifier)
     }
     val footer: @Composable (Modifier) -> Unit = { modifier ->
         StartingTeamFooter(
             mode = mode,
             canManage = canManage,
-            positionsLeft = positionsLeft,
             complete = complete,
             isSubmitting = state.isSubmitting,
             error = state.error,
-            halfLength = halfLength,
-            singlePeriod = details.match.halves == 1,
-            onHalfLength = { actions.onSetHalfLength(it) },
             onSave = { actions.onSaveLineup { editRequested = false } },
             onEdit = { editRequested = true },
             onKickOff = { actions.onKickOff(halfLength) },
@@ -290,34 +295,30 @@ private fun ModePill(mode: StartingTeamMode) {
     )
 }
 
-/** "FORMATION" and its chip (tapped to change it, while editing), then "7-a-side". */
+/** "FORMATION" and its chip (tapped to change it, while editing), then the game's length ("2 × 30 min"). */
 @Composable
-private fun FormationRow(formation: String, teamSize: Int, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun FormationRow(formation: String, onClick: (() -> Unit)?, duration: @Composable () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         PitchSectionLabel(stringResource(Res.string.st_formation))
         Spacer(Modifier.width(8.dp))
         FormationChip(formation, onClick)
         Spacer(Modifier.weight(1f))
-        Text(stringResource(Res.string.st_format, teamSize), color = Color.White.copy(alpha = 0.62f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        duration()
     }
 }
 
 /**
- * Under the pitch (beside it, lying down). Editing: how many positions are left and "Save starting
- * team", on once every position is filled. Saved: the half length ("game length" for a single-period
- * match), Edit and Start game. Without the right to start the game, just the read-only note.
+ * Under the pitch (beside it, lying down). Editing: the save button, on once every position is filled
+ * (the positions left are not counted in words). Saved: Edit and Start game; the game's length sits in the
+ * formation row above, locked. Without the right to start the game, just the read-only note.
  */
 @Composable
 private fun StartingTeamFooter(
     mode: StartingTeamMode,
     canManage: Boolean,
-    positionsLeft: Int,
     complete: Boolean,
     isSubmitting: Boolean,
     error: String?,
-    halfLength: Int,
-    singlePeriod: Boolean,
-    onHalfLength: (Int) -> Unit,
     onSave: () -> Unit,
     onEdit: () -> Unit,
     onKickOff: () -> Unit,
@@ -334,34 +335,10 @@ private fun StartingTeamFooter(
                 textAlign = TextAlign.Center
             )
             mode == StartingTeamMode.EDITING -> {
-                val left = positionsLeft > 0
-                val color = if (left) EditingAmberText else SavedGreenText
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(if (left) Res.drawable.ic_warning else Res.drawable.ic_check), contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        when {
-                            !left -> stringResource(Res.string.st_all_filled)
-                            positionsLeft == 1 -> stringResource(Res.string.st_positions_left_one)
-                            else -> stringResource(Res.string.st_positions_left, positionsLeft)
-                        },
-                        color = color,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                    )
-                }
                 // The spinner alone while the last change reaches the server.
                 PrimaryLoadingButton(text = stringResource(Res.string.st_save), submittingText = "", isLoading = isSubmitting, enabled = complete, onClick = onSave)
             }
             else -> {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(if (singlePeriod) Res.string.st_game_length else Res.string.st_half_length),
-                        color = Color.White.copy(alpha = 0.85f),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        modifier = Modifier.weight(1f)
-                    )
-                    HalfLengthChip(halfLength, HALF_LENGTH_OPTIONS, enabled = !isSubmitting, onPick = onHalfLength)
-                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SecondaryButton(
                         text = stringResource(Res.string.st_edit).uppercase(),

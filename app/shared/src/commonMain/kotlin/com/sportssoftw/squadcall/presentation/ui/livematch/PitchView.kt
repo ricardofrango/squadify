@@ -726,7 +726,7 @@ internal fun PitchSectionLabel(text: String) {
 
 /** Before kickoff: the half length as a chip ("30 min") that opens its options. */
 @Composable
-internal fun HalfLengthChip(minutes: Int, options: List<Int>, enabled: Boolean, onPick: (Int) -> Unit) {
+internal fun HalfLengthChip(minutes: Int, options: List<Int>, enabled: Boolean, onPick: (Int) -> Unit, summary: String) {
     var open by remember { mutableStateOf(false) }
     val description = stringResource(Res.string.lm_half_length_cd, minutes)
     Box {
@@ -738,7 +738,7 @@ internal fun HalfLengthChip(minutes: Int, options: List<Int>, enabled: Boolean, 
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
             modifier = Modifier.semantics { contentDescription = description }
         ) {
-            Text(stringResource(Res.string.lm_minutes_chip, minutes) + " ▾", color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            Text(summary + if (enabled) " ▾" else "", color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
