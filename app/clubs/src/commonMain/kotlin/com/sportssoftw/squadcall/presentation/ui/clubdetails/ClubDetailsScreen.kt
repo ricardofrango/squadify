@@ -7,7 +7,6 @@ import com.sportssoftw.squadcall.presentation.ui.components.besideRail
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
 import com.sportssoftw.squadcall.presentation.ui.components.OpenItemsCountBadge
 import com.sportssoftw.squadcall.presentation.ui.components.openItemsFor
-import com.sportssoftw.squadcall.presentation.ui.components.ClubCrest
 import com.sportssoftw.squadcall.presentation.ui.components.SectionShape
 import com.sportssoftw.squadcall.presentation.ui.components.TeamSummaryCard
 import com.sportssoftw.squadcall.presentation.ui.components.NextGameStrip
@@ -392,11 +391,8 @@ private fun ClubDetailsTabContent(
                             )
                         } else {
                             val teams = state.details?.teams.orEmpty()
-                            val club = state.details?.club
                             AgeGroupList(
                                 ageGroups = ageGroups,
-                                clubName = club?.name ?: clubName,
-                                clubLogoUrl = club?.logoUrl,
                                 teamsFor = { ag -> teams.filter { it.ageGroupId == ag }.map { it.name } },
                                 // The club Home's items that are each age group's (its age group Home lists the same).
                                 openItemsFor = { ag -> state.home?.alerts?.openItemsFor(ag) ?: 0 },
@@ -451,8 +447,6 @@ private val CardMinWidth = 320.dp
 @Composable
 private fun AgeGroupList(
     ageGroups: List<com.sportssoftw.squadcall.model.AgeGroup>,
-    clubName: String,
-    clubLogoUrl: String?,
     teamsFor: (ageGroupId: String) -> List<String>,
     openItemsFor: (ageGroupId: String) -> Int,
     onAgeGroupClick: (ageGroupId: String) -> Unit
@@ -468,8 +462,6 @@ private fun AgeGroupList(
         items(ageGroups) { ageGroup ->
             AgeGroupCard(
                 ageGroup = ageGroup,
-                clubName = clubName,
-                clubLogoUrl = clubLogoUrl,
                 teams = teamsFor(ageGroup.id),
                 openItems = openItemsFor(ageGroup.id),
                 onClick = { onAgeGroupClick(ageGroup.id) }
@@ -483,22 +475,19 @@ private val AgeGroupSecondaryText = CarbonGray.copy(alpha = 0.72f)
 private val AgeGroupTeamsText = CarbonGray.copy(alpha = 0.9f)
 
 /**
- * One age group, as the coach app's age group card: its crest (its own logo, else the club's), its name, how many
+ * One age group, as the coach app's age group card without the crest (the clubs app sets no age group logo): its name, how many
  * items are open there ("3 open", none at zero), its birth years and teams, a chevron. Its teams' next games are on the Teams tab.
  */
 @Composable
 private fun AgeGroupCard(
     ageGroup: com.sportssoftw.squadcall.model.AgeGroup,
-    clubName: String,
-    clubLogoUrl: String?,
     teams: List<String>,
     openItems: Int,
     onClick: () -> Unit
 ) {
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = SectionShape, color = Color.White, border = SectionBorder) {
         Column {
-            Row(Modifier.padding(start = 12.dp, top = 12.dp, end = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClubCrest(clubName, ageGroup.logoUrl ?: clubLogoUrl, size = 48.dp)
+            Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         ageGroup.name,
