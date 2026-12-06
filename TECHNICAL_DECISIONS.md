@@ -3904,3 +3904,27 @@ server still refuses its actions while someone else manages the game, and it sho
 
 Covered by `CreateMatchUseCaseTest` (the default and the picked value), `CreateMatchHalfLengthTest` (the state's default, its "changed" rule and futsal's 20), and `GetMatchDetailsUseCaseTest` (the sport).
 
+## 92. Open Items on the Age Group Home
+
+**Why** (the developer, 2026-12-06). The clubs app's club Home lists what's still open ("Needs you"); the coach app had nothing like it, and an age group's screen showed nothing open in either app. The age group now opens on a **Home** tab (it replaced Teams): its teams, then "Open items". The age groups lists show how many items are open in each.
+
+**One rule set, visibility from each server.** The rules (call-ups within 5 days with none sent, games never started 2 hours past kickoff, finished games with no completed report, training sessions with players unrated) moved out of `GetClubHomeUseCase` into `server/core` (`OpenItems`). The clubs-only permission classes stay out of core: each caller says which teams each rule applies to. The club Home passes its configurable-permission team sets; `GetAgeGroupOpenItemsUseCase` asks the server's `AccessPolicy` per team (`requireManageCallUps`, `requireManageLiveMatch`, `requireManageMatch`, `requireRateTraining`, and `requireTrainingInPlan` so a coach space without training gets no ratings items). `GetClubHomeUseCaseTest` is unchanged and green.
+
+**What each Home shows.**
+- **Club Home:** unchanged, plans included.
+- **Age group Home:** no plan items. "No coach" on the clubs server only (`checksCoach`): a coach space's owner coaches every age group without a staff row.
+
+**Counts on the lists.**
+- **Coach app:** `SpaceAgeGroup.openItems`, from the same use case per unlocked age group, in the spaces call (0 when locked).
+- **Clubs app:** no new call. It counts the club Home's items per age group (`openItemsFor`): match items now carry their team's `ageGroupId`, and a call-up day counts once for each age group with a game that day. Plans aren't counted.
+
+**Cost.** Call-ups are still looked up one match at a time, but only for scheduled games in the next 5 days, so the number stays small; the age group Home loads all its teams' matches, as the club Home does for the club. Time zone: the server's default, as the club Home.
+
+**Copy.** The heading is neutral, "Por resolver" / "Open items", not the design's "Precisa de ti": shared Portuguese strings serve both the informal coach app and the formal clubs app. The club Home keeps "Precisa de si".
+
+**The card.** `OpenItemsSection` (`app/shared/.../components/OpenItems.kt`) is shared by both Homes:
+- Rows of at least 56dp.
+- Three or more of a kind collapse into one row with an amber counter, and expand into rows indented on a faint tint.
+- A green check and "Nada por resolver" when empty (age group Home only; the club Home hides the section).
+- `OpenItemsCountBadge` is the lists' amber pill.
+

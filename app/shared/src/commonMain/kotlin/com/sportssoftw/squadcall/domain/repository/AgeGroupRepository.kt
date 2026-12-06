@@ -13,6 +13,8 @@ interface AgeGroupRepository {
     /** Deletes the age group for good, with its teams, games and training (and on the coach server its lone players). */
     suspend fun deleteAgeGroup(ageGroupId: String)
     suspend fun getAgeGroupDetails(ageGroupId: String): AgeGroupDetails
+    /** The age group Home tab's open items, for what the signed-in user may act on (both servers). */
+    suspend fun getAgeGroupHome(ageGroupId: String): com.sportssoftw.squadcall.model.AgeGroupHome
     suspend fun getAgeGroupSeasonRecord(ageGroupId: String): com.sportssoftw.squadcall.model.AgeGroupSeasonRecord
     suspend fun getAgeGroupFullStats(ageGroupId: String): com.sportssoftw.squadcall.model.FullStatsData
     suspend fun getAgeGroupStaff(ageGroupId: String): List<AgeGroupStaffMember>

@@ -14,6 +14,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import com.sportssoftw.squadcall.presentation.ui.components.OnReturnToApp
 import com.sportssoftw.squadcall.presentation.ui.components.useNavigationRail
 import com.sportssoftw.squadcall.presentation.ui.components.isLandscapeLayout
+import com.sportssoftw.squadcall.presentation.ui.components.shortWindow
 import com.sportssoftw.squadcall.presentation.ui.theme.ClubChrome
 import com.sportssoftw.squadcall.presentation.ui.theme.ChromeHighlight
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
@@ -60,9 +61,9 @@ import kotlin.time.Instant
 
 
 /**
- * The hub for one age group (design 33): Stats · Teams · Matches · Members tabs under a fixed header
- * (name, "Born 2012 · 26/27", and Teams · Players · Staff · Upcoming -- each number switches to its
- * tab). Always opens on Stats. From a medium-width window up the bottom bar becomes a side rail (33e). Each add/manage
+ * The hub for one age group (design 33): Home · Stats · Matches · Training · Members tabs under a fixed
+ * header (name, "Born 2012 · 26/27", and Teams · Players · Staff · Upcoming -- each number switches to
+ * its tab; Teams to Home). Always opens on Home: the teams and what's still open there. From a medium-width window up the bottom bar becomes a side rail (33e). Each add/manage
  * affordance is gated on its own `AgeGroupDetails` flag -- `canAddStaff` (coordinator+ only),
  * `canCreateTeam`, `canManageMatch` (schedule), or `canAssignPlayersToAgeGroup` (add players). The coach app's staff
  * (`canLeaveAgeGroup`, which only the coach server sets) leave it from ⋮, with their password; then [onLeftAgeGroup].
@@ -92,6 +93,8 @@ fun AgeGroupDetailsScreen(
     onNavigateToCreateSessions: (ageGroupId: String) -> Unit = {},
     onNavigateToAddSession: (ageGroupId: String, date: LocalDate?) -> Unit = { _, _ -> },
     onNavigateToSession: (sessionId: String) -> Unit = {},
+    // A training ratings item on Home: Rate players.
+    onNavigateToRateSession: (sessionId: String) -> Unit = {},
     refreshOnReturn: Boolean = false,
     // How many sessions Create sessions just made: "24 sessions created", shown once.
     sessionsCreated: Int? = null,
@@ -114,6 +117,7 @@ fun AgeGroupDetailsScreen(
         val plansState by viewModel.plans.collectAsStateWithLifecycle()
         val sessionsState by viewModel.sessions.collectAsStateWithLifecycle()
         val fullStats by viewModel.fullStats.collectAsStateWithLifecycle()
+        val openItems by viewModel.openItems.collectAsStateWithLifecycle()
         val tab by viewModel.tab.collectAsStateWithLifecycle()
         val matchesTeamId by viewModel.matchesTeamId.collectAsStateWithLifecycle()
         val sessionsCalendar by viewModel.sessionsCalendar.collectAsStateWithLifecycle()
@@ -146,7 +150,11 @@ fun AgeGroupDetailsScreen(
         LaunchedEffect(viewModel) { viewModel.left.collect { onLeftAgeGroup() } }
         LaunchedEffect(refreshOnReturn) { if (refreshOnReturn) viewModel.load(ageGroupId, forceReload = true) }
         // Its match lists have no live socket: refreshed when the app or this screen is shown again.
-        OnReturnToApp { viewModel.refreshMatches(ageGroupId) }
+        // The open items too: a call-up sent or a report filled meanwhile drops off Home.
+        OnReturnToApp {
+            viewModel.refreshMatches(ageGroupId)
+            viewModel.loadOpenItems(ageGroupId)
+        }
         val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
         val refreshFailedText = Res.string.msg_refresh_failed
         LaunchedEffect(viewModel) {
@@ -162,6 +170,7 @@ fun AgeGroupDetailsScreen(
                 plansState = plansState,
                 sessionsState = sessionsState,
                 fullStats = fullStats,
+                openItems = openItems,
                 snackbarHostState = snackbarHostState,
                 tab = tab,
                 matchesTeamId = matchesTeamId,
@@ -182,6 +191,7 @@ fun AgeGroupDetailsScreen(
                 onCreateSessions = { onNavigateToCreateSessions(ageGroupId) },
                 onAddSession = { date -> onNavigateToAddSession(ageGroupId, date) },
                 onOpenSession = onNavigateToSession,
+                onRateSession = onNavigateToRateSession,
                 onSeasonPlan = { edit -> onNavigateToSeasonPlan(ageGroupId, edit) },
                 onMonthPlan = { month, edit -> onNavigateToMonthPlan(ageGroupId, month, edit) },
                 onWeekPlan = { monday, edit -> onNavigateToWeekPlan(ageGroupId, monday, edit) },
@@ -223,8 +233,8 @@ fun AgeGroupDetailsScreen(
 
 private val AgeGroupTab.icon
     get() = when (this) {
+        AgeGroupTab.HOME -> Res.drawable.ic_home
         AgeGroupTab.STATS -> Res.drawable.ic_stats
-        AgeGroupTab.TEAMS -> Res.drawable.ic_teams
         AgeGroupTab.MATCHES -> Res.drawable.ic_calendar
         AgeGroupTab.TRAINING -> Res.drawable.ic_training
         AgeGroupTab.MEMBERS -> Res.drawable.ic_player
@@ -232,8 +242,8 @@ private val AgeGroupTab.icon
 
 private val AgeGroupTab.label
     get() = when (this) {
+        AgeGroupTab.HOME -> Res.string.tab_home
         AgeGroupTab.STATS -> Res.string.team_tab_stats
-        AgeGroupTab.TEAMS -> Res.string.tab_teams
         AgeGroupTab.MATCHES -> Res.string.team_tab_matches
         AgeGroupTab.TRAINING -> Res.string.tab_training
         AgeGroupTab.MEMBERS -> Res.string.team_tab_players
@@ -245,11 +255,12 @@ private val AgeGroupTab.label
 private fun AgeGroupDetailsContent(
     uiState: AgeGroupDetailsUiState,
     recordState: AgeGroupRecordUiState,
-    // False in the coach app: no Training tab.
+    // False without training (AppFeatures): no Training tab. Both apps have it today.
     showTraining: Boolean = true,
     plansState: AgeGroupPlansUiState = AgeGroupPlansUiState.Loading,
     sessionsState: AgeGroupSessionsUiState = AgeGroupSessionsUiState.Loading,
     fullStats: com.sportssoftw.squadcall.model.FullStatsData? = null,
+    openItems: AgeGroupOpenItemsUiState = AgeGroupOpenItemsUiState.Loading,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     tab: AgeGroupTab,
     matchesTeamId: String?,
@@ -272,6 +283,7 @@ private fun AgeGroupDetailsContent(
     onCreateSessions: () -> Unit = {},
     onAddSession: (LocalDate?) -> Unit = {},
     onOpenSession: (String) -> Unit = {},
+    onRateSession: (String) -> Unit = {},
     onSeasonPlan: (edit: Boolean) -> Unit = {},
     onMonthPlan: (LocalDate, edit: Boolean) -> Unit = { _, _ -> },
     onWeekPlan: (LocalDate, edit: Boolean) -> Unit = { _, _ -> },
@@ -306,6 +318,7 @@ private fun AgeGroupDetailsContent(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = isLandscapeLayout
+        val short = shortWindow()
         val rail = useNavigationRail()
         Row(Modifier.fillMaxSize()) {
             if (rail && details != null) DetailRail(tabItems, tabIndex, selectIndex)
@@ -322,7 +335,8 @@ private fun AgeGroupDetailsContent(
                             onNavigateBack = onNavigateBack,
                             actions = { if (details != null) OverflowMenu(details, invitesStaff, canLeave, onAddPlayers, onAddStaff, onCreateTeam, onCreateMatch, onEditAgeGroup, onInviteStaff, onLeave) }
                         )
-                        if (details != null) AgeGroupStrip(details, selectTab)
+                        // A phone lying down gives Home its height (teams and open items side by side); a tablet keeps the strip.
+                        if (details != null && !(tab == AgeGroupTab.HOME && short)) AgeGroupStrip(details, selectTab)
                     }
                 },
                 // The coach app's Free plan: a banner above the tabs, or at the bottom beside the rail.
@@ -361,15 +375,20 @@ private fun AgeGroupDetailsContent(
                                 AgeGroupTab.STATS -> AgeGroupStatsTab(
                                     details = d, recordState = recordState, listState = listStates.getValue(tab), padding = padding, modifier = tabModifier,
                                     nextHint = nextHint, onViewNext = next?.let { { onMatchClick(it.id) } }, sideBySide = landscape,
-                                    onGoToTeams = { onTabSelected(AgeGroupTab.TEAMS) }, onRetry = onRetryRecord,
+                                    onGoToTeams = { onTabSelected(AgeGroupTab.HOME) }, onRetry = onRetryRecord,
                                     onFilterSelected = onFilterSelected, onOpenPlayer = onPlayerClick, onOpenMatch = onMatchClick,
+                                    onOpenTeam = onTeamClick,
                                     fullStats = fullStats,
                                     onOpenFullStats = onOpenFullStats
                                 )
-                                AgeGroupTab.TEAMS -> AgeGroupTeamsTab(
-                                    details = d, recordState = recordState, listState = listStates.getValue(tab), padding = padding, modifier = tabModifier,
+                                AgeGroupTab.HOME -> AgeGroupHomeTab(
+                                    details = d, recordState = recordState, openItems = openItems, listState = listStates.getValue(tab), padding = padding, modifier = tabModifier,
+                                    sideBySide = landscape,
                                     nextLabel = { m -> "${dateLabel(m.dateTime)} vs ${opponentsById[m.opponentId]?.let { o -> o.shortName ?: o.name } ?: "—"}" },
-                                    onCreateTeam = { onCreateTeam(d) }, onOpenTeam = onTeamClick
+                                    onCreateTeam = { onCreateTeam(d) }, onOpenTeam = onTeamClick,
+                                    onOpenMatch = onMatchClick, onRateSession = onRateSession,
+                                    // "No coach" (the clubs app): the staff are on Members.
+                                    onOpenMembers = { onTabSelected(AgeGroupTab.MEMBERS) }
                                 )
                                 AgeGroupTab.MATCHES -> AgeGroupMatchesTab(
                                     details = d, teamFilter = matchesTeamId, listState = listStates.getValue(tab), padding = padding, modifier = tabModifier,
@@ -454,14 +473,14 @@ private fun OverflowMenu(
     }
 }
 
-/** Teams · Players · Staff · Upcoming -- each switches to its tab (Players and Staff both open Members). */
+/** Teams · Players · Staff · Upcoming -- each switches to its tab (Teams opens Home; Players and Staff both open Members). */
 @Composable
 private fun AgeGroupStrip(details: AgeGroupDetails, onSelect: (AgeGroupTab) -> Unit) {
     // No padding around the cells or the lines: they all reach the strip's edges.
     Column(Modifier.fillMaxWidth().background(ClubChrome)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            StripStat(details.teams.size.toString(), stringResource(Res.string.tab_teams), Modifier.weight(1f)) { onSelect(AgeGroupTab.TEAMS) }
+            StripStat(details.teams.size.toString(), stringResource(Res.string.tab_teams), Modifier.weight(1f)) { onSelect(AgeGroupTab.HOME) }
             StripDivider()
             StripStat(details.players.size.toString(), stringResource(Res.string.tab_players), Modifier.weight(1f)) { onSelect(AgeGroupTab.MEMBERS) }
             StripDivider()
@@ -549,10 +568,16 @@ private fun sampleRecord(details: AgeGroupDetails, staff: Boolean): AgeGroupSeas
 }
 
 @Composable
-private fun AgeGroupPreview(details: AgeGroupDetails, record: AgeGroupRecordUiState, tab: AgeGroupTab, dark: Boolean = false) {
+private fun AgeGroupPreview(
+    details: AgeGroupDetails,
+    record: AgeGroupRecordUiState,
+    tab: AgeGroupTab,
+    dark: Boolean = false,
+    openItems: AgeGroupOpenItemsUiState = AgeGroupOpenItemsUiState.Loaded(sampleOpenItems())
+) {
     SquadcallTheme(darkTheme = dark) {
         AgeGroupDetailsContent(
-            uiState = AgeGroupDetailsUiState.Idle(details), recordState = record, tab = tab, matchesTeamId = null, searchQuery = "",
+            uiState = AgeGroupDetailsUiState.Idle(details), recordState = record, openItems = openItems, tab = tab, matchesTeamId = null, searchQuery = "",
             onTabSelected = {}, onFilterSelected = {}, onMatchesTeamSelected = {}, onSearchChange = {},
             onNavigateBack = {}, onRetry = {}, onRetryRecord = {}, onPlayerClick = {}, onTeamClick = {}, onMatchClick = {},
             onAddPlayers = {}, onAddStaff = {}, onCreateTeam = {}, onCreateMatch = {}
@@ -569,10 +594,33 @@ private fun AgeGroupStatsPreview() {
 
 @Preview
 @Composable
-private fun AgeGroupTeamsPreview() {
+private fun AgeGroupHomePreview() {
     val d = sampleDetails(populated = true, canManage = true)
-    AgeGroupPreview(d, AgeGroupRecordUiState.Loaded(sampleRecord(d, staff = true)), AgeGroupTab.TEAMS)
+    AgeGroupPreview(d, AgeGroupRecordUiState.Loaded(sampleRecord(d, staff = true)), AgeGroupTab.HOME)
 }
+
+@Preview
+@Composable
+private fun AgeGroupHomeNothingOpenPreview() {
+    val d = sampleDetails(populated = true, canManage = true)
+    AgeGroupPreview(d, AgeGroupRecordUiState.Loaded(sampleRecord(d, staff = true)), AgeGroupTab.HOME, openItems = AgeGroupOpenItemsUiState.Loaded(emptyList()))
+}
+
+@Preview(widthDp = 780, heightDp = 360)
+@Composable
+private fun AgeGroupHomeLandscapePreview() {
+    val d = sampleDetails(populated = true, canManage = true)
+    AgeGroupPreview(d, AgeGroupRecordUiState.Loaded(sampleRecord(d, staff = true)), AgeGroupTab.HOME)
+}
+
+private fun sampleOpenItems(): List<ClubHomeAlert> = listOf(
+    ClubHomeAlert(
+        ClubHomeAlertType.CALLUPS_UNSENT, count = 2, date = LocalDate(2026, 12, 14),
+        matches = listOf(ClubHomeAlertMatch("m1", "Sub 2015 A", "Benfica"), ClubHomeAlertMatch("m2", "Sub 2015 B", "Sporting"))
+    ),
+    ClubHomeAlert(ClubHomeAlertType.MATCH_REPORT_PENDING, count = 1, date = LocalDate(2026, 11, 30), matchId = "m3", teamName = "Sub 2015 A", opponentName = "Benfica"),
+    ClubHomeAlert(ClubHomeAlertType.MATCH_NOT_PLAYED, count = 1, date = LocalDate(2026, 11, 29), matchId = "m4", teamName = "Sub 2015 B", opponentName = "Porto")
+)
 
 @Preview
 @Composable
@@ -586,7 +634,7 @@ private fun AgeGroupMembersParentPreview() {
 @Composable
 private fun AgeGroupStaffPreview() {
     val d = sampleDetails(populated = true, canManage = false).copy(canLeaveAgeGroup = true)
-    AgeGroupPreview(d, AgeGroupRecordUiState.Loaded(sampleRecord(d, staff = true)), AgeGroupTab.TEAMS)
+    AgeGroupPreview(d, AgeGroupRecordUiState.Loaded(sampleRecord(d, staff = true)), AgeGroupTab.HOME)
 }
 
 @Preview

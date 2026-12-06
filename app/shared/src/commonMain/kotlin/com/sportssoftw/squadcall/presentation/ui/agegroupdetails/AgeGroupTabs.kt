@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sportssoftw.squadcall.model.*
 import com.sportssoftw.squadcall.presentation.ui.components.MatchRow
+import com.sportssoftw.squadcall.presentation.ui.components.OpenItemsSection
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.sportssoftw.squadcall.presentation.ui.components.PersonPhoto
 import com.sportssoftw.squadcall.presentation.ui.components.RatingPill
 import com.sportssoftw.squadcall.presentation.ui.components.StatsCard
@@ -105,7 +107,7 @@ import squadcall.app.shared.generated.resources.btn_add_one_session
 import squadcall.app.shared.generated.resources.btn_calendar
 import squadcall.app.shared.generated.resources.btn_list
 
-// The four tabs of Age Group Details (design 33). Every number is derived from AgeGroupDetails (teams,
+// The tabs of Age Group Details (design 33). Every number is derived from AgeGroupDetails (teams,
 // fixtures, staff, pool) and AgeGroupSeasonRecord (each team's season) by the shared code in
 // SeasonStats.kt.
 
@@ -121,12 +123,14 @@ private fun TabHeading(title: String, action: Pair<String, () -> Unit>?) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         StatsHeading(title, Modifier.weight(1f))
         if (action != null) {
-            Text(
-                action.first,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                color = PitchGreen,
-                modifier = Modifier.clickable(onClick = action.second)
-            )
+            // A 48dp target around the short label.
+            Box(Modifier.heightIn(min = 48.dp).clickable(onClick = action.second).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    action.first,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
+                    color = PitchGreen
+                )
+            }
         }
     }
 }
@@ -171,13 +175,15 @@ internal fun AgeGroupStatsTab(
     onOpenPlayer: (String) -> Unit,
     // A team's last-five result square opens that match.
     onOpenMatch: (String) -> Unit,
+    // The rest of a team's row in Results by team opens the team.
+    onOpenTeam: (String) -> Unit = {},
     // The leaders card's data (the Full stats data); null hides it until loaded.
     fullStats: FullStatsData? = null,
     // The Full stats table for the whole age group, from the leaders card's footer.
     onOpenFullStats: () -> Unit = {}
 ) {
     LazyColumn(modifier, state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        statsItems(details, recordState, nextHint, onViewNext, sideBySide, onGoToTeams, onRetry, onFilterSelected, onOpenPlayer, onOpenMatch)
+        statsItems(details, recordState, nextHint, onViewNext, sideBySide, onGoToTeams, onRetry, onFilterSelected, onOpenPlayer, onOpenMatch, onOpenTeam)
         // As a team's Team leaders, for the whole age group: the ranking is games and trainings together
         // (the developer, 2026-10-24; it replaced the training card with its month filter and sort).
         if (fullStats != null && details.teams.isNotEmpty() && recordState is AgeGroupRecordUiState.Loaded) {
@@ -199,7 +205,8 @@ private fun LazyListScope.statsItems(
     onRetry: () -> Unit,
     onFilterSelected: (StatsFilter) -> Unit,
     onOpenPlayer: (String) -> Unit,
-    onOpenMatch: (String) -> Unit
+    onOpenMatch: (String) -> Unit,
+    onOpenTeam: (String) -> Unit
 ) {
         when {
             details.teams.isEmpty() -> item {
@@ -247,12 +254,12 @@ private fun LazyListScope.statsItems(
                         if (sideBySide) {
                             item {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                                    Box(Modifier.weight(1f)) { ResultsByTeamCard(record, recordState.filter, combined, onOpenMatch) }
+                                    Box(Modifier.weight(1f)) { ResultsByTeamCard(record, recordState.filter, combined, onOpenMatch, onOpenTeam) }
                                     Box(Modifier.weight(1f)) { PoolMinutesCard(record, recordState.filter, details.ageGroup.name, teamsById, onOpenPlayer) }
                                 }
                             }
                         } else {
-                            item { ResultsByTeamCard(record, recordState.filter, combined, onOpenMatch) }
+                            item { ResultsByTeamCard(record, recordState.filter, combined, onOpenMatch, onOpenTeam) }
                             item { PoolMinutesCard(record, recordState.filter, details.ageGroup.name, teamsById, onOpenPlayer) }
                         }
                     }
@@ -261,19 +268,44 @@ private fun LazyListScope.statsItems(
         }
 }
 
+/**
+ * Each team's season, then the age group as a whole in a footer. A team's whole row opens the team
+ * (carbon ripple); its last-five squares each open their match. Staff see the team's average rating,
+ * the same chip as on Home's team cards.
+ */
 @Composable
-private fun ResultsByTeamCard(record: AgeGroupSeasonRecord, filter: StatsFilter, combined: TeamRecordTotals, onOpenMatch: (String) -> Unit) {
+private fun ResultsByTeamCard(
+    record: AgeGroupSeasonRecord,
+    filter: StatsFilter,
+    combined: TeamRecordTotals,
+    onOpenMatch: (String) -> Unit,
+    onOpenTeam: (String) -> Unit
+) {
     StatsCard(contentPadding = 0.dp) {
         StatsHeading(stringResource(Res.string.ag_results_by_team), Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp))
         record.teams.forEachIndexed { i, team ->
             if (i > 0) HorizontalDivider(color = CarbonGray.copy(alpha = 0.07f))
             val t = team.totals(filter)
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            val avg = if (record.canSeeRatings) team.averageRating() else null
+            val openLabel = stringResource(Res.string.cd_open_team, team.teamName)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = DeepCarbon.copy(alpha = 0.06f)),
+                        onClickLabel = openLabel
+                    ) { onOpenTeam(team.teamId) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(team.teamName, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold, fontSize = 14.5.sp), color = DeepCarbon, modifier = Modifier.weight(1f))
-                    Text(stringResource(Res.string.ag_goals, t.goalsFor, t.goalsAgainst), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp), color = StatsSecondaryText)
+                    Column(Modifier.weight(1f)) {
+                        Text(team.teamName, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold, fontSize = 14.5.sp, lineHeight = 20.sp), color = DeepCarbon)
+                        Text(stringResource(Res.string.ag_goals, t.goalsFor, t.goalsAgainst), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp), color = StatsSecondaryText)
+                    }
+                    if (avg != null) RatingPill(avg, avg.twoDecimals(), minWidth = 40.dp, height = 32.dp, fontSize = 14.5.sp, corner = 9.dp)
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     WdlCount(t.won, stringResource(Res.string.record_form_win), SuccessGreen)
                     Spacer(Modifier.width(10.dp))
@@ -443,44 +475,101 @@ private fun MinutesBand.range() = when (this) {
     MinutesBand.NONE -> "0 min"
 }
 
-// ---- Teams ----
+// ---- Home ----
 
-/** Each team with its season (All matches), players used, avg rating for staff, and its next fixture. */
+/**
+ * The age group's Home (it replaced the Teams tab): each team with its season (All matches), players
+ * used, avg rating for staff and its next fixture; then what's still open for the viewer (call-ups,
+ * results, reports, training ratings; on the clubs server also no coach). [sideBySide] (landscape): the
+ * teams on the left, the open items on the right.
+ */
 @Composable
-internal fun AgeGroupTeamsTab(
+internal fun AgeGroupHomeTab(
     details: AgeGroupDetails,
     recordState: AgeGroupRecordUiState,
+    openItems: AgeGroupOpenItemsUiState,
     listState: LazyListState,
     padding: PaddingValues,
     modifier: Modifier,
+    sideBySide: Boolean,
     nextLabel: @Composable (Match) -> String,
     onCreateTeam: () -> Unit,
-    onOpenTeam: (String) -> Unit
+    onOpenTeam: (String) -> Unit,
+    onOpenMatch: (String) -> Unit,
+    onRateSession: (String) -> Unit,
+    onOpenMembers: () -> Unit
 ) {
     val records = (recordState as? AgeGroupRecordUiState.Loaded)?.record?.teams?.associateBy { it.teamId }.orEmpty()
     val staff = (recordState as? AgeGroupRecordUiState.Loaded)?.record?.canSeeRatings == true
+    val teams = details.teams.sortedBy { it.name }
+    val teamsHeading: @Composable () -> Unit = {
+        TabHeading(
+            stringResource(Res.string.team_heading_count, stringResource(Res.string.tab_teams), details.teams.size),
+            if (details.canCreateTeam) stringResource(Res.string.ag_create_team_short) to onCreateTeam else null
+        )
+    }
+    val noTeams: @Composable () -> Unit = {
+        EmptyCard(
+            stringResource(Res.string.ag_no_teams_title),
+            stringResource(Res.string.ag_no_teams_body_teams),
+            if (details.canCreateTeam) stringResource(Res.string.label_create_team) to onCreateTeam else null
+        )
+    }
+    val teamCard: @Composable (Team) -> Unit = { team ->
+        val next = details.upcomingMatches.firstOrNull { it.teamId == team.id && it.status == MatchStatus.SCHEDULED }
+        TeamCard(team, records[team.id], staff, next?.let { nextLabel(it) }) { onOpenTeam(team.id) }
+    }
+    val open: @Composable () -> Unit = { OpenItemsCard(openItems, onOpenMatch, onRateSession, onOpenMembers) }
+
     LazyColumn(modifier, state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            TabHeading(
-                stringResource(Res.string.team_heading_count, stringResource(Res.string.tab_teams), details.teams.size),
-                if (details.canCreateTeam) stringResource(Res.string.ag_create_team_short) to onCreateTeam else null
-            )
-        }
-        if (details.teams.isEmpty()) {
-            item {
-                EmptyCard(
-                    stringResource(Res.string.ag_no_teams_title),
-                    stringResource(Res.string.ag_no_teams_body_teams),
-                    if (details.canCreateTeam) stringResource(Res.string.label_create_team) to onCreateTeam else null
-                )
+        if (sideBySide) {
+            item(key = "home") {
+                Row(Modifier.fillMaxWidth().widthIn(max = 1040.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        teamsHeading()
+                        if (teams.isEmpty()) noTeams() else teams.forEach { teamCard(it) }
+                    }
+                    Box(Modifier.weight(1f)) { open() }
+                }
             }
         } else {
-            items(details.teams.sortedBy { it.name }, key = { it.id }) { team ->
-                val record = records[team.id]
-                val next = details.upcomingMatches.firstOrNull { it.teamId == team.id && it.status == MatchStatus.SCHEDULED }
-                TeamCard(team, record, staff, next?.let { nextLabel(it) }) { onOpenTeam(team.id) }
+            item(key = "teams-heading") { teamsHeading() }
+            if (teams.isEmpty()) item(key = "no-teams") { noTeams() }
+            else items(teams, key = { it.id }) { teamCard(it) }
+            // 24dp between the sections: the list's 10dp plus this.
+            item(key = "open-items") { Box(Modifier.padding(top = 14.dp)) { open() } }
+        }
+    }
+}
+
+/** "Open items · N" and its card; a spinner while it loads, nothing when it couldn't. */
+@Composable
+private fun OpenItemsCard(
+    state: AgeGroupOpenItemsUiState,
+    onOpenMatch: (String) -> Unit,
+    onRateSession: (String) -> Unit,
+    onOpenMembers: () -> Unit
+) {
+    val title = stringResource(Res.string.label_open_items)
+    when (state) {
+        AgeGroupOpenItemsUiState.Error -> Unit
+        AgeGroupOpenItemsUiState.Loading -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TabHeading(title, null)
+            Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = PitchGreen, modifier = Modifier.size(24.dp))
             }
         }
+        is AgeGroupOpenItemsUiState.Loaded -> OpenItemsSection(
+            title = title,
+            alerts = state.items,
+            onOpenMatch = onOpenMatch,
+            onRateSession = onRateSession,
+            onOpenAgeGroup = { onOpenMembers() },
+            emptyState = true,
+            heading = { t ->
+                TabHeading(if (state.items.isEmpty()) t else stringResource(Res.string.team_heading_count, t, state.items.size), null)
+            }
+        )
     }
 }
 

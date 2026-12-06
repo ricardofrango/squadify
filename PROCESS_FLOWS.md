@@ -502,6 +502,32 @@ Alerts carry structured parts (`ageGroupName`, `date`, `count`, and for a pendin
 
 `MATCH_NOT_PLAYED` is a game whose result is missing: never started, 2 hours or more past its kickoff (`TECHNICAL_DECISIONS.md` §71). One per match, oldest first, with `matchId`, the names and the day it was due; amber, since it's overdue by definition, grouped from three like the reports. It goes to whoever can enter the result (`MANAGE_LIVE_MATCH`: admins and coordinators everywhere, the age group's staff by default). It clears once the game is started, its result entered (§8.1c) or it's cancelled. Tapping it opens the match, where Enter result is.
 
+The call-up, missing-result, report and training-ratings rules live in `server/core` (`OpenItems.matchItems` / `OpenItems.ratingItems`, `TECHNICAL_DECISIONS.md` §92): this use case decides who sees which (the team sets above) and the age group Home (§3.3c) uses the same rules. Match items carry their team's `ageGroupId` (on a call-up day, each of its `matches`), so the clubs app's Age groups tab counts each age group's items from this response.
+
+### 3.3c Get Age Group Open Items (`GetAgeGroupOpenItemsUseCase`, both servers)
+
+The age group **Home** tab's "Open items" (`GET /age-groups/{id}/home` on the clubs server, `/v1/age-groups/{id}/home` on the coach server): `AgeGroupHome(alerts)`, the same `ClubHomeAlert`s as the club Home, for one age group and what the caller may act on. Who may act on what is asked of each server's `AccessPolicy`, per team.
+
+```mermaid
+graph TD
+    A[Start: userId, ageGroupId] --> B[Fetch age group]
+    B -- not found --> N(["Throw NotFoundException"])
+    B -- found --> C["AccessPolicy.requireViewGames (club member / space owner or staff)"]
+    C -- denied --> F(["Throw ForbiddenException"])
+    C -- allowed --> D{"checksCoach (clubs server) and requireManageStaff and no COACH on its staff?"}
+    D -- Yes --> E["AGE_GROUP_NEEDS_COACH"]
+    D -- No --> G
+    E --> G["Its teams' matches → OpenItems.matchItems: call-ups (teams passing requireManageCallUps), missing results (requireManageLiveMatch), reports (requireManageMatch)"]
+    G --> H{"requireTrainingInPlan (coach: the space's plan has training) and requireRateTraining?"}
+    H -- Yes --> I["OpenItems.ratingItems: sessions with players still unrated"]
+    H -- No --> Z
+    I --> Z(["Return AgeGroupHome"])
+```
+
+- **No coach:** the coach server doesn't check it (`checksCoach = false`): a space's owner coaches every age group in it without a staff row, so the item could never be right.
+- **Plans:** missing training plans stay on the club Home only.
+- **Coach list count:** `GET /v1/spaces` and `GET /v1/spaces/{id}` carry each unlocked age group's count (`SpaceAgeGroup.openItems`, 0 when locked), from `GetAgeGroupOpenItemsUseCase.items` in the same transaction.
+
 ### 3.4 Update Club (`UpdateClubUseCase`)
 
 ```mermaid
@@ -3143,7 +3169,7 @@ graph TD
 
 All in one transaction, so a refused setup creates nothing. Being staff in other spaces doesn't count.
 
-`GET /v1/spaces` (`GetSpacesUseCase`) returns every space the coach is in from `ClubRepository.getMemberships`, their own first, each as `SpaceAgeGroups` with `isOwner` and their age groups there: all of their own space's, only the ones with a staff row in the others, the space's `plan` and the ones it locks (`lockedAgeGroupIds`), and for their own space `ageGroupsThisSeason` (its age groups in today's season, from `CoachSeasons.currentOrNull`, which creates none; 0 for staff) and `ageGroupsLeft` (the plan's age groups a season less those, none below 0; null with no limit, and for staff), and `showsAds` (`PlanLimits.showsAds`: Free; the app shows a banner on that space's screens). While plans are off (`PLANS_ENABLED`, §84) every space's `plan` is Pro (`CoachPlans.planOf`) and `showsAds` is true (`CoachPlans.showsAds`: every plan's ads are on until plans are); once on, only Free's. Each space also carries `items` (since Home v2, 2026-12-03): one `SpaceAgeGroup` per entry of `ageGroups`, in the same order, with the age group's active teams' names, its next game and whether it's locked for this coach, built by the same private builder as §13.7, so the coach app's Home is one call. `lockedAgeGroupIds` is the `locked` ones of `items`. An empty list before they set up or join one.
+`GET /v1/spaces` (`GetSpacesUseCase`) returns every space the coach is in from `ClubRepository.getMemberships`, their own first, each as `SpaceAgeGroups` with `isOwner` and their age groups there: all of their own space's, only the ones with a staff row in the others, the space's `plan` and the ones it locks (`lockedAgeGroupIds`), and for their own space `ageGroupsThisSeason` (its age groups in today's season, from `CoachSeasons.currentOrNull`, which creates none; 0 for staff) and `ageGroupsLeft` (the plan's age groups a season less those, none below 0; null with no limit, and for staff), and `showsAds` (`PlanLimits.showsAds`: Free; the app shows a banner on that space's screens). While plans are off (`PLANS_ENABLED`, §84) every space's `plan` is Pro (`CoachPlans.planOf`) and `showsAds` is true (`CoachPlans.showsAds`: every plan's ads are on until plans are); once on, only Free's. Each space also carries `items` (since Home v2, 2026-12-03): one `SpaceAgeGroup` per entry of `ageGroups`, in the same order, with the age group's active teams' names, its next game, whether it's locked for this coach and, when it isn't, how many items are open there for them (`openItems`, §3.3c), built by the same private builder as §13.7, so the coach app's Home is one call. `lockedAgeGroupIds` is the `locked` ones of `items`. An empty list before they set up or join one.
 
 `GET /v1/plans` (`GetPlansUseCase`, in the app's `Accept-Language`, or `?language=`) returns `PlansResponse`: every plan from `PlanLimits`, cheapest first, with its name, features (their lines in Portuguese for "pt", English otherwise) and limits, `currentPlan`, the plan of the space the coach owns (`ClubRepository.getMemberships`, the CLUB_ADMIN one; null without one), `requestedPlan`, the plan its owner asked for (`plan_requests`; null: none), `changeBy` (`INSTANT` locally, `STORE` with Google's service account, else `REQUEST`), while plans are off `currentPlan` is Pro (§84), each paid plan's `storeProducts`, and from the space's entitled store subscriptions `currentPeriod`, `pendingPlan` and `pendingFrom`, with `storeAccountId` (the owner's user id) for the app to tag purchases with. The coach server's `GET /v1/age-groups/{id}/details` is `GetAgeGroupDetailsUseCase` (§4.4b) plus `staffFullOnPlan` (`CoachPlans.staffFullOn`: the space's plan when the age group has no room for more staff, else null) and `canLeaveAgeGroup` (a staff member who isn't the space's owner; §13.11).
 

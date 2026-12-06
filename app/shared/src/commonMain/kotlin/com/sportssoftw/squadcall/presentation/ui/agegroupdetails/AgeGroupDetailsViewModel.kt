@@ -13,6 +13,7 @@ import com.sportssoftw.squadcall.domain.repository.UiPreferencesRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupDetailsUseCase
+import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupHomeUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupSeasonRecordUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetTrainingPlansUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetTrainingSessionsUseCase
@@ -46,6 +47,7 @@ import squadcall.app.shared.generated.resources.msg_remove_staff_failed
 
 class AgeGroupDetailsViewModel(
     private val getAgeGroupDetailsUseCase: GetAgeGroupDetailsUseCase,
+    private val getAgeGroupHomeUseCase: GetAgeGroupHomeUseCase,
     private val getAgeGroupSeasonRecordUseCase: GetAgeGroupSeasonRecordUseCase,
     private val getTrainingPlansUseCase: GetTrainingPlansUseCase,
     private val getTrainingSessionsUseCase: GetTrainingSessionsUseCase,
@@ -98,8 +100,12 @@ class AgeGroupDetailsViewModel(
     private val _record = MutableStateFlow<AgeGroupRecordUiState>(AgeGroupRecordUiState.Loading)
     val record: StateFlow<AgeGroupRecordUiState> = _record.asStateFlow()
 
-    // Always opens on Stats (the developer's choice over design 33f's "Teams, then last used").
-    private val _tab = MutableStateFlow(AgeGroupTab.STATS)
+    // The Home tab's open items (call-ups, results, reports, ratings; on the clubs server also no coach).
+    private val _openItems = MutableStateFlow<AgeGroupOpenItemsUiState>(AgeGroupOpenItemsUiState.Loading)
+    val openItems: StateFlow<AgeGroupOpenItemsUiState> = _openItems.asStateFlow()
+
+    // Always opens on Home: the teams and what's still open there.
+    private val _tab = MutableStateFlow(AgeGroupTab.HOME)
     val tab: StateFlow<AgeGroupTab> = _tab.asStateFlow()
 
     // The Matches tab's team filter (null = all teams). Not remembered (33f).
@@ -113,6 +119,7 @@ class AgeGroupDetailsViewModel(
     fun load(ageGroupId: String, forceReload: Boolean = false) {
         if (!forceReload && _state.value is AgeGroupDetailsUiState.Idle) return
         loadRecord(ageGroupId)
+        loadOpenItems(ageGroupId)
         if (features.training) {
             loadPlans(ageGroupId)
             loadSessions(ageGroupId)
@@ -148,6 +155,7 @@ class AgeGroupDetailsViewModel(
                 coroutineScope {
                     val record = async { runCatching { getAgeGroupSeasonRecordUseCase(ageGroupId) }.getOrNull() }
                     val stats = async { runCatching { getFullStatsUseCase.ageGroup(ageGroupId) }.getOrNull() }
+                    val open = async { runCatching { getAgeGroupHomeUseCase(ageGroupId) }.getOrNull() }
                     val fresh = getAgeGroupDetailsUseCase(ageGroupId)
                     _state.update { if (it is AgeGroupDetailsUiState.Idle) fresh.idleFor(features) else it }
                     record.await()?.let { r ->
@@ -155,6 +163,7 @@ class AgeGroupDetailsViewModel(
                         _record.update { AgeGroupRecordUiState.Loaded(r, filter) }
                     }
                     stats.await()?.let { _fullStats.value = it }
+                    open.await()?.let { _openItems.value = AgeGroupOpenItemsUiState.Loaded(it.alerts) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -184,6 +193,24 @@ class AgeGroupDetailsViewModel(
                         opponents = fresh.opponents
                     )
                 ) ?: state
+            }
+        }
+    }
+
+    /**
+     * The Home tab's open items. Quietly (no spinner) once loaded: on return to the screen, after closing
+     * a call-up or a report, what's done drops off; a failure then keeps what's shown.
+     */
+    fun loadOpenItems(ageGroupId: String) {
+        viewModelScope.launch {
+            val loaded = _openItems.value is AgeGroupOpenItemsUiState.Loaded
+            if (!loaded) _openItems.value = AgeGroupOpenItemsUiState.Loading
+            try {
+                _openItems.value = AgeGroupOpenItemsUiState.Loaded(getAgeGroupHomeUseCase(ageGroupId).alerts)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!loaded) _openItems.value = AgeGroupOpenItemsUiState.Error
             }
         }
     }

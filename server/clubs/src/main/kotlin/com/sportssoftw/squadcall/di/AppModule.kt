@@ -196,6 +196,8 @@ val appModule = module {
     factory { GetFullStatsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { TrainingExercisesUseCase(get(), get(), get(), get(), get()) }
     factory { GetAgeGroupDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { OpenItems(get(), get(), get(), get(), get()) }
+    factory { GetAgeGroupOpenItemsUseCase(get(), get(), get(), get(), get(), get(), get(), checksCoach = true) }
 
     factory { GetPlayerUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { GetPlayerSeasonStatsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }

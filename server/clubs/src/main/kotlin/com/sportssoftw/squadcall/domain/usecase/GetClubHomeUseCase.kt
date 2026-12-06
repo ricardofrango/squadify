@@ -18,13 +18,11 @@ import com.sportssoftw.squadcall.domain.service.TransactionManager
 import com.sportssoftw.squadcall.exception.NotFoundException
 import com.sportssoftw.squadcall.model.ClubHome
 import com.sportssoftw.squadcall.model.ClubHomeAlert
-import com.sportssoftw.squadcall.model.ClubHomeAlertMatch
 import com.sportssoftw.squadcall.model.ClubHomeAlertType
 import com.sportssoftw.squadcall.model.ClubHomeNextUp
 import com.sportssoftw.squadcall.model.ClubRole
 import com.sportssoftw.squadcall.model.ConfigurablePermission
 import com.sportssoftw.squadcall.model.MatchStatus
-import com.sportssoftw.squadcall.model.isNotPlayed
 import com.sportssoftw.squadcall.model.AgeGroupRole
 import com.sportssoftw.squadcall.model.TrainingPlanLevel
 import com.sportssoftw.squadcall.model.monthStartOf
@@ -64,7 +62,9 @@ class GetClubHomeUseCase(
     private val trainingSessionRepository: TrainingSessionRepository,
     private val trainingRatingRepository: TrainingRatingRepository
 ) {
-    private val callUpWindow = 5.days
+    private val openItems = OpenItems(
+        matchRepository, matchReportRepository, trainingSessionRepository, trainingRatingRepository, playerRepository
+    )
 
     suspend operator fun invoke(userId: String, clubId: String): ClubHome = transactionManager.runInTransaction {
         checkUserPermissionUseCase(
@@ -160,75 +160,19 @@ class GetClubHomeUseCase(
                 .toSet()
         }
 
-        val teamNames = teams.associate { it.id to it.name }
-        fun opponentLabel(opponentId: String) = opponentsById[opponentId]?.let { it.shortName ?: it.name } ?: "—"
-
-        val callUpTeamIds = alertTeamIds(ConfigurablePermission.MANAGE_CALL_UPS)
-        if (callUpTeamIds.isNotEmpty()) {
-            val cutoff = now.plus(callUpWindow)
-            allMatches
-                .filter {
-                    it.teamId in callUpTeamIds &&
-                        it.status == MatchStatus.SCHEDULED &&
-                        it.dateTime >= now && it.dateTime <= cutoff &&
-                        matchRepository.getCallUpsForMatch(it.id).isEmpty()
-                }
-                .groupBy { it.dateTime.toLocalDateTime(tz).date }
-                .toSortedMap()
-                .forEach { (date, matches) ->
-                    alerts += ClubHomeAlert(
-                        type = ClubHomeAlertType.CALLUPS_UNSENT,
-                        count = matches.size,
-                        date = date,
-                        matches = matches.sortedBy { it.dateTime }.map {
-                            ClubHomeAlertMatch(it.id, teamNames[it.teamId] ?: "—", opponentLabel(it.opponentId))
-                        }
-                    )
-                }
-        }
-
-        // Matches never started, well past their kickoff (Match.isNotPlayed): their result is missing.
-        // Oldest first, like the reports. For whoever can enter it (MANAGE_LIVE_MATCH, Staff by default).
-        val resultTeamIds = alertTeamIds(ConfigurablePermission.MANAGE_LIVE_MATCH)
-        if (resultTeamIds.isNotEmpty()) {
-            allMatches
-                .filter { it.teamId in resultTeamIds && it.isNotPlayed(now) }
-                .sortedBy { it.dateTime }
-                .forEach { match ->
-                    alerts += ClubHomeAlert(
-                        type = ClubHomeAlertType.MATCH_NOT_PLAYED,
-                        count = 1,
-                        date = match.dateTime.toLocalDateTime(tz).date,
-                        matchId = match.id,
-                        teamName = teamNames[match.teamId],
-                        opponentName = opponentLabel(match.opponentId)
-                    )
-                }
-        }
-
-        // Finished matches still waiting on their report, oldest first (the longest-overdue on top,
-        // per the design). Only matches with a full-time minute: those finished before post-match stats
-        // existed have no stats to rate, and shouldn't flood the list.
-        val reportTeamIds = alertTeamIds(ConfigurablePermission.MANAGE_MATCH)
-        if (reportTeamIds.isNotEmpty()) {
-            val finished = allMatches.filter {
-                it.teamId in reportTeamIds && it.status == MatchStatus.FINISHED && it.fullTimeMinute != null
-            }
-            val completed = matchReportRepository.getCompletedMatchIds(finished.map { it.id })
-            finished
-                .filter { it.id !in completed }
-                .sortedBy { it.dateTime }
-                .forEach { match ->
-                    alerts += ClubHomeAlert(
-                        type = ClubHomeAlertType.MATCH_REPORT_PENDING,
-                        count = 1,
-                        date = match.dateTime.toLocalDateTime(tz).date,
-                        matchId = match.id,
-                        teamName = teamNames[match.teamId],
-                        opponentName = opponentsById[match.opponentId]?.let { it.shortName ?: it.name }
-                    )
-                }
-        }
+        // Unsent call-ups (MANAGE_CALL_UPS), missing results (MANAGE_LIVE_MATCH, Staff by default) and
+        // pending reports (MANAGE_MATCH): the rules shared with the age group Home (OpenItems).
+        alerts += openItems.matchItems(
+            matches = allMatches,
+            callUpTeamIds = alertTeamIds(ConfigurablePermission.MANAGE_CALL_UPS),
+            resultTeamIds = alertTeamIds(ConfigurablePermission.MANAGE_LIVE_MATCH),
+            reportTeamIds = alertTeamIds(ConfigurablePermission.MANAGE_MATCH),
+            teamNames = teams.associate { it.id to it.name },
+            opponentName = { id -> opponentsById[id]?.let { it.shortName ?: it.name } },
+            now = now,
+            tz = tz,
+            ageGroupOfTeam = teams.associate { it.id to it.ageGroupId }
+        )
 
         // Training plans missing for the period we're in (design 40g): the season from its first day, the
         // month from the 1st, the week from Monday -- for the age groups whose training this user may edit.
@@ -257,31 +201,7 @@ class GetClubHomeUseCase(
         // Training sessions that ended with players still unrated (design 39i), oldest first. Rating is open
         // to every coach and staff member of the age group, so any staff role sees its own age groups'.
         val rateAgeGroups = if (seesWholeClub) ageGroups else ageGroups.filter { staffRoleByAgeGroup[it.id] != null }
-        val nowLocal = now.toLocalDateTime(tz)
-        val pendingSessions = rateAgeGroups.flatMap { ag ->
-            trainingSessionRepository.getByAgeGroup(ag.id)
-                .map { it.session }
-                .filter { it.ratingsOpen(nowLocal) }
-                .map { ag to it }
-        }
-        if (pendingSessions.isNotEmpty()) {
-            val ratings = trainingRatingRepository.getForSessions(pendingSessions.map { it.second.id })
-            val poolSizes = rateAgeGroups.associate { it.id to playerRepository.getPlayersByAgeGroup(it.id).size }
-            pendingSessions
-                .filter { (ag, s) -> (poolSizes[ag.id] ?: 0) > (ratings[s.id]?.size ?: 0) }
-                .sortedWith(compareBy({ it.second.date }, { it.second.startTime }))
-                .forEach { (ag, s) ->
-                    alerts += ClubHomeAlert(
-                        type = ClubHomeAlertType.TRAINING_RATINGS_PENDING,
-                        count = ratings[s.id]?.size ?: 0,
-                        total = poolSizes[ag.id],
-                        ageGroupId = ag.id,
-                        ageGroupName = ag.name,
-                        date = s.date,
-                        sessionId = s.id
-                    )
-                }
-        }
+        alerts += openItems.ratingItems(rateAgeGroups, now, tz)
 
         ClubHome(
             club = club,

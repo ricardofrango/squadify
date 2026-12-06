@@ -237,7 +237,6 @@
     <string name="wizard_problem_crest_too_big">Essa imagem é demasiado grande (5 MB no máximo).</string>
     <string name="wizard_problem_failed">Não foi possível criar os escalões. Tenta outra vez.</string>
     <string name="msg_wizard_failed_to_load">Não foi possível carregar o teu espaço.</string>
-    <string name="space_details_new">Novo</string>
     <string name="home_created">%1$s e %2$s criados</string>
     <string name="home_created_no_crest">%1$s e %2$s criados, mas o emblema não ficou em todos</string>
     <string name="space_details_import_training_skipped">Importado. O treino não está no plano deste espaço, por isso o treino não foi importado.</string>

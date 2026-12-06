@@ -248,6 +248,8 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
             onNavigateToCreateSessions = { ageGroupId -> navigator.navigate(Screen.CreateTrainingSessions(ageGroupId)) },
             onNavigateToAddSession = { ageGroupId, date -> navigator.navigate(Screen.EditTrainingSession(ageGroupId, date = date?.toString())) },
             onNavigateToSession = { sessionId -> navigator.navigate(Screen.TrainingSession(sessionId)) },
+            // A training ratings item on the Home tab opens Rate players (design 39i).
+            onNavigateToRateSession = { sessionId -> navigator.navigate(Screen.RateTraining(sessionId)) },
             sessionsCreated = sessionsCreated,
             onMessageShown = { backStackEntry.savedStateHandle[KEY_TRAINING_MESSAGE] = null },
             onNavigateToWeekPlan = { ageGroupId, monday, edit ->

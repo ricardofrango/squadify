@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -27,11 +28,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.coach.presentation.ui.space.AgeGroupCrest
 import com.sportssoftw.squadcall.coach.presentation.ui.space.bornYears
 import com.sportssoftw.squadcall.coach.presentation.ui.space.nextGameDate
 import com.sportssoftw.squadcall.coach.presentation.ui.space.teamsLine
+import com.sportssoftw.squadcall.presentation.ui.components.OpenItemsCountBadge
 import com.sportssoftw.squadcall.presentation.ui.components.SectionBorder
 import com.sportssoftw.squadcall.presentation.ui.components.SectionShape
 import com.sportssoftw.squadcall.presentation.ui.components.displayName
@@ -53,7 +56,6 @@ import squadcall.app.coach.generated.resources.home_locked_shared_no_owner
 import squadcall.app.coach.generated.resources.home_yours
 import squadcall.app.coach.generated.resources.ic_crown
 import squadcall.app.coach.generated.resources.space_details_born
-import squadcall.app.coach.generated.resources.space_details_new
 import squadcall.app.coach.generated.resources.space_details_next_game
 import squadcall.app.coach.generated.resources.space_details_owned_by
 import squadcall.app.shared.generated.resources.ic_account
@@ -67,9 +69,11 @@ private val SecondaryText = CarbonGray.copy(alpha = 0.72f)
 private val TeamsText = CarbonGray.copy(alpha = 0.9f)
 
 /**
- * One age group on Home (design `CoachHome.dc.html`): its crest, name, whose it is ("Yours" or "by {owner}"),
- * "New" and "Locked", its birth years and teams, then its next game, or, when the server says it's locked, an amber
- * strip saying on whose plan (its own: "See plans"). "New" has a green outline and tint; locked is dimmed.
+ * One age group on Home (design `CoachHome.dc.html`, open items from "Escalões, espaço e assistente"): its crest
+ * with "Yours" under it on the coach's own, its name, then whose a shared one is ("by {owner}"), "Locked" and how
+ * many items are open there ("3 open", none at zero), its birth years and teams, then its next game, or, when the
+ * server says it's locked, an amber strip saying on whose plan (its own: "See plans"). A new one has a green
+ * outline and tint; locked is dimmed.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -85,7 +89,10 @@ internal fun HomeAgeGroupCard(card: HomeCard, onClick: () -> Unit, modifier: Mod
     ) {
         Column {
             Row(Modifier.padding(start = 12.dp, top = 12.dp, end = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.alpha(if (locked) 0.45f else 1f)) { AgeGroupCrest(item.ageGroup, size = 48.dp) }
+                Column(Modifier.width(56.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.alpha(if (locked) 0.45f else 1f)) { AgeGroupCrest(item.ageGroup, size = 48.dp) }
+                    if (card.own) Pill(stringResource(Res.string.home_yours), PitchGreen.copy(alpha = 0.1f), DeepGreen, Res.drawable.ic_crown, height = 20.dp, iconSize = 12.dp)
+                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         item.ageGroup.name,
@@ -94,18 +101,16 @@ internal fun HomeAgeGroupCard(card: HomeCard, onClick: () -> Unit, modifier: Mod
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    FlowRow(
+                    val owner = card.ownerName.takeIf { !card.own }
+                    if (owner != null || locked || item.openItems > 0) FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         itemVerticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (card.own) {
-                            Pill(stringResource(Res.string.home_yours), PitchGreen.copy(alpha = 0.1f), DeepGreen, Res.drawable.ic_crown)
-                        } else {
-                            card.ownerName?.let { OwnerLine(stringResource(Res.string.space_details_owned_by, it)) }
-                        }
-                        if (card.isNew) Pill(stringResource(Res.string.space_details_new), PitchGreen, Color.White)
+                        owner?.let { OwnerLine(stringResource(Res.string.space_details_owned_by, it)) }
                         if (locked) Pill(stringResource(Res.string.home_locked), CarbonGray.copy(alpha = 0.08f), TeamsText, SharedRes.drawable.ic_lock)
+                        // The server counts none on a locked one.
+                        OpenItemsCountBadge(item.openItems)
                     }
                     Text(stringResource(Res.string.space_details_born, bornYears(item.ageGroup)), style = MaterialTheme.typography.bodySmall, color = SecondaryText)
                     Text(
@@ -166,15 +171,15 @@ private fun LockStrip(card: HomeCard) {
     }
 }
 
-/** A small rounded badge: "Yours", "New", "Locked". */
+/** A small rounded badge: "Yours", "Locked". */
 @Composable
-private fun Pill(text: String, background: Color, content: Color, icon: DrawableResource? = null) {
+private fun Pill(text: String, background: Color, content: Color, icon: DrawableResource? = null, height: Dp = 22.dp, iconSize: Dp = 13.dp) {
     Row(
-        Modifier.height(22.dp).clip(RoundedCornerShape(50)).background(background).padding(start = if (icon != null) 6.dp else 8.dp, end = 8.dp),
+        Modifier.height(height).clip(RoundedCornerShape(50)).background(background).padding(start = if (icon != null) 6.dp else 8.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        icon?.let { Icon(painterResource(it), contentDescription = null, tint = content, modifier = Modifier.size(13.dp)) }
+        icon?.let { Icon(painterResource(it), contentDescription = null, tint = content, modifier = Modifier.size(iconSize)) }
         Text(text, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = content)
     }
 }

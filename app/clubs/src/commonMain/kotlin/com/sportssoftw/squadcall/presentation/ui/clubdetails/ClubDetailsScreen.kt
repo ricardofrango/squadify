@@ -5,6 +5,8 @@ import org.koin.compose.koinInject
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.besideRail
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
+import com.sportssoftw.squadcall.presentation.ui.components.OpenItemsCountBadge
+import com.sportssoftw.squadcall.presentation.ui.components.openItemsFor
 import squadcall.app.shared.generated.resources.import_dialog_import_failed
 import squadcall.app.shared.generated.resources.import_still_running
 import squadcall.app.shared.generated.resources.msg_refresh_failed
@@ -383,6 +385,8 @@ private fun ClubDetailsTabContent(
                                 ageGroups = ageGroups,
                                 teamCountFor = { ag -> state.details?.teams?.count { it.ageGroupId == ag } ?: 0 },
                                 playerCountFor = { ag -> state.details?.ageGroupPlayerCounts?.get(ag) ?: 0 },
+                                // The club Home's items that are each age group's (its age group Home lists the same).
+                                openItemsFor = { ag -> state.home?.alerts?.openItemsFor(ag) ?: 0 },
                                 onAgeGroupClick = onNavigateToAgeGroup
                             )
                         }
@@ -436,6 +440,7 @@ private fun AgeGroupList(
     ageGroups: List<com.sportssoftw.squadcall.model.AgeGroup>,
     teamCountFor: (ageGroupId: String) -> Int,
     playerCountFor: (ageGroupId: String) -> Int,
+    openItemsFor: (ageGroupId: String) -> Int,
     onAgeGroupClick: (ageGroupId: String) -> Unit
 ) {
     // As many columns of cards as fit: one on a phone, more on a wide screen.
@@ -451,6 +456,7 @@ private fun AgeGroupList(
                 ageGroup = ageGroup,
                 teamCount = teamCountFor(ageGroup.id),
                 playerCount = playerCountFor(ageGroup.id),
+                openItems = openItemsFor(ageGroup.id),
                 onClick = { onAgeGroupClick(ageGroup.id) }
             )
         }
@@ -462,6 +468,8 @@ private fun AgeGroupCard(
     ageGroup: com.sportssoftw.squadcall.model.AgeGroup,
     teamCount: Int,
     playerCount: Int,
+    // How many items are open there for this user: an amber "3 open" under the summary, none at zero.
+    openItems: Int,
     onClick: () -> Unit
 ) {
     Card(
@@ -506,6 +514,10 @@ private fun AgeGroupCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = DeepCarbon.copy(alpha = 0.6f)
                 )
+                if (openItems > 0) {
+                    Spacer(Modifier.height(6.dp))
+                    OpenItemsCountBadge(openItems)
+                }
             }
         }
     }

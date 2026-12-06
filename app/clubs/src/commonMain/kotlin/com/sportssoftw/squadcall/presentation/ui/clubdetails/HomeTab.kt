@@ -37,6 +37,7 @@ import com.sportssoftw.squadcall.model.*
 import com.sportssoftw.squadcall.presentation.ui.components.daysAgoLabel
 import com.sportssoftw.squadcall.presentation.ui.components.shortDateLabel
 import com.sportssoftw.squadcall.presentation.ui.components.MatchRow
+import com.sportssoftw.squadcall.presentation.ui.components.OpenItemsSection
 import com.sportssoftw.squadcall.presentation.ui.theme.Amber
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
@@ -152,11 +153,7 @@ private fun ClubHomeNextUp.asMatch() = Match(
     location = location, dateTime = dateTime, venue = venue
 )
 
-/**
- * "Needs you" (design 27): one card, rows split by hairlines. Time-bound items first (call-ups), then
- * pending reports oldest first (the server already sends them in that order), then configuration
- * gaps. 1-2 pending reports are normal rows; from 3 up they collapse into one expandable group row.
- */
+/** "Needs you" (design 27): the shared open-items card, plans included; left out when nothing is open. */
 @Composable
 private fun NeedsYouSection(
     home: ClubHome,
@@ -166,184 +163,17 @@ private fun NeedsYouSection(
     onRateSession: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (home.alerts.isEmpty()) return
-    val callUps = home.alerts.filter { it.type == ClubHomeAlertType.CALLUPS_UNSENT }
-    val reports = home.alerts.filter { it.type == ClubHomeAlertType.MATCH_REPORT_PENDING }
-    val notPlayed = home.alerts.filter { it.type == ClubHomeAlertType.MATCH_NOT_PLAYED }
-    var notPlayedExpanded by rememberSaveable { mutableStateOf(false) }
-    val gaps = home.alerts.filter { it.type == ClubHomeAlertType.AGE_GROUP_NEEDS_COACH }
-    val missingPlans = home.alerts.filter { it.type.planLevel() != null }
-    val trainingRatings = home.alerts.filter { it.type == ClubHomeAlertType.TRAINING_RATINGS_PENDING }
-    var trainingExpanded by rememberSaveable { mutableStateOf(false) }
-    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    // Which call-up days (by date) are expanded into their matches.
-    val expandedCallUps = remember { mutableStateListOf<String>() }
-
-    // Each entry is one row of the card; dividers go between them.
-    val rows = buildList<@Composable () -> Unit> {
-        // A call-up to-do opens its match; a day with several matches expands into one row per match.
-        callUps.forEach { alert ->
-            val key = alert.date?.toString() ?: ""
-            val single = alert.matches.singleOrNull()
-            add {
-                AlertRowContent(
-                    title = alertText(alert),
-                    subtitle = null,
-                    dotColor = PitchGreen,
-                    trailingIcon = when {
-                        single != null -> Res.drawable.ic_chevron_right
-                        alert.matches.size > 1 -> if (key in expandedCallUps) Res.drawable.ic_expand_less else Res.drawable.ic_expand_more
-                        else -> null
-                    },
-                    onClick = when {
-                        single != null -> { { onNavigateToMatch(single.matchId) } }
-                        alert.matches.size > 1 -> { { if (!expandedCallUps.remove(key)) expandedCallUps.add(key) } }
-                        else -> null
-                    }
-                )
-            }
-            if (alert.matches.size > 1 && key in expandedCallUps) alert.matches.forEach { m ->
-                add {
-                    Box(Modifier.background(Color(0xFFFAFAFA)).padding(start = 24.dp)) {
-                        AlertRowContent(
-                            "${m.teamName} vs ${m.opponentName}", null, PitchGreen,
-                            Res.drawable.ic_chevron_right, { onNavigateToMatch(m.matchId) }
-                        )
-                    }
-                }
-            }
-        }
-        // A game never started, well past kickoff: its result is missing (amber, it's overdue by
-        // definition). Opens the match, where Enter result is. Grouped from 3, like the reports.
-        val notPlayedRow: (ClubHomeAlert) -> @Composable () -> Unit = { alert ->
-            {
-                AlertRowContent(
-                    alertText(alert),
-                    alert.date?.let { stringResource(Res.string.home_not_played_due, shortDateLabel(it), daysAgoLabel(it, today)) },
-                    Amber, Res.drawable.ic_chevron_right, alert.matchId?.let { id -> { onNavigateToMatch(id) } }
-                )
-            }
-        }
-        if (notPlayed.size >= REPORT_GROUP_THRESHOLD) {
-            val oldest = notPlayed.mapNotNull { it.date }.minOrNull()
-            add {
-                AlertRowContent(
-                    title = stringResource(Res.string.msg_home_matches_not_played, notPlayed.size),
-                    subtitle = oldest?.let { stringResource(Res.string.home_not_played_oldest, shortDateLabel(it), daysAgoLabel(it, today)) },
-                    dotColor = Amber,
-                    trailingIcon = if (notPlayedExpanded) Res.drawable.ic_expand_less else Res.drawable.ic_expand_more,
-                    onClick = { notPlayedExpanded = !notPlayedExpanded }
-                )
-            }
-            if (notPlayedExpanded) notPlayed.forEach { alert ->
-                val row = notPlayedRow(alert)
-                add { Box(Modifier.background(Color(0xFFFAFAFA)).padding(start = 24.dp)) { row() } }
-            }
-        } else {
-            notPlayed.forEach { add(notPlayedRow(it)) }
-        }
-        if (reports.size >= REPORT_GROUP_THRESHOLD) {
-            val oldest = reports.mapNotNull { it.date }.minOrNull()
-            val anyOverdue = reports.any { reportDotColor(it, today) == Amber }
-            add {
-                AlertRowContent(
-                    title = stringResource(Res.string.msg_home_match_reports_pending, reports.size),
-                    subtitle = oldest?.let { stringResource(Res.string.home_reports_oldest, shortDateLabel(it), daysAgoLabel(it, today)) },
-                    dotColor = if (anyOverdue) Amber else PitchGreen,
-                    trailingIcon = if (expanded) Res.drawable.ic_expand_less else Res.drawable.ic_expand_more,
-                    onClick = { expanded = !expanded }
-                )
-            }
-            if (expanded) reports.forEach { alert ->
-                add {
-                    // Child rows are indented on a faint grey so they read as belonging to the group.
-                    Box(Modifier.background(Color(0xFFFAFAFA)).padding(start = 24.dp)) {
-                        AlertRowContent(
-                            alertText(alert), reportPlayedLine(alert, today), reportDotColor(alert, today),
-                            Res.drawable.ic_chevron_right, alert.matchId?.let { id -> { onNavigateToMatch(id) } }
-                        )
-                    }
-                }
-            }
-        } else {
-            reports.forEach { alert ->
-                add {
-                    AlertRowContent(
-                        alertText(alert), reportPlayedLine(alert, today), reportDotColor(alert, today),
-                        Res.drawable.ic_chevron_right, alert.matchId?.let { id -> { onNavigateToMatch(id) } }
-                    )
-                }
-            }
-        }
-        // Training to-dos follow the reports' rules (design 39i): one row per session, grouped from 3 up.
-        val ratingRow: (ClubHomeAlert) -> @Composable () -> Unit = { alert ->
-            {
-                AlertRowContent(
-                    alertText(alert),
-                    if (alert.total != null) stringResource(Res.string.label_rated_count, alert.count, alert.total!!) else null,
-                    reportDotColor(alert, today),
-                    Res.drawable.ic_chevron_right,
-                    alert.sessionId?.let { id -> { onRateSession(id) } }
-                )
-            }
-        }
-        if (trainingRatings.size >= REPORT_GROUP_THRESHOLD) {
-            add {
-                AlertRowContent(
-                    title = stringResource(Res.string.home_trainings_need_ratings, trainingRatings.size),
-                    subtitle = null,
-                    dotColor = if (trainingRatings.any { reportDotColor(it, today) == Amber }) Amber else SuccessGreen,
-                    trailingIcon = if (trainingExpanded) Res.drawable.ic_expand_less else Res.drawable.ic_expand_more,
-                    onClick = { trainingExpanded = !trainingExpanded }
-                )
-            }
-            if (trainingExpanded) trainingRatings.forEach { alert ->
-                add { Box(Modifier.background(Color(0xFFFAFAFA)).padding(start = 24.dp)) { ratingRow(alert)() } }
-            }
-        } else {
-            trainingRatings.forEach { add(ratingRow(it)) }
-        }
-        // Missing plans open their editor; amber once a week has passed since the period started.
-        missingPlans.forEach { alert ->
-            add {
-                val level = alert.type.planLevel()
-                val start = alert.date
-                AlertRowContent(
-                    alertText(alert, home.seasonName),
-                    start?.let { stringResource(Res.string.home_plan_since, shortDateLabel(it)) },
-                    if (start != null && start.daysUntil(today) >= REPORT_OVERDUE_DAYS) Amber else SuccessGreen,
-                    Res.drawable.ic_chevron_right,
-                    if (level != null && start != null && alert.ageGroupId != null) { { onEditPlan(alert.ageGroupId!!, level, start) } } else null
-                )
-            }
-        }
-        gaps.forEach { alert ->
-            add {
-                AlertRowContent(
-                    alertText(alert), null, DeepCarbon.copy(alpha = 0.25f),
-                    Res.drawable.ic_chevron_right, alert.ageGroupId?.let { id -> { onNavigateToAgeGroup(id) } }
-                )
-            }
-        }
-    }
-
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle(stringResource(Res.string.label_home_needs_you))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = CardShape,
-            color = Color.White,
-            border = BorderStroke(1.dp, CarbonGray.copy(alpha = 0.15f))
-        ) {
-            Column {
-                rows.forEachIndexed { index, row ->
-                    if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(CarbonGray.copy(alpha = 0.06f)))
-                    row()
-                }
-            }
-        }
-    }
+    OpenItemsSection(
+        title = stringResource(Res.string.label_home_needs_you),
+        alerts = home.alerts,
+        onOpenMatch = onNavigateToMatch,
+        onRateSession = onRateSession,
+        modifier = modifier,
+        seasonName = home.seasonName,
+        onOpenAgeGroup = onNavigateToAgeGroup,
+        onEditPlan = onEditPlan,
+        heading = { SectionTitle(it) }
+    )
 }
 
 @Composable
@@ -398,123 +228,10 @@ private fun SectionTitle(text: String) {
     )
 }
 
-private const val REPORT_GROUP_THRESHOLD = 3
-// A pending report older than this gets an amber dot (27e).
-private const val REPORT_OVERDUE_DAYS = 7
-
-private fun reportDotColor(alert: ClubHomeAlert, today: LocalDate): Color =
-    if (alert.date != null && alert.date!!.daysUntil(today) > REPORT_OVERDUE_DAYS) Amber else SuccessGreen
-
-/** "Played 27 Sep · 3 days ago" -- relative age matters more than the date, so both are shown. */
-@Composable
-private fun reportPlayedLine(alert: ClubHomeAlert, today: LocalDate): String? {
-    val date = alert.date ?: return null
-    return stringResource(Res.string.home_report_played, shortDateLabel(date), daysAgoLabel(date, today))
-}
-
-/** The plan level a missing-plan alert is about, or null for the other alerts. */
-private fun ClubHomeAlertType.planLevel(): TrainingPlanLevel? = when (this) {
-    ClubHomeAlertType.SEASON_PLAN_MISSING -> TrainingPlanLevel.SEASON
-    ClubHomeAlertType.MONTH_PLAN_MISSING -> TrainingPlanLevel.MONTH
-    ClubHomeAlertType.WEEK_PLAN_MISSING -> TrainingPlanLevel.WEEK
-    else -> null
-}
-
-@Composable
-private fun alertText(alert: ClubHomeAlert, seasonName: String? = null): String = when (alert.type) {
-    ClubHomeAlertType.AGE_GROUP_NEEDS_COACH ->
-        stringResource(Res.string.msg_home_needs_coach, alert.ageGroupName ?: "")
-    ClubHomeAlertType.CALLUPS_UNSENT ->
-        stringResource(
-            Res.string.msg_home_callups_unsent,
-            alert.count,
-            alert.date?.let { stringResource(weekdayLabel(it.dayOfWeek)) } ?: ""
-        )
-    ClubHomeAlertType.MATCH_REPORT_PENDING ->
-        stringResource(Res.string.msg_home_match_report_pending, alert.teamName ?: "", alert.opponentName ?: "")
-    ClubHomeAlertType.MATCH_NOT_PLAYED ->
-        stringResource(Res.string.msg_home_match_not_played, alert.teamName ?: "", alert.opponentName ?: "")
-    ClubHomeAlertType.SEASON_PLAN_MISSING ->
-        stringResource(Res.string.home_season_no_plan, seasonName ?: "", alert.ageGroupName ?: "")
-    ClubHomeAlertType.MONTH_PLAN_MISSING ->
-        stringResource(Res.string.home_month_no_plan, alert.date?.let { monthName(it) } ?: "", alert.ageGroupName ?: "")
-    ClubHomeAlertType.WEEK_PLAN_MISSING ->
-        stringResource(Res.string.home_week_no_plan, alert.date?.let { shortDateLabel(it) } ?: "", alert.ageGroupName ?: "")
-    ClubHomeAlertType.TRAINING_RATINGS_PENDING ->
-        stringResource(
-            Res.string.home_training_needs_ratings,
-            alert.date?.let { "${stringResource(weekdayShortRes(it.dayOfWeek))} ${shortDateLabel(it)}" } ?: "",
-            alert.ageGroupName ?: ""
-        )
-}
-
-private fun weekdayShortRes(day: DayOfWeek): StringResource = when (day) {
-    DayOfWeek.MONDAY -> Res.string.wd_short_1
-    DayOfWeek.TUESDAY -> Res.string.wd_short_2
-    DayOfWeek.WEDNESDAY -> Res.string.wd_short_3
-    DayOfWeek.THURSDAY -> Res.string.wd_short_4
-    DayOfWeek.FRIDAY -> Res.string.wd_short_5
-    DayOfWeek.SATURDAY -> Res.string.wd_short_6
-    DayOfWeek.SUNDAY -> Res.string.wd_short_7
-    else -> Res.string.wd_short_1
-}
-
-@Composable
-private fun AlertRowContent(
-    title: String,
-    subtitle: String?,
-    dotColor: Color,
-    trailingIcon: DrawableResource?,
-    onClick: (() -> Unit)?
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .align(if (subtitle != null) Alignment.Top else Alignment.CenterVertically)
-                .padding(top = if (subtitle != null) 6.dp else 0.dp)
-                .size(8.dp)
-                .background(dotColor, CircleShape)
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            // The title clamps at two lines; the date line never truncates (27c).
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                color = DeepCarbon, maxLines = 2, overflow = TextOverflow.Ellipsis
-            )
-            if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = DeepCarbon.copy(alpha = 0.62f))
-            }
-        }
-        if (trailingIcon != null) {
-            Spacer(Modifier.width(8.dp))
-            Icon(painterResource(trailingIcon), contentDescription = null, tint = DeepCarbon.copy(alpha = 0.4f), modifier = Modifier.size(22.dp))
-        }
-    }
-}
-
 private fun roleLabel(role: ClubRole): StringResource = when (role) {
     ClubRole.CLUB_ADMIN -> Res.string.label_role_club_admin
     ClubRole.COORDINATOR -> Res.string.label_role_coordinator
     ClubRole.MEMBER -> Res.string.label_role_member
-}
-
-private fun weekdayLabel(day: DayOfWeek): StringResource = when (day) {
-    DayOfWeek.MONDAY -> Res.string.weekday_monday
-    DayOfWeek.TUESDAY -> Res.string.weekday_tuesday
-    DayOfWeek.WEDNESDAY -> Res.string.weekday_wednesday
-    DayOfWeek.THURSDAY -> Res.string.weekday_thursday
-    DayOfWeek.FRIDAY -> Res.string.weekday_friday
-    DayOfWeek.SATURDAY -> Res.string.weekday_saturday
-    DayOfWeek.SUNDAY -> Res.string.weekday_sunday
-    else -> Res.string.weekday_monday
 }
 
 // ---- Preview ----
