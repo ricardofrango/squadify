@@ -161,8 +161,6 @@ class CreateMatchViewModel(
     // (the date's year can change it).
     fun onHalfLengthSelected(minutes: Int) = updateIdle { it.copy(halfLength = minutes.takeIf { m -> m != it.defaultHalfLength }) }
 
-    fun onHalfLengthReset() = updateIdle { it.copy(halfLength = null) }
-
     fun onDateChange(date: LocalDate) = updateIdle { it.copy(date = date) }
 
     fun onTimeChange(time: LocalTime) = updateIdle { it.copy(time = time) }

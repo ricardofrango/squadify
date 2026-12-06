@@ -309,7 +309,6 @@
     <string name="label_when_field">Quando</string>
     <string name="label_match_date">Data</string>
     <string name="label_match_kickoff">Início</string>
-    <string name="msg_match_when_helper">Predefinido para o próximo sábado às 10:30.</string>
     <string name="label_details_section">Detalhes</string>
     <string name="label_match_location">Local</string>
     <string name="label_match_location_placeholder">ex. Campo do Ribamar</string>
@@ -630,7 +629,6 @@
     <string name="label_match_type_friendly_desc">Não conta para nenhuma classificação.</string>
     <string name="label_match_type_championship_desc">Jogo da liga — conta para a classificação.</string>
     <string name="label_match_type_tournament_desc">Faz parte de uma taça ou de um torneio.</string>
-    <string name="msg_match_type_hint">Escolha um — decide onde o resultado conta.</string>
     <string name="msg_match_type_required">Escolha o tipo de jogo.</string>
     <string name="label_type_row">Tipo</string>
     <string name="label_not_set">Não definido</string>
@@ -1462,7 +1460,8 @@
     <string name="lm_quick_picks">Formações</string>
     <string name="btn_apply">Aplicar</string>
     <string name="lm_minutes_chip">%1$d min</string>
-    <string name="lm_half_length_cd">Duração da parte: %1$d minutos</string>
+    <string name="lm_change_team_size">Alterar número de jogadores</string>
+    <string name="lm_change_duration">Alterar duração</string>
     <string name="lm_empty_position">Vago</string>
     <string name="lm_who_plays_here">Quem joga aqui?</string>
     <string name="lm_everyone_placed">Todos os convocados já estão em campo.</string>
@@ -1712,18 +1711,13 @@
     <string name="st_title">Equipa inicial</string>
     <string name="st_editing">A editar</string>
     <string name="st_saved">Guardada</string>
-    <string name="st_formation">Formação</string>
     <string name="st_bench">Suplentes · %1$d</string>
-    <string name="st_save">Guardar equipa inicial</string>
+    <string name="st_save">Guardar</string>
     <string name="st_edit">Editar</string>
     <string name="st_half_length">Duração da parte</string>
     <string name="label_half_length_minutes">%1$d min</string>
     <string name="st_duration_two_halves">2 × %1$d min</string>
     <string name="label_half_length_min">Duração da parte (min)</string>
     <string name="label_game_length_min">Duração do jogo (min)</string>
-    <string name="hint_half_length_default_for">Predefinida para %1$s</string>
-    <string name="hint_half_length_default_futsal">Predefinida para futsal</string>
     <string name="hint_half_length_locked">O jogo já começou: não pode ser alterada.</string>
-    <string name="btn_reset_default">Repor predefinida</string>
-    <string name="a11y_default_suffix">, predefinida</string>
 </resources>

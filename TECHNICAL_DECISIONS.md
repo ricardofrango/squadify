@@ -3886,9 +3886,9 @@ server still refuses its actions while someone else manages the game, and it sho
 | Sub-16 and older (Sub-17, Sub-19, Seniores) | 45 |
 
 **Where it's set.**
-- **Schedule match:** a "Duração da parte" field under Partes. It shows the default and "Repor predefinida" once another value is picked; picking the default again goes back to following it, so changing the date's year can still move it. Picks: 20, 25, 30, 40, 45. With one half it's "Duração do jogo".
+- **Schedule match:** a "Duração da parte" field inside the Partes card, under the halves picker, in the same card. It starts on the default and shows no default marker or hint; the value follows the default until another value is picked, so changing the date's year can still move it. Picks: 20, 25, 30, 40, 45. With one half it's "Duração do jogo".
 - **Edit match:** the same field, editable only before kickoff. After kickoff it shows locked ("O jogo já começou: não pode ser alterada.") with the value.
-- **Starting team:** the length sits in the formation row as "2 × 30 min" ("30 min" with one half), in place of the old "Futebol de 7" label. It's changed while editing and locked once saved. Saving the team doesn't show a status line any more: the save button alone says where the team stands.
+- **Starting team:** the tactic, the team size ("Futebol 7") and the length ("2 × 30 min", "30 min" with one half) sit in one row of chips. Each opens its bottom sheet while editing, with a ▾; locked once saved. The length sheet picks one or two halves and the minutes together (`onSetDuration`). It's changed while editing and locked once saved. Saving the team doesn't show a status line any more: the save button alone says where the team stands.
 
 **What's stored.** `Match.plannedHalfLengthMinutes` (nullable, `matches.planned_half_length_minutes`). A match from before it has none; the details then show no length. The edit sheet's default for such a match is worked out from the sport, the age group and the match's year. The request fields are optional: an omitted `halfLengthMinutes` on create means the default, and on update means no change. Values must be 1 to 60 (`requireHalfLengthMinutes`).
 
@@ -3896,7 +3896,9 @@ server still refuses its actions while someone else manages the game, and it sho
 
 **Match details carry the sport.** `MatchDetails.sport` comes from the club (`GetMatchDetailsUseCase`), so the edit sheet can work the default out without another request. It defaults to football when a server predates it.
 
-**Shared segment style.** The field uses `ChoiceSegments` (`presentation/ui/components/ChoiceSegments.kt`): equal segments, at least 48 dp, the selected one filled with the club's accent (`PitchGreen`, the club's colour when themed), and a dot under the default's number. It breaks into rows of three when the bar is under 280 dp or the text is at 200%. `HalvesSelector`, `VenueSelector` and `TeamSizeSelector` use it too, so the Schedule match form and the edit sheet look the same. The stats filters keep `SegmentedFilter`.
+**Shared segment style.** The field uses `ChoiceSegments` (`presentation/ui/components/ChoiceSegments.kt`): equal segments, at least 48 dp, the label centred in both directions, the selected one filled with the club's accent (`PitchGreen`, the club's colour when themed). No default dot. It breaks into rows of three when the bar is under 280 dp or the text is at 200%. `HalvesSelector`, `VenueSelector` and `TeamSizeSelector` use it too, so the Schedule match form and the edit sheet look the same. The stats filters keep `SegmentedFilter`.
+
+**Schedule match's Formato card** is always offered when the sport has a choice of sizes, preset to the team's own size (the design's Formato card), not only once a team is picked. The Tipo de jogo card has no hint line; its options carry their own descriptions, and only an error line shows under them.
 
 **Schedule match on a wide screen.** Two columns from a medium-width window (up to 960 dp): Equipa, Tipo, Local and Formato on the left; Adversário, Partes and Duração, Quando and Detalhes on the right. A phone keeps one column in the same order.
 

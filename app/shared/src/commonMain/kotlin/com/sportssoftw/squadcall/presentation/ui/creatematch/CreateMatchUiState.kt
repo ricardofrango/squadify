@@ -74,10 +74,6 @@ sealed class CreateMatchUiState {
         // The default half length: futsal 20; football by the age group's birth year in the game's year (30, 40 or 45).
         val defaultHalfLength: Int
             get() = ageGroupBirthYear?.let { defaultHalfLengthMinutes(sport, it, date.year) } ?: 30
-
-        // True while the half length picked differs from the default (the form then offers a reset).
-        val halfLengthChanged: Boolean
-            get() = halfLength?.let { it != defaultHalfLength } ?: false
     }
 }
 

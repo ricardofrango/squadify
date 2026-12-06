@@ -31,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.model.Player
+import com.sportssoftw.squadcall.model.canChangeTeamSize
+import com.sportssoftw.squadcall.model.defaultFormation
 import com.sportssoftw.squadcall.model.formationText
 import com.sportssoftw.squadcall.model.ourSideFirst
 import com.sportssoftw.squadcall.model.pitchSpot
@@ -42,6 +44,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.isLandscapeLayout
 import com.sportssoftw.squadcall.presentation.ui.components.labelRes
 import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.safeBottomPadding
+import com.sportssoftw.squadcall.presentation.ui.components.safeSidesPadding
 import com.sportssoftw.squadcall.presentation.ui.components.shortDateLabel
 import com.sportssoftw.squadcall.presentation.ui.matchdetails.startingTeamComplete
 import com.sportssoftw.squadcall.presentation.ui.matchdetails.whenLabel
@@ -66,6 +69,8 @@ private sealed class PreKickoffSheet {
     // A bench player tapped with every position taken: who they replace.
     data class ReplaceOnPitch(val player: Player) : PreKickoffSheet()
     data object Formation : PreKickoffSheet()
+    data object TeamSize : PreKickoffSheet()
+    data object Duration : PreKickoffSheet()
 }
 
 /**
@@ -127,19 +132,24 @@ internal fun StartingTeamContent(state: LiveMatchUiState.Idle, actions: LiveMatc
     val matchup: @Composable (Modifier) -> Unit = { modifier ->
         MatchupCard(if (ourFirst) ours else theirs, if (ourFirst) theirs else ours, kickoffLabel, stacked = false, modifier = modifier)
     }
-    // The game's length, as "2 × 30 min": changed while editing (saved to the game), locked once it's saved.
+    // The three settings in one row, each a chip like the tactic: they open their sheet while editing.
+    // The length is "2 × 30 min" (or "30 min" with one half), saved to the game.
+    val tacticChip: @Composable () -> Unit = {
+        PickerChip(formationText, stringResource(Res.string.lm_change_formation), onClick = if (editable) { { sheet = PreKickoffSheet.Formation } } else null)
+    }
+    val teamSizeChip: @Composable () -> Unit = {
+        val canPick = editable && details.match.canChangeTeamSize && details.teamSizeOptions.size >= 2
+        PickerChip(stringResource(Res.string.lm_team_size_side, teamSize), stringResource(Res.string.lm_change_team_size), onClick = if (canPick) { { sheet = PreKickoffSheet.TeamSize } } else null)
+    }
     val durationChip: @Composable () -> Unit = {
-        HalfLengthChip(
-            minutes = halfLength,
-            options = HALF_LENGTH_OPTIONS,
-            enabled = editable,
-            onPick = { actions.onSetHalfLength(it) },
-            summary = if (singlePeriod) stringResource(Res.string.lm_minutes_chip, halfLength)
-                else stringResource(Res.string.st_duration_two_halves, halfLength)
+        PickerChip(
+            text = if (singlePeriod) stringResource(Res.string.lm_minutes_chip, halfLength) else stringResource(Res.string.st_duration_two_halves, halfLength),
+            description = stringResource(Res.string.lm_change_duration),
+            onClick = if (editable) { { sheet = PreKickoffSheet.Duration } } else null
         )
     }
     val formationRow: @Composable (Modifier) -> Unit = { modifier ->
-        FormationRow(formationText, onClick = if (editable) { { sheet = PreKickoffSheet.Formation } } else null, duration = durationChip, modifier = modifier)
+        SetupRow(tactic = tacticChip, teamSize = teamSizeChip, duration = durationChip, modifier = modifier)
     }
     val footer: @Composable (Modifier) -> Unit = { modifier ->
         StartingTeamFooter(
@@ -212,13 +222,15 @@ internal fun StartingTeamContent(state: LiveMatchUiState.Idle, actions: LiveMatc
                 // Lying down, the column beside the pitch: the matchup and formation on top, the footer at the bottom.
                 footer = if (landscape) {
                     {
-                        matchup(Modifier)
-                        formationRow(Modifier.padding(top = 6.dp))
+                        // The column sits at the screen's end, where the navigation bar can be: keep clear of it.
+                        matchup(Modifier.safeSidesPadding())
+                        formationRow(Modifier.safeSidesPadding().padding(top = 6.dp))
                         Spacer(Modifier.weight(1f))
                         footer(Modifier.fillMaxWidth().safeBottomPadding().background(CarbonGray, RoundedCornerShape(12.dp)).padding(12.dp))
                     }
                 } else null,
-                footerWidth = 292.dp
+                // Wide enough for the three setting chips beside the navigation bar.
+                footerWidth = 340.dp
             )
             if (!landscape) {
                 footer(Modifier.fillMaxWidth().background(CarbonGray).safeBottomPadding().padding(horizontal = ScreenPadding.Horizontal).padding(top = 12.dp, bottom = 16.dp))
@@ -266,12 +278,31 @@ internal fun StartingTeamContent(state: LiveMatchUiState.Idle, actions: LiveMatc
         // past the new count empty.
         PreKickoffSheet.Formation -> FormationSheet(
             formationText, teamSize,
-            onApply = { f, size ->
-                if (size == teamSize) actions.onSetLineup(f, slotIds) else actions.onSetLineup(f, slotIds.filterKeys { it < size }, size)
+            onApply = { f, _ ->
+                actions.onSetLineup(f, slotIds)
                 sheet = null
             },
-            onDismiss = { sheet = null },
-            teamSizes = details.teamSizeOptions
+            onDismiss = { sheet = null }
+        )
+        // Another size starts from its default formation; the positions past the new count empty.
+        PreKickoffSheet.TeamSize -> TeamSizeSheet(
+            current = teamSize,
+            options = details.teamSizeOptions,
+            onPick = { size ->
+                if (size != teamSize) actions.onSetLineup(defaultFormation(size).formationText(), slotIds.filterKeys { it < size }, size)
+                sheet = null
+            },
+            onDismiss = { sheet = null }
+        )
+        PreKickoffSheet.Duration -> DurationSheet(
+            halves = details.match.halves,
+            minutes = halfLength,
+            options = HALF_LENGTH_OPTIONS,
+            onApply = { halves, minutes ->
+                if (halves != details.match.halves || minutes != halfLength) actions.onSetDuration(halves, minutes)
+                sheet = null
+            },
+            onDismiss = { sheet = null }
         )
         null -> Unit
     }
@@ -295,14 +326,12 @@ private fun ModePill(mode: StartingTeamMode) {
     )
 }
 
-/** "FORMATION" and its chip (tapped to change it, while editing), then the game's length ("2 × 30 min"). */
+/** The tactic, the team size and the game's length in one row, spread across the width. */
 @Composable
-private fun FormationRow(formation: String, onClick: (() -> Unit)?, duration: @Composable () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-        PitchSectionLabel(stringResource(Res.string.st_formation))
-        Spacer(Modifier.width(8.dp))
-        FormationChip(formation, onClick)
-        Spacer(Modifier.weight(1f))
+private fun SetupRow(tactic: @Composable () -> Unit, teamSize: @Composable () -> Unit, duration: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        tactic()
+        teamSize()
         duration()
     }
 }

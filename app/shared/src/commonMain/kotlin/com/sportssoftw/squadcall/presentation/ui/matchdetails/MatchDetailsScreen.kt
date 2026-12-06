@@ -51,7 +51,6 @@ import com.sportssoftw.squadcall.presentation.ui.components.ClubLogo
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.HalvesSelector
 import com.sportssoftw.squadcall.presentation.ui.components.HalfLengthField
-import com.sportssoftw.squadcall.presentation.ui.components.defaultHalfLengthHint
 import com.sportssoftw.squadcall.presentation.ui.components.TeamSizeSelector
 import com.sportssoftw.squadcall.presentation.ui.livematch.teamSize
 import com.sportssoftw.squadcall.presentation.ui.components.MatchTypeSelector
@@ -658,7 +657,6 @@ private fun EditMatchSheet(details: MatchDetails, submitting: Boolean, onSave: (
     var halves by remember { mutableStateOf(details.match.halves) }
     // The half length the match was planned with, or the sport's and age group's default for it (older matches).
     val plannedHalfLength = details.match.plannedHalfLengthMinutes ?: defaultHalfLengthMinutes(details.sport, details.ageGroup.endYear, initial.year)
-    val defaultHalfLength = defaultHalfLengthMinutes(details.sport, details.ageGroup.endYear, initial.year)
     var halfLength by remember { mutableStateOf(plannedHalfLength) }
     // Changeable only before kickoff, like the halves: the game's clock is set from it once it starts.
     val canChangeHalfLength = details.match.status == MatchStatus.SCHEDULED
@@ -701,7 +699,7 @@ private fun EditMatchSheet(details: MatchDetails, submitting: Boolean, onSave: (
                     Spacer(Modifier.width(6.dp))
                     Text("*", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.error)
                 }
-                MatchTypeSelector(selected = type, onSelected = { type = it }, showHint = false)
+                MatchTypeSelector(selected = type, onSelected = { type = it })
                 if (canChangeHalves) {
                     Text(stringResource(Res.string.label_halves).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
                     HalvesSelector(halves = halves, onSelected = { halves = it })
@@ -714,10 +712,7 @@ private fun EditMatchSheet(details: MatchDetails, submitting: Boolean, onSave: (
                 )
                 HalfLengthField(
                     value = halfLength,
-                    defaultValue = defaultHalfLength,
-                    hint = defaultHalfLengthHint(details.sport, details.ageGroup.name),
                     onPick = { halfLength = it },
-                    onReset = { halfLength = defaultHalfLength },
                     locked = !canChangeHalfLength
                 )
                 if (canChangeTeamSize) {

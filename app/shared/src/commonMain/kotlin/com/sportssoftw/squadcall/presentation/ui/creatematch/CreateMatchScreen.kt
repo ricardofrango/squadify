@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.presentation.ui.components.HalvesSelector
 import com.sportssoftw.squadcall.presentation.ui.components.HalfLengthField
-import com.sportssoftw.squadcall.presentation.ui.components.defaultHalfLengthHint
 import com.sportssoftw.squadcall.presentation.ui.components.ReadableMaxWidth
 import com.sportssoftw.squadcall.presentation.ui.components.isWide
 import com.sportssoftw.squadcall.presentation.ui.components.TeamSizeSelector
@@ -131,7 +130,6 @@ fun CreateMatchScreen(
             onMatchTypeSelected = viewModel::onMatchTypeSelected,
             onHalvesSelected = viewModel::onHalvesSelected,
             onHalfLengthSelected = viewModel::onHalfLengthSelected,
-            onHalfLengthReset = viewModel::onHalfLengthReset,
             onTeamSizeSelected = viewModel::onTeamSizeSelected,
             onVenueSelected = viewModel::onVenueSelected,
             onSubmit = viewModel::onSubmit
@@ -155,7 +153,6 @@ private fun CreateMatchContent(
     onMatchTypeSelected: (MatchType) -> Unit,
     onHalvesSelected: (Int) -> Unit = {},
     onHalfLengthSelected: (Int) -> Unit = {},
-    onHalfLengthReset: () -> Unit = {},
     onTeamSizeSelected: (Int) -> Unit = {},
     onVenueSelected: (MatchVenue) -> Unit = {},
     onSubmit: () -> Unit
@@ -195,7 +192,6 @@ private fun CreateMatchContent(
                 onMatchTypeSelected = onMatchTypeSelected,
                 onHalvesSelected = onHalvesSelected,
                 onHalfLengthSelected = onHalfLengthSelected,
-                onHalfLengthReset = onHalfLengthReset,
                 onTeamSizeSelected = onTeamSizeSelected,
                 onVenueSelected = onVenueSelected,
                 onSubmit = onSubmit
@@ -217,7 +213,6 @@ private fun CreateMatchForm(
     onMatchTypeSelected: (MatchType) -> Unit,
     onHalvesSelected: (Int) -> Unit = {},
     onHalfLengthSelected: (Int) -> Unit = {},
-    onHalfLengthReset: () -> Unit = {},
     onTeamSizeSelected: (Int) -> Unit = {},
     onVenueSelected: (MatchVenue) -> Unit = {},
     onSubmit: () -> Unit
@@ -230,7 +225,8 @@ private fun CreateMatchForm(
             // Two columns when wide (a tablet, an unfolded foldable): the cards split as the design's wide layout.
             val wide = isWide
             val contextCaption = "${state.ageGroupName} · ${state.seasonName}"
-            val showFormat = state.teamSize != null && state.teamSizeOptions.size >= 2
+            // Always offered when the sport has a choice of sizes (the design's Formato card), preset to the team's own.
+            val showFormat = state.teamSizeOptions.size >= 2
 
             val teamCard: @Composable () -> Unit = {
                 FieldCard(label = stringResource(Res.string.label_team_field), required = true) {
@@ -269,21 +265,21 @@ private fun CreateMatchForm(
                     VenueSelector(selected = state.venue, onSelected = onVenueSelected, error = state.venueError)
                 }
             }
-            // Two halves by default; one is a single period with no half time.
+            // Partes and duração share one card. Two halves by default; one is a single period with no
+            // half time. The duration is the default for the sport and the age group, or the one picked.
             val halvesCard: @Composable () -> Unit = {
                 FieldCard(label = stringResource(Res.string.label_halves), required = false) {
                     HalvesSelector(halves = state.halves, onSelected = onHalvesSelected)
-                }
-            }
-            // How long a half lasts: the default for the sport and the age group, or the one picked.
-            val halfLengthCard: @Composable () -> Unit = {
-                FieldCard(label = stringResource(if (state.halves == 1) Res.string.label_game_length_min else Res.string.label_half_length_min), required = false) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        stringResource(if (state.halves == 1) Res.string.label_game_length_min else Res.string.label_half_length_min).uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = Color(0xFF616161)
+                    )
+                    Spacer(Modifier.height(10.dp))
                     HalfLengthField(
                         value = state.halfLength ?: state.defaultHalfLength,
-                        defaultValue = state.defaultHalfLength,
-                        hint = defaultHalfLengthHint(state.sport, state.ageGroupName),
-                        onPick = onHalfLengthSelected,
-                        onReset = onHalfLengthReset
+                        onPick = onHalfLengthSelected
                     )
                 }
             }
@@ -315,12 +311,6 @@ private fun CreateMatchForm(
                     ) {
                         Text("▾", color = DeepCarbon.copy(alpha = 0.4f), fontWeight = FontWeight.Bold)
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(Res.string.msg_match_when_helper),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = DeepCarbon.copy(alpha = 0.5f)
-                    )
                 }
             }
             val detailsCard: @Composable () -> Unit = {
@@ -371,7 +361,6 @@ private fun CreateMatchForm(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             opponentCard()
                             halvesCard()
-                            halfLengthCard()
                             whenCard()
                             detailsCard()
                         }
@@ -382,7 +371,6 @@ private fun CreateMatchForm(
                     matchTypeCard()
                     venueCard()
                     halvesCard()
-                    halfLengthCard()
                     if (showFormat) formatCard()
                     whenCard()
                     detailsCard()

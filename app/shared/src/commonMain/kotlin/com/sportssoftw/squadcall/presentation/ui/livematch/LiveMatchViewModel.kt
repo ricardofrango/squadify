@@ -84,8 +84,8 @@ interface LiveMatchActions {
     fun onHalfTime()
     /** Kicks off with the players placed on the pitch, in its formation. */
     fun onKickOff(halfLengthMinutes: Int)
-    /** Before kickoff: how long a half lasts, kept on the game (its details show it). */
-    fun onSetHalfLength(minutes: Int)
+    /** Before kickoff: how many halves and how long each lasts, kept on the game (its details show it). */
+    fun onSetDuration(halves: Int, minutes: Int)
     /**
      * Saves the pitch's formation and who stands in each position (slot -> player id). Before kickoff
      * [teamSize] changes how many a side the match is played; null keeps it.
@@ -296,8 +296,8 @@ class LiveMatchViewModel(
      * live), and without the reload every retry would send the same team and be refused again. The
      * server's team, missing that player, puts the screen back to editing on its own.
      */
-    override fun onSetHalfLength(minutes: Int) = runSubmitting { _ ->
-        updateMatchUseCase(matchId, UpdateMatchRequest(halfLengthMinutes = minutes))
+    override fun onSetDuration(halves: Int, minutes: Int) = runSubmitting { _ ->
+        updateMatchUseCase(matchId, UpdateMatchRequest(halves = halves, halfLengthMinutes = minutes))
         val details = fetchDetails()
         ({ it.copy(details = details) })
     }

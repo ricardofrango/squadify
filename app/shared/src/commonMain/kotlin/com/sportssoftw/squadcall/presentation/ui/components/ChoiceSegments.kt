@@ -1,21 +1,19 @@
 package com.sportssoftw.squadcall.presentation.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +29,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,9 +41,9 @@ import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
 
 /**
  * One choice out of a few, as equal segments in one outlined bar: the selected one filled with the
- * club's accent (PitchGreen), each at least 48dp tall. [defaultOption] is marked with a dot under its
- * label, and [defaultSuffix] is added to its spoken name. A bar too narrow for its segments (under 280dp,
- * or text at 200%) breaks into rows of three, in the same outline. [selected] null: none picked yet.
+ * club's accent (PitchGreen), each at least 48dp tall, its label centred in both directions. [selected]
+ * null: none picked yet. A bar too narrow for its segments (under 280dp, or text at 200%) breaks into
+ * rows of three, in the same outline.
  */
 @Composable
 fun <T> ChoiceSegments(
@@ -52,9 +51,7 @@ fun <T> ChoiceSegments(
     selected: T?,
     label: @Composable (T) -> String,
     onSelected: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    defaultOption: T? = null,
-    defaultSuffix: String = ""
+    modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(12.dp)
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -74,8 +71,6 @@ fun <T> ChoiceSegments(
                         ChoiceSegment(
                             text = label(option),
                             isSelected = option == selected,
-                            isDefault = option == defaultOption,
-                            spokenSuffix = if (option == defaultOption) defaultSuffix else "",
                             onClick = { onSelected(option) },
                             modifier = Modifier.weight(1f)
                         )
@@ -90,36 +85,33 @@ fun <T> ChoiceSegments(
 private fun ChoiceSegment(
     text: String,
     isSelected: Boolean,
-    isDefault: Boolean,
-    spokenSuffix: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Box(
         modifier
             .heightIn(min = 48.dp)
             .background(if (isSelected) PitchGreen else Color.White)
             .semantics(mergeDescendants = true) {
                 role = Role.RadioButton
                 this.selected = isSelected
-                contentDescription = text + spokenSuffix
+                contentDescription = text
             }
             .clickable(onClick = onClick)
             .padding(horizontal = 2.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text,
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp, fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                fontFeatureSettings = "tnum"
+            ),
             color = if (isSelected) Color.White else DeepCarbon,
             textAlign = TextAlign.Center
-        )
-        // Always takes its space, so the segments line up whether or not one is the default.
-        Box(
-            Modifier
-                .size(5.dp)
-                .background(if (isDefault && !isSelected) PitchGreen else Color.Transparent, CircleShape)
         )
     }
 }
@@ -133,16 +125,13 @@ private fun ChoiceSegmentsPreview() {
                 options = listOf(20, 25, 30, 40, 45),
                 selected = 30,
                 label = { it.toString() },
-                onSelected = {},
-                defaultOption = 30,
-                defaultSuffix = ", default"
+                onSelected = {}
             )
             ChoiceSegments(
                 options = listOf(20, 25, 30, 40, 45),
                 selected = 40,
                 label = { it.toString() },
-                onSelected = {},
-                defaultOption = 30
+                onSelected = {}
             )
         }
     }
