@@ -33,7 +33,6 @@ import com.sportssoftw.squadcall.presentation.ui.theme.SuccessGreen
 import org.jetbrains.compose.resources.stringResource
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.ag_goals
-import squadcall.app.shared.generated.resources.label_next
 import squadcall.app.shared.generated.resources.record_form_draw
 import squadcall.app.shared.generated.resources.record_form_loss
 import squadcall.app.shared.generated.resources.record_form_win
@@ -42,7 +41,7 @@ import squadcall.app.shared.generated.resources.record_form_win
  * A team as a card (the age group's Home, the clubs app's Teams tab): its name, then what the caller has of
  * it. [subtitle] ("11 jogadores utilizados") under the name; on the right the staff's average [rating], or
  * else the last results' squares ([form], newest first, each opening its match); [totals] as a W/D/L line
- * with the goals; and the next game ([nextLabel]) in a "PRÓXIMO" strip, or a [footer] under it all. The whole card opens the team.
+ * with the goals; and a [footer] under it all (the next game's strip). The whole card opens the team.
  */
 @Composable
 fun TeamSummaryCard(
@@ -54,8 +53,7 @@ fun TeamSummaryCard(
     form: List<TeamFormEntry> = emptyList(),
     onOpenMatch: (matchId: String) -> Unit = {},
     totals: TeamRecordTotals? = null,
-    nextLabel: String? = null,
-    // Full width under the card's content (the clubs Teams tab's NextGameStrip).
+    // Full width under the card's content: the next game's NextGameStrip.
     footer: (@Composable () -> Unit)? = null
 ) {
     Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, CarbonGray.copy(alpha = 0.12f))) {
@@ -86,17 +84,6 @@ fun TeamSummaryCard(
                     WdlCount(totals.lost, stringResource(Res.string.record_form_loss), AlertRed)
                     Spacer(Modifier.weight(1f))
                     Text(stringResource(Res.string.ag_goals, totals.goalsFor, totals.goalsAgainst), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp), color = StatsSecondaryText)
-                }
-            }
-            if (nextLabel != null) {
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.fillMaxWidth().background(CarbonGray.copy(alpha = 0.05f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(stringResource(Res.string.label_next).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.5.sp), color = PitchGreen)
-                    Spacer(Modifier.width(8.dp))
-                    Text(nextLabel, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp), color = DeepCarbon, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

@@ -384,7 +384,7 @@ private fun AgeGroupDetailsContent(
                                 AgeGroupTab.HOME -> AgeGroupHomeTab(
                                     details = d, recordState = recordState, openItems = openItems, listState = listStates.getValue(tab), padding = padding, modifier = tabModifier,
                                     sideBySide = landscape,
-                                    nextLabel = { m -> "${dateLabel(m.dateTime)} vs ${opponentsById[m.opponentId]?.let { o -> o.shortName ?: o.name } ?: "—"}" },
+                                    opponentName = { m -> opponentsById[m.opponentId]?.let { o -> o.shortName ?: o.name } ?: "—" },
                                     onCreateTeam = { onCreateTeam(d) }, onOpenTeam = onTeamClick,
                                     onOpenMatch = onMatchClick, onRateSession = onRateSession,
                                     // "No coach" (the clubs app): the staff are on Members.

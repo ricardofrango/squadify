@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.sportssoftw.squadcall.model.*
 import com.sportssoftw.squadcall.presentation.ui.components.MatchRow
 import com.sportssoftw.squadcall.presentation.ui.components.TeamSummaryCard
+import com.sportssoftw.squadcall.presentation.ui.components.NextGameStrip
 import com.sportssoftw.squadcall.presentation.ui.components.WdlCount
 import com.sportssoftw.squadcall.presentation.ui.components.OpenItemsSection
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -480,7 +481,7 @@ internal fun AgeGroupHomeTab(
     padding: PaddingValues,
     modifier: Modifier,
     sideBySide: Boolean,
-    nextLabel: @Composable (Match) -> String,
+    opponentName: (Match) -> String,
     onCreateTeam: () -> Unit,
     onOpenTeam: (String) -> Unit,
     onOpenMatch: (String) -> Unit,
@@ -505,7 +506,7 @@ internal fun AgeGroupHomeTab(
     }
     val teamCard: @Composable (Team) -> Unit = { team ->
         val next = details.upcomingMatches.firstOrNull { it.teamId == team.id && it.status == MatchStatus.SCHEDULED }
-        TeamCard(team, records[team.id], staff, next?.let { nextLabel(it) }) { onOpenTeam(team.id) }
+        TeamCard(team, records[team.id], staff, next?.let { it to opponentName(it) }) { onOpenTeam(team.id) }
     }
     val open: @Composable () -> Unit = { OpenItemsCard(openItems, onOpenMatch, onRateSession, onOpenMembers) }
 
@@ -562,14 +563,15 @@ private fun OpenItemsCard(
 }
 
 @Composable
-private fun TeamCard(team: Team, record: TeamSeasonRecord?, staff: Boolean, nextLabel: String?, onClick: () -> Unit) {
+private fun TeamCard(team: Team, record: TeamSeasonRecord?, staff: Boolean, next: Pair<Match, String>?, onClick: () -> Unit) {
     TeamSummaryCard(
         name = team.name,
         onClick = onClick,
         subtitle = record?.let { stringResource(Res.string.ag_players_used, it.playersUsed()) },
         rating = record?.averageRating()?.takeIf { staff },
         totals = record?.takeIf { it.matches.isNotEmpty() }?.totals(StatsFilter.ALL),
-        nextLabel = nextLabel
+        // The next game as the age groups lists' cards show it.
+        footer = next?.let { (match, opponent) -> { NextGameStrip(match.dateTime, opponent) } }
     )
 }
 
