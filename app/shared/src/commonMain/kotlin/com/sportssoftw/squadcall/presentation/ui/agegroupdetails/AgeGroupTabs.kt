@@ -120,11 +120,14 @@ private const val NAMES_SHOWN = 3
 /** Heading with a count and an optional green "+ action" on the right ("TEAMS · 2   + Create team"). */
 @Composable
 private fun TabHeading(title: String, action: Pair<String, () -> Unit>?) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    // 32dp tall, as the design: the action's 48dp target reaches past the row into the gaps around it.
+    Row(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         StatsHeading(title, Modifier.weight(1f))
         if (action != null) {
-            // A 48dp target around the short label.
-            Box(Modifier.heightIn(min = 48.dp).clickable(onClick = action.second).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.wrapContentHeight(unbounded = true).heightIn(min = 48.dp).clickable(onClick = action.second).padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     action.first,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
