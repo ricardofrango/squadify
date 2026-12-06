@@ -10,15 +10,12 @@ import com.sportssoftw.squadcall.presentation.ui.components.openItemsFor
 import com.sportssoftw.squadcall.presentation.ui.components.ClubCrest
 import com.sportssoftw.squadcall.presentation.ui.components.SectionShape
 import com.sportssoftw.squadcall.presentation.ui.components.TeamSummaryCard
+import com.sportssoftw.squadcall.presentation.ui.components.NextGameStrip
 import com.sportssoftw.squadcall.presentation.ui.components.bornLine
-import com.sportssoftw.squadcall.presentation.ui.components.kickoffLabel
-import com.sportssoftw.squadcall.presentation.ui.components.nextGameLine
 import com.sportssoftw.squadcall.presentation.ui.components.teamsLine
 import com.sportssoftw.squadcall.model.ClubHome
-import com.sportssoftw.squadcall.model.ClubHomeNextUp
 import com.sportssoftw.squadcall.model.TeamFormEntry
 import com.sportssoftw.squadcall.model.result
-import com.sportssoftw.squadcall.presentation.ui.theme.DeepGreen
 import org.jetbrains.compose.resources.painterResource
 import squadcall.app.shared.generated.resources.ic_chevron_right
 import squadcall.app.shared.generated.resources.import_dialog_import_failed
@@ -401,11 +398,6 @@ private fun ClubDetailsTabContent(
                                 clubName = club?.name ?: clubName,
                                 clubLogoUrl = club?.logoUrl,
                                 teamsFor = { ag -> teams.filter { it.ageGroupId == ag }.map { it.name } },
-                                // The soonest of its teams' next games (the club Home has each team's).
-                                nextGameFor = { ag ->
-                                    val ids = teams.filter { it.ageGroupId == ag }.map { it.id }.toSet()
-                                    state.home?.nextUp?.filter { it.teamId in ids }?.minByOrNull { it.dateTime }
-                                },
                                 // The club Home's items that are each age group's (its age group Home lists the same).
                                 openItemsFor = { ag -> state.home?.alerts?.openItemsFor(ag) ?: 0 },
                                 onAgeGroupClick = onNavigateToAgeGroup
@@ -462,7 +454,6 @@ private fun AgeGroupList(
     clubName: String,
     clubLogoUrl: String?,
     teamsFor: (ageGroupId: String) -> List<String>,
-    nextGameFor: (ageGroupId: String) -> ClubHomeNextUp?,
     openItemsFor: (ageGroupId: String) -> Int,
     onAgeGroupClick: (ageGroupId: String) -> Unit
 ) {
@@ -480,7 +471,6 @@ private fun AgeGroupList(
                 clubName = clubName,
                 clubLogoUrl = clubLogoUrl,
                 teams = teamsFor(ageGroup.id),
-                next = nextGameFor(ageGroup.id),
                 openItems = openItemsFor(ageGroup.id),
                 onClick = { onAgeGroupClick(ageGroup.id) }
             )
@@ -494,7 +484,7 @@ private val AgeGroupTeamsText = CarbonGray.copy(alpha = 0.9f)
 
 /**
  * One age group, as the coach app's age group card: its crest (its own logo, else the club's), its name, how many
- * items are open there ("3 open", none at zero), its birth years and teams, a chevron, then its next game.
+ * items are open there ("3 open", none at zero), its birth years and teams, a chevron. Its teams' next games are on the Teams tab.
  */
 @Composable
 private fun AgeGroupCard(
@@ -502,7 +492,6 @@ private fun AgeGroupCard(
     clubName: String,
     clubLogoUrl: String?,
     teams: List<String>,
-    next: ClubHomeNextUp?,
     openItems: Int,
     onClick: () -> Unit
 ) {
@@ -534,19 +523,6 @@ private fun AgeGroupCard(
                     tint = CarbonGray.copy(alpha = 0.4f),
                     modifier = Modifier.padding(top = 14.dp).size(20.dp)
                 )
-            }
-            if (next != null) {
-                HorizontalDivider(color = CarbonGray.copy(alpha = 0.08f))
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(painterResource(Res.drawable.ic_calendar), contentDescription = null, tint = PitchGreen, modifier = Modifier.size(14.dp))
-                    Text(
-                        nextGameLine(next.dateTime, next.opponentName),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                        color = DeepGreen,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
         }
     }
@@ -657,15 +633,15 @@ private fun TeamList(teams: List<Team>, home: ClubHome?, onNavigateToTeam: (Stri
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         items(teams) { team ->
-            // As the age group Home's team card: the name, the last results (newest first, each opening its
-            // game) and the next game, both from the club Home.
+            // As the age group Home's team card: the name and the last results (newest first, each opening its
+            // game), then the next game as the coach app's age group cards show it; both from the club Home.
             val next = home?.nextUp?.firstOrNull { it.teamId == team.id }
             TeamSummaryCard(
                 name = team.name,
                 onClick = { onNavigateToTeam(team.id) },
                 form = home?.recentResults?.get(team.id).orEmpty().map { TeamFormEntry(it.matchId, it.result(), it) },
                 onOpenMatch = onNavigateToMatch,
-                nextLabel = next?.let { "${kickoffLabel(it.dateTime)} vs ${it.opponentName}" }
+                footer = next?.let { { NextGameStrip(it.dateTime, it.opponentName) } }
             )
         }
     }

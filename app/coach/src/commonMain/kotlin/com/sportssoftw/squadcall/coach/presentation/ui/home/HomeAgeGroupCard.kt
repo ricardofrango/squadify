@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.coach.presentation.ui.space.AgeGroupCrest
 import com.sportssoftw.squadcall.presentation.ui.components.bornLine
-import com.sportssoftw.squadcall.presentation.ui.components.nextGameLine
+import com.sportssoftw.squadcall.presentation.ui.components.NextGameStrip
 import com.sportssoftw.squadcall.presentation.ui.components.teamsLine
 import com.sportssoftw.squadcall.presentation.ui.components.OpenItemsCountBadge
 import com.sportssoftw.squadcall.presentation.ui.components.SectionBorder
@@ -57,7 +57,6 @@ import squadcall.app.coach.generated.resources.home_yours
 import squadcall.app.coach.generated.resources.ic_crown
 import squadcall.app.coach.generated.resources.space_details_owned_by
 import squadcall.app.shared.generated.resources.ic_account
-import squadcall.app.shared.generated.resources.ic_calendar
 import squadcall.app.shared.generated.resources.ic_chevron_right
 import squadcall.app.shared.generated.resources.ic_lock
 import squadcall.app.shared.generated.resources.Res as SharedRes
@@ -127,19 +126,7 @@ internal fun HomeAgeGroupCard(card: HomeCard, onClick: () -> Unit, modifier: Mod
                 )
             }
             val next = item.nextMatch
-            if (next != null && !locked) {
-                HorizontalDivider(color = CarbonGray.copy(alpha = 0.08f))
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(painterResource(SharedRes.drawable.ic_calendar), contentDescription = null, tint = PitchGreen, modifier = Modifier.size(14.dp))
-                    Text(
-                        nextGameLine(next.dateTime, next.opponentName),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                        color = DeepGreen,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+            if (next != null && !locked) NextGameStrip(next.dateTime, next.opponentName)
             if (locked) LockStrip(card)
         }
     }

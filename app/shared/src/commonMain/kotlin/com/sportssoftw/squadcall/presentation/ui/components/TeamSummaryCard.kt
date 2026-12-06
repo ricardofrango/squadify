@@ -42,7 +42,7 @@ import squadcall.app.shared.generated.resources.record_form_win
  * A team as a card (the age group's Home, the clubs app's Teams tab): its name, then what the caller has of
  * it. [subtitle] ("11 jogadores utilizados") under the name; on the right the staff's average [rating], or
  * else the last results' squares ([form], newest first, each opening its match); [totals] as a W/D/L line
- * with the goals; and the next game ([nextLabel]) in a "PRÓXIMO" strip. The whole card opens the team.
+ * with the goals; and the next game ([nextLabel]) in a "PRÓXIMO" strip, or a [footer] under it all. The whole card opens the team.
  */
 @Composable
 fun TeamSummaryCard(
@@ -54,9 +54,12 @@ fun TeamSummaryCard(
     form: List<TeamFormEntry> = emptyList(),
     onOpenMatch: (matchId: String) -> Unit = {},
     totals: TeamRecordTotals? = null,
-    nextLabel: String? = null
+    nextLabel: String? = null,
+    // Full width under the card's content (the clubs Teams tab's NextGameStrip).
+    footer: (@Composable () -> Unit)? = null
 ) {
     Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, CarbonGray.copy(alpha = 0.12f))) {
+        Column {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -96,6 +99,8 @@ fun TeamSummaryCard(
                     Text(nextLabel, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp), color = DeepCarbon, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
+        footer?.invoke()
         }
     }
 }
