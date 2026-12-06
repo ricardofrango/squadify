@@ -363,7 +363,7 @@ The developer, 2026-10-27: a lighter, separate product for a coach on their own,
         - **Where they show:** in the match's stats, the timeline and the season stats.
         - **Counted as in football** (the developer, 2026-11-04): a goal is also a shot on goal, and a shot on goal also a shot, so each attempt is recorded once, with how it ended.
         - **A match's Stats tab:** both sides compared (shots, shots on goal, corners, fouls; the opponent's shots show "–" only in older matches, where they weren't recorded), then Shots, On goal and Fouls columns in the player table.
-        - **The season:** each player's season card and Full stats (Shots, On goal, Fouls); the team's and age group's records (corners and fouls, ours and against).
+        - **The season:** each player's season card and Full stats (Shots, On goal, Fouls); the team's record (corners and fouls, ours and against; not on the age group's Results by team, 2026-12-06).
         - **Not corrected after the game** for now: the match record keeps them as recorded live.
     - [x] **One person manages a game while it's on** (the developer, 2026-11-07), both apps (`TECHNICAL_DECISIONS.md` §80):
         - Whoever kicks off manages the game: only they log goals, cards and substitutions, change the pitch, run the clock and call half time and full time, until full time.
