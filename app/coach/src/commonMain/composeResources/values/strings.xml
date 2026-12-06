@@ -142,13 +142,6 @@
     <string name="space_settings_age_groups">This space's age groups</string>
     <string name="space_settings_import">Import from the clubs app</string>
     <string name="space_details_owned_by">by %1$s</string>
-    <string name="space_details_born">Born in %1$s</string>
-    <plurals name="space_details_teams">
-        <item quantity="one">%1$d team · %2$s</item>
-        <item quantity="other">%1$d teams · %2$s</item>
-    </plurals>
-    <string name="space_details_no_teams">No teams yet</string>
-    <string name="space_details_next_game">Next game · %1$s · vs %2$s</string>
     <string name="space_details_new_opponent">New opponent</string>
     <string name="space_details_empty_title">No age groups yet</string>
     <string name="msg_space_details_failed">Couldn't load this space.</string>

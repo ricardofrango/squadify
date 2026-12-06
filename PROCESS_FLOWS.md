@@ -489,8 +489,11 @@ graph TD
     NP1 --> NP2["one MATCH_NOT_PLAYED alert per match of those teams still SCHEDULED 2 hours or more past kickoff (Match.isNotPlayed), oldest first"]
     NP2 --> K2
     K2 --> K["one MATCH_REPORT_PENDING alert per FINISHED match of those teams with a fullTimeMinute and no completed report (one batched report lookup), oldest first"]
-    K --> Z(["Return ClubHome — club, seasonName, role, counts, nextUp, alerts"])
+    K --> RR["Recent results: per team (every season), its last 5 FINISHED matches, newest first, with scores from one batched getScoresByMatches"]
+    RR --> Z(["Return ClubHome — club, seasonName, role, counts, nextUp, recentResults, alerts"])
 ```
+
+`recentResults` (by team id, `TeamSeasonMatch`es) feeds the last-five squares on the Teams tab's cards; a game with no events scores 0–0.
 
 Alerts carry structured parts (`ageGroupName`, `date`, `count`, and for a pending report `matchId`/`teamName`/`opponentName`) rather than rendered strings, so the client formats them in the user's language. Someone who is both a coordinator and an age-group coach gets every alert type.
 

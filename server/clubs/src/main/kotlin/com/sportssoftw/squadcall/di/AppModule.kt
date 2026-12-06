@@ -106,7 +106,7 @@ val appModule = module {
     // Use Cases
     factory { GetClubsUseCase(get(), get(), get()) }
     factory { GetClubDetailsUseCase(get(), get(), get(), get(), get(), get(), get()) }
-    factory { GetClubHomeUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { GetClubHomeUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { ProvisionClubUseCase(get(), get(), get(), get(), get(), get()) }
     // Signing up accepts the invites waiting for that email.
     factory { RegisterUseCase(get(), get(), listOf(AcceptInvitesOnRegister(get(), get(), get()))) }

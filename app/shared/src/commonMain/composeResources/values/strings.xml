@@ -1729,4 +1729,12 @@
     <string name="msg_nothing_open_body">When something comes up, it shows here.</string>
     <string name="label_open_items_count">%1$d open</string>
     <string name="cd_open_team">Open %1$s</string>
+    <!-- An age group's card in the age groups lists (both apps). -->
+    <string name="ag_card_born">Born in %1$s</string>
+    <string name="ag_card_no_teams">No teams yet</string>
+    <string name="ag_card_next_game">Next game · %1$s · vs %2$s</string>
+    <plurals name="ag_card_teams">
+        <item quantity="one">%1$d team · %2$s</item>
+        <item quantity="other">%1$d teams · %2$s</item>
+    </plurals>
 </resources>

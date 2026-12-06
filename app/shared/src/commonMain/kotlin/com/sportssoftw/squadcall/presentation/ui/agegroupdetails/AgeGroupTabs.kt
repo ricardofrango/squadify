@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sportssoftw.squadcall.model.*
 import com.sportssoftw.squadcall.presentation.ui.components.MatchRow
+import com.sportssoftw.squadcall.presentation.ui.components.TeamSummaryCard
+import com.sportssoftw.squadcall.presentation.ui.components.WdlCount
 import com.sportssoftw.squadcall.presentation.ui.components.OpenItemsSection
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.sportssoftw.squadcall.presentation.ui.components.PersonPhoto
@@ -343,15 +345,6 @@ private fun ResultsByTeamCard(
     }
 }
 
-@Composable
-private fun WdlCount(value: Int, letter: String, color: Color) {
-    Row(verticalAlignment = Alignment.Bottom) {
-        Text(value.toString(), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black, fontSize = 20.sp), color = color)
-        Spacer(Modifier.width(3.dp))
-        Text(letter, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = StatsSecondaryText, modifier = Modifier.padding(bottom = 3.dp))
-    }
-}
-
 private val BandColors = mapOf(
     MinutesBand.LOTS to SuccessGreen,
     MinutesBand.SOME to SuccessGreen.copy(alpha = 0.5f),
@@ -578,44 +571,14 @@ private fun OpenItemsCard(
 
 @Composable
 private fun TeamCard(team: Team, record: TeamSeasonRecord?, staff: Boolean, nextLabel: String?, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, CarbonGray.copy(alpha = 0.12f))) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(team.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp), color = DeepCarbon)
-                    if (record != null) {
-                        Text(stringResource(Res.string.ag_players_used, record.playersUsed()), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = StatsSecondaryText)
-                    }
-                }
-                val avg = record?.averageRating()
-                if (staff && avg != null) RatingPill(avg, avg.twoDecimals(), minWidth = 40.dp, height = 32.dp, fontSize = 14.5.sp, corner = 9.dp)
-            }
-            if (record != null && record.matches.isNotEmpty()) {
-                val t = record.totals(StatsFilter.ALL)
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    WdlCount(t.won, stringResource(Res.string.record_form_win), SuccessGreen)
-                    Spacer(Modifier.width(10.dp))
-                    WdlCount(t.drawn, stringResource(Res.string.record_form_draw), DeepCarbon)
-                    Spacer(Modifier.width(10.dp))
-                    WdlCount(t.lost, stringResource(Res.string.record_form_loss), AlertRed)
-                    Spacer(Modifier.weight(1f))
-                    Text(stringResource(Res.string.ag_goals, t.goalsFor, t.goalsAgainst), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp), color = StatsSecondaryText)
-                }
-            }
-            if (nextLabel != null) {
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.fillMaxWidth().background(CarbonGray.copy(alpha = 0.05f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(stringResource(Res.string.label_next).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.5.sp), color = PitchGreen)
-                    Spacer(Modifier.width(8.dp))
-                    Text(nextLabel, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp), color = DeepCarbon, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-    }
+    TeamSummaryCard(
+        name = team.name,
+        onClick = onClick,
+        subtitle = record?.let { stringResource(Res.string.ag_players_used, it.playersUsed()) },
+        rating = record?.averageRating()?.takeIf { staff },
+        totals = record?.takeIf { it.matches.isNotEmpty() }?.totals(StatsFilter.ALL),
+        nextLabel = nextLabel
+    )
 }
 
 // ---- Matches ----

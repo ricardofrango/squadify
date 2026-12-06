@@ -46,7 +46,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import squadcall.app.coach.generated.resources.Res
 import squadcall.app.coach.generated.resources.home_locked
-import squadcall.app.coach.generated.resources.space_details_born
+import com.sportssoftw.squadcall.presentation.ui.components.bornLine
 import squadcall.app.coach.generated.resources.space_details_empty_title
 import squadcall.app.coach.generated.resources.space_settings_age_groups
 import squadcall.app.coach.generated.resources.space_settings_import
@@ -130,7 +130,7 @@ private fun AgeGroupRow(row: SpaceAgeGroup, onClick: () -> Unit, onEdit: () -> U
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(Res.string.space_details_born, bornYears(row.ageGroup)), style = MaterialTheme.typography.bodySmall, color = CarbonGray.copy(alpha = 0.7f))
+                    Text(bornLine(row.ageGroup), style = MaterialTheme.typography.bodySmall, color = CarbonGray.copy(alpha = 0.7f))
                     if (row.locked) {
                         Text(stringResource(Res.string.home_locked), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = AmberText)
                     }

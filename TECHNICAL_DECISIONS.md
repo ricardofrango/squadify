@@ -3928,3 +3928,5 @@ Covered by `CreateMatchUseCaseTest` (the default and the picked value), `CreateM
 - A green check and "Nada por resolver" when empty (age group Home only; the club Home hides the section).
 - `OpenItemsCountBadge` is the lists' amber pill.
 
+**The clubs lists look like the coach app's** (the developer, 2026-12-06). The clubs Age groups tab uses the coach app's age group card and the Teams tab the age group Home's team card (`TeamSummaryCard`, shared; the age group Home passes players used, rating and W/D/L, the clubs Teams tab the last five results and the next game). The card lines ("Nascidos em", the teams, the next game) moved to shared `AgeGroupCardLines.kt`. No new call: the club Home already had each team's next game, and now carries each team's last five results (`ClubHome.recentResults`, scores from one batched query).
+

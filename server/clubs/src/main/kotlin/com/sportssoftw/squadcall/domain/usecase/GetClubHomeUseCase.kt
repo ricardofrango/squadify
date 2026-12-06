@@ -1,5 +1,8 @@
 package com.sportssoftw.squadcall.domain.usecase
 
+import com.sportssoftw.squadcall.domain.repository.MatchEventRepository
+import com.sportssoftw.squadcall.model.FORM_LENGTH
+import com.sportssoftw.squadcall.model.TeamSeasonMatch
 import com.sportssoftw.squadcall.model.currentSeason
 import com.sportssoftw.squadcall.domain.repository.AgeGroupRepository
 import com.sportssoftw.squadcall.domain.repository.ClubPermissionRepository
@@ -60,7 +63,8 @@ class GetClubHomeUseCase(
     private val transactionManager: TransactionManager,
     private val trainingPlanRepository: TrainingPlanRepository,
     private val trainingSessionRepository: TrainingSessionRepository,
-    private val trainingRatingRepository: TrainingRatingRepository
+    private val trainingRatingRepository: TrainingRatingRepository,
+    private val matchEventRepository: MatchEventRepository
 ) {
     private val openItems = OpenItems(
         matchRepository, matchReportRepository, trainingSessionRepository, trainingRatingRepository, playerRepository
@@ -115,6 +119,27 @@ class GetClubHomeUseCase(
                 venue = next.venue
             )
         }.sortedBy { it.dateTime }
+
+        // ---- Last results: each team's latest finished games, for the Teams tab's squares ----
+        val teamIds = teams.map { it.id }.toSet()
+        val latest = allMatches
+            .filter { it.teamId in teamIds && it.status == MatchStatus.FINISHED }
+            .groupBy { it.teamId }
+            .mapValues { (_, matches) -> matches.sortedByDescending { it.dateTime }.take(FORM_LENGTH) }
+        val scores = matchEventRepository.getScoresByMatches(latest.values.flatten().map { it.id })
+        val recentResults = latest.mapValues { (_, matches) ->
+            matches.map { match ->
+                val score = scores[match.id]
+                TeamSeasonMatch(
+                    matchId = match.id,
+                    dateTime = match.dateTime,
+                    opponentName = opponentsById[match.opponentId]?.let { it.shortName ?: it.name } ?: "—",
+                    matchType = match.type,
+                    ourScore = score?.ourScore ?: 0,
+                    opponentScore = score?.opponentScore ?: 0
+                )
+            }
+        }
 
         // ---- Needs you ----
         val ageGroups = ageGroupRepository.getAgeGroupsByClub(clubId)
@@ -212,6 +237,7 @@ class GetClubHomeUseCase(
             coachCount = ageGroupRepository.countCoachesByClub(clubId).toInt(),
             matchesThisWeek = matchesThisWeek,
             nextUp = nextUp,
+            recentResults = recentResults,
             alerts = alerts
         )
     }

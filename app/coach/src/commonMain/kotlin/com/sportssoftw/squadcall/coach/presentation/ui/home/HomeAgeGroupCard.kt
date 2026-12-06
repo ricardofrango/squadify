@@ -31,9 +31,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.coach.presentation.ui.space.AgeGroupCrest
-import com.sportssoftw.squadcall.coach.presentation.ui.space.bornYears
-import com.sportssoftw.squadcall.coach.presentation.ui.space.nextGameDate
-import com.sportssoftw.squadcall.coach.presentation.ui.space.teamsLine
+import com.sportssoftw.squadcall.presentation.ui.components.bornLine
+import com.sportssoftw.squadcall.presentation.ui.components.nextGameLine
+import com.sportssoftw.squadcall.presentation.ui.components.teamsLine
 import com.sportssoftw.squadcall.presentation.ui.components.OpenItemsCountBadge
 import com.sportssoftw.squadcall.presentation.ui.components.SectionBorder
 import com.sportssoftw.squadcall.presentation.ui.components.SectionShape
@@ -55,8 +55,6 @@ import squadcall.app.coach.generated.resources.home_locked_shared
 import squadcall.app.coach.generated.resources.home_locked_shared_no_owner
 import squadcall.app.coach.generated.resources.home_yours
 import squadcall.app.coach.generated.resources.ic_crown
-import squadcall.app.coach.generated.resources.space_details_born
-import squadcall.app.coach.generated.resources.space_details_next_game
 import squadcall.app.coach.generated.resources.space_details_owned_by
 import squadcall.app.shared.generated.resources.ic_account
 import squadcall.app.shared.generated.resources.ic_calendar
@@ -112,7 +110,7 @@ internal fun HomeAgeGroupCard(card: HomeCard, onClick: () -> Unit, modifier: Mod
                         // The server counts none on a locked one.
                         OpenItemsCountBadge(item.openItems)
                     }
-                    Text(stringResource(Res.string.space_details_born, bornYears(item.ageGroup)), style = MaterialTheme.typography.bodySmall, color = SecondaryText)
+                    Text(bornLine(item.ageGroup), style = MaterialTheme.typography.bodySmall, color = SecondaryText)
                     Text(
                         teamsLine(item.teams),
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
@@ -134,7 +132,7 @@ internal fun HomeAgeGroupCard(card: HomeCard, onClick: () -> Unit, modifier: Mod
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(painterResource(SharedRes.drawable.ic_calendar), contentDescription = null, tint = PitchGreen, modifier = Modifier.size(14.dp))
                     Text(
-                        stringResource(Res.string.space_details_next_game, nextGameDate(next), next.opponentName),
+                        nextGameLine(next.dateTime, next.opponentName),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                         color = DeepGreen,
                         maxLines = 1,

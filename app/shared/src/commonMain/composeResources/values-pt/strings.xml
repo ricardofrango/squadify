@@ -1726,4 +1726,12 @@
     <string name="msg_nothing_open_body">Quando houver alguma coisa, aparece aqui.</string>
     <string name="label_open_items_count">%1$d por resolver</string>
     <string name="cd_open_team">Abrir %1$s</string>
+    <!-- An age group's card in the age groups lists (both apps). -->
+    <string name="ag_card_born">Nascidos em %1$s</string>
+    <string name="ag_card_no_teams">Ainda sem equipas</string>
+    <string name="ag_card_next_game">Próximo jogo · %1$s · vs %2$s</string>
+    <plurals name="ag_card_teams">
+        <item quantity="one">%1$d equipa · %2$s</item>
+        <item quantity="other">%1$d equipas · %2$s</item>
+    </plurals>
 </resources>

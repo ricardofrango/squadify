@@ -1573,7 +1573,10 @@ data class ClubHome(
     val coachCount: Int,
     val matchesThisWeek: Int,
     val nextUp: List<ClubHomeNextUp>,
-    val alerts: List<ClubHomeAlert>
+    val alerts: List<ClubHomeAlert>,
+    // Each season team's last results (up to FORM_LENGTH finished games, newest first), by team id: the
+    // squares on the clubs app's Teams tab. A team with none isn't in it.
+    val recentResults: Map<String, List<TeamSeasonMatch>> = emptyMap()
 )
 
 /**
