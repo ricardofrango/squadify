@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.sportssoftw.squadcall.model.*
 import com.sportssoftw.squadcall.presentation.ui.components.MatchRow
 import com.sportssoftw.squadcall.presentation.ui.components.TeamSummaryCard
+import com.sportssoftw.squadcall.presentation.ui.components.SectionHeading
 import com.sportssoftw.squadcall.presentation.ui.components.NextGameStrip
 import com.sportssoftw.squadcall.presentation.ui.components.WdlCount
 import com.sportssoftw.squadcall.presentation.ui.components.OpenItemsSection
@@ -122,24 +123,8 @@ private const val NAMES_SHOWN = 3
 
 /** Heading with a count and an optional green "+ action" on the right ("TEAMS · 2   + Create team"). */
 @Composable
-private fun TabHeading(title: String, action: Pair<String, () -> Unit>?) {
-    // 32dp tall, as the design: the action's 48dp target reaches past the row into the gaps around it.
-    Row(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        StatsHeading(title, Modifier.weight(1f))
-        if (action != null) {
-            Box(
-                Modifier.wrapContentHeight(unbounded = true).heightIn(min = 48.dp).clickable(onClick = action.second).padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    action.first,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                    color = PitchGreen
-                )
-            }
-        }
-    }
-}
+private fun TabHeading(title: String, action: Pair<String, () -> Unit>?) =
+    SectionHeading(title, action = action?.first, onAction = action?.second)
 
 /** An empty state inside a card, with an optional outlined action. */
 @Composable
