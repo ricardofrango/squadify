@@ -43,6 +43,9 @@ class AgeGroupRepositoryImpl(
     override suspend fun getAgeGroupDetails(ageGroupId: String): AgeGroupDetails =
         httpClient.cachedGet("${appConfig.baseUrl}/age-groups/$ageGroupId/details", CacheKind.MATCH)
 
+    override suspend fun getAgeGroupHome(ageGroupId: String): com.sportssoftw.squadcall.model.AgeGroupHome =
+        httpClient.cachedGet("${appConfig.baseUrl}/age-groups/$ageGroupId/home", CacheKind.MATCH)
+
     override suspend fun getAgeGroupStaff(ageGroupId: String): List<AgeGroupStaffMember> =
         httpClient.cachedGet("${appConfig.baseUrl}/age-groups/$ageGroupId/staff")
 

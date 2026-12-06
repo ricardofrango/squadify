@@ -3615,7 +3615,7 @@ The developer, 2026-11-03 and 2026-11-04 (REQUIREMENTS, "More in the live game")
     - **The event feed** lists them like the rest ("Shot · Tomás", "Corner · AD Vila").
 - **Stored per player:** `match_player_stats.shots`, `shots_on_goal` and `fouls` (clubs `V32__match_tallies.sql`, coach `V8__match_tallies.sql`), worked out by `MatchPlayerStatsCalculator` with the rule above. Older lines get their goals as their shots and shots on goal, and 0 fouls, so a season adds up the same way.
 - **A finished match:** `MatchDetails.tallies` (each side's, from all the events; sent to everyone who sees the match, since players and parents only get the goals in `events`). The Stats tab shows a Teams card comparing both sides (home on the left) once anything beyond goals was recorded (`MatchTallies.recorded`), then the player table with Shots, On goal and Fouls columns. Its Events tab lists them too.
-- **The season:** `PlayerSeasonMatch`, `FullStatsLine` (Full stats' Shots, On goal and Fouls columns) and the player's season card ("12 shots (5 on goal) · 3 fouls"). `TeamSeasonMatch` carries each side's corners and fouls (`MatchEventRepository.getTalliesByMatches`, one query), added up in `TeamRecordTotals`: Team Details' season record and each team in the age group's Results by team ("Corners 14–9 · Fouls 21–25"), only once some were recorded.
+- **The season:** `PlayerSeasonMatch`, `FullStatsLine` (Full stats' Shots, On goal and Fouls columns) and the player's season card ("12 shots (5 on goal) · 3 fouls"). `TeamSeasonMatch` carries each side's corners and fouls (`MatchEventRepository.getTalliesByMatches`, one query), added up in `TeamRecordTotals`: Team Details' season record ("Corners 14–9 · Fouls 21–25"), only once some were recorded. The age group's Results by team showed them too until 2026-12-06; the developer found them not needed there and they went.
 - **Not in the match record** (the developer's choice): `SaveMatchRecordUseCase` doesn't edit them (`isEditable`) and the editor leaves them out (`draftEvents`), so a correction keeps them. A game entered after the fact has none. The player profile's recent events leave them out too.
 - **The Timeline tab** shows the pitch's changes, so they aren't on it (nor are goals).
 - **Older apps:** an app from before this doesn't know the new event types, so it fails to read a match that has them. Staging only for now.
@@ -3903,4 +3903,32 @@ server still refuses its actions while someone else manages the game, and it sho
 **Schedule match on a wide screen.** Two columns from a medium-width window (up to 960 dp): Equipa, Tipo, Local and Formato on the left; Adversário, Partes and Duração, Quando and Detalhes on the right. A phone keeps one column in the same order.
 
 Covered by `CreateMatchUseCaseTest` (the default and the picked value), `CreateMatchHalfLengthTest` (the state's default, its "changed" rule and futsal's 20), and `GetMatchDetailsUseCaseTest` (the sport).
+
+## 92. Open Items on the Age Group Home
+
+**Why** (the developer, 2026-12-06). The clubs app's club Home lists what's still open ("Needs you"); the coach app had nothing like it, and an age group's screen showed nothing open in either app. The age group now opens on a **Home** tab (it replaced Teams): its teams, then "Open items". The age groups lists show how many items are open in each.
+
+**One rule set, visibility from each server.** The rules (call-ups within 5 days with none sent, games never started 2 hours past kickoff, finished games with no completed report, training sessions with players unrated) moved out of `GetClubHomeUseCase` into `server/core` (`OpenItems`). The clubs-only permission classes stay out of core: each caller says which teams each rule applies to. The club Home passes its configurable-permission team sets; `GetAgeGroupOpenItemsUseCase` asks the server's `AccessPolicy` per team (`requireManageCallUps`, `requireManageLiveMatch`, `requireManageMatch`, `requireRateTraining`, and `requireTrainingInPlan` so a coach space without training gets no ratings items). `GetClubHomeUseCaseTest` is unchanged and green.
+
+**What each Home shows.**
+- **Club Home:** unchanged, plans included.
+- **Age group Home:** no plan items. "No coach" on the clubs server only (`checksCoach`): a coach space's owner coaches every age group without a staff row.
+
+**Counts on the lists.**
+- **Coach app:** `SpaceAgeGroup.openItems`, from the same use case per unlocked age group, in the spaces call (0 when locked).
+- **Clubs app:** no new call. It counts the club Home's items per age group (`openItemsFor`): match items now carry their team's `ageGroupId`, and a call-up day counts once for each age group with a game that day. Plans aren't counted.
+
+**Cost.** Call-ups are still looked up one match at a time, but only for scheduled games in the next 5 days, so the number stays small; the age group Home loads all its teams' matches, as the club Home does for the club. Time zone: the server's default, as the club Home.
+
+**Copy.** The heading is neutral, "Por resolver" / "Open items", not the design's "Precisa de ti": shared Portuguese strings serve both the informal coach app and the formal clubs app. The club Home keeps "Precisa de si".
+
+**The card.** `OpenItemsSection` (`app/shared/.../components/OpenItems.kt`) is shared by both Homes:
+- Rows of at least 56dp.
+- Three or more of a kind collapse into one row with an amber counter, and expand into rows indented on a faint tint.
+- A green check and "Nada por resolver" when empty (age group Home only; the club Home hides the section).
+- `OpenItemsCountBadge` is the lists' amber pill.
+
+**The clubs lists look like the coach app's** (the developer, 2026-12-06). The clubs Age groups tab uses the coach app's age group card and the Teams tab the age group Home's team card (`TeamSummaryCard`, shared; the age group Home passes players used, rating and W/D/L, the clubs Teams tab the last five results; both put the next game in `NextGameStrip`, the coach age group card's strip, as its `footer`, in place of the old "PRÓXIMO" chip; the developer preferred that look, 2026-12-06). The clubs age group card has no next game (it is on the Teams tab) and no crest (the clubs app sets no age group logo). The card lines ("Nascidos em", the teams, the next game) moved to shared `AgeGroupCardLines.kt`. No new call: the club Home already had each team's next game, and now carries each team's last five results (`ClubHome.recentResults`, scores from one batched query).
+
+**Section headings** (the developer, 2026-12-06). The age group's Home and Members headings had more space around them than the Games tab's, and the "Agendar" on Games and on Team Details' Matches could only be tapped on its text. One shared `SectionHeading` (`components/SectionHeading.kt`) now draws all of them: a row only as tall as its text, as Games was, and a green action whose 48dp-tall touch area (12dp past the text on each side) overflows into the gaps around the row without taking layout space (`touchAreaBeyondBounds`, a layout modifier that reports the size without the padding).
 

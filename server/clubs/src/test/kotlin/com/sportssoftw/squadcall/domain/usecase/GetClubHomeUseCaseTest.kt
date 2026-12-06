@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.domain.usecase
 
+import com.sportssoftw.squadcall.model.MatchScore
 import com.sportssoftw.squadcall.domain.repository.AgeGroupRepository
 import com.sportssoftw.squadcall.domain.repository.ClubRepository
 import com.sportssoftw.squadcall.domain.repository.MatchReportRepository
@@ -72,6 +73,10 @@ class GetClubHomeUseCaseTest {
     private val trainingPlanRepository = mockk<TrainingPlanRepository>()
     private val trainingSessionRepository = mockk<com.sportssoftw.squadcall.domain.repository.TrainingSessionRepository>()
     private val trainingRatingRepository = mockk<com.sportssoftw.squadcall.domain.repository.TrainingRatingRepository>()
+    // The Teams tab's last results: no scores unless a test says otherwise.
+    private val matchEventRepository = mockk<com.sportssoftw.squadcall.domain.repository.MatchEventRepository> {
+        coEvery { getScoresByMatches(any()) } returns emptyMap()
+    }
     init {
         coEvery { trainingSessionRepository.getByAgeGroup(any()) } returns emptyList()
         coEvery { trainingRatingRepository.getForSessions(any()) } returns emptyMap()
@@ -79,7 +84,7 @@ class GetClubHomeUseCaseTest {
     private val useCase = GetClubHomeUseCase(
         clubRepository, teamRepository, playerRepository, seasonRepository, ageGroupRepository,
         matchRepository, matchReportRepository, clubPermissionRepository, opponentRepository, userRepository, checkUserPermissionUseCase, transactionManager,
-        trainingPlanRepository, trainingSessionRepository, trainingRatingRepository
+        trainingPlanRepository, trainingSessionRepository, trainingRatingRepository, matchEventRepository
     )
     private val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 
@@ -205,6 +210,30 @@ class GetClubHomeUseCaseTest {
         // The match behind the to-do, so tapping it can open the match.
         assertEquals(listOf("m-in"), alerts.first().matches.map { it.matchId })
         assertEquals(teamA.name, alerts.first().matches.single().teamName)
+    }
+
+    @Test
+    fun eachTeamCarriesItsLastFiveResultsNewestFirstWithTheirScores() = runBlocking {
+        val u = "admin"
+        baseStubs(u, ClubRole.CLUB_ADMIN)
+        // Six finished games for teamA (the oldest drops off), a scheduled one that isn't a result, none for teamB.
+        val finished = (1..6).map { d -> match("f$d", teamA.id, (-d).days).copy(status = MatchStatus.FINISHED) }
+        val scheduled = match("s1", teamA.id, 3.days)
+        coEvery { matchRepository.getMatchesByClub(clubId) } returns finished + scheduled
+        coEvery { matchRepository.getCallUpsForMatch("s1") } returns emptyList()
+        coEvery { matchRepository.getMatchesByTeam(any()) } returns emptyList()
+        coEvery { matchReportRepository.getCompletedMatchIds(any()) } returns emptySet()
+        coEvery { ageGroupRepository.getAgeGroupStaff(any()) } returns
+            listOf(AgeGroupStaffMember("c1", "Nuno", "F", AgeGroupRole.COACH))
+        coEvery { matchEventRepository.getScoresByMatches(listOf("f1", "f2", "f3", "f4", "f5")) } returns
+            mapOf("f1" to MatchScore("f1", 3, 1), "f2" to MatchScore("f2", 0, 2))
+
+        val results = useCase(u, clubId).recentResults
+
+        assertEquals(setOf(teamA.id), results.keys)
+        assertEquals(listOf("f1", "f2", "f3", "f4", "f5"), results.getValue(teamA.id).map { it.matchId })
+        assertEquals(3 to 1, results.getValue(teamA.id).first().let { it.ourScore to it.opponentScore })
+        assertEquals("AD Fontelas", results.getValue(teamA.id).first().opponentName)
     }
 
     @Test

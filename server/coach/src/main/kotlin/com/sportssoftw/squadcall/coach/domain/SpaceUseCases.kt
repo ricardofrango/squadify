@@ -11,6 +11,7 @@ import com.sportssoftw.squadcall.domain.repository.UserRepository
 import com.sportssoftw.squadcall.coach.data.SpaceMembershipRepository
 import com.sportssoftw.squadcall.domain.service.CurrentPasswordGuard
 import com.sportssoftw.squadcall.domain.service.TransactionManager
+import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupOpenItemsUseCase
 import com.sportssoftw.squadcall.exception.ConflictException
 import com.sportssoftw.squadcall.exception.ForbiddenException
 import com.sportssoftw.squadcall.exception.NotFoundException
@@ -213,7 +214,8 @@ class GetSpacesUseCase(
     private val opponentRepository: OpponentRepository,
     private val transactionManager: TransactionManager,
     private val plans: CoachPlans,
-    private val coachSeasons: CoachSeasons
+    private val coachSeasons: CoachSeasons,
+    private val openItems: GetAgeGroupOpenItemsUseCase
 ) {
     suspend operator fun invoke(userId: String): List<SpaceAgeGroups> = transactionManager.runInTransaction {
         clubRepository.getMemberships(userId)
@@ -224,7 +226,7 @@ class GetSpacesUseCase(
                     .filter { isOwner || ageGroupRepository.getUserRoleInAgeGroup(userId, it.id) != null }
                 val plan = plans.planOf(space.id)
                 val items = spaceAgeGroupItems(
-                    teamRepository, matchRepository, opponentRepository, plans, space, ageGroups, isOwner, userId, plan
+                    teamRepository, matchRepository, opponentRepository, plans, openItems, space, ageGroups, isOwner, userId, plan
                 )
                 val thisSeason = if (isOwner) coachSeasons.currentOrNull(space.id)?.let { season -> ageGroups.count { it.seasonId == season.id } } ?: 0 else 0
                 val left = if (isOwner) PlanLimits.ageGroups(plan)?.let { (it - thisSeason).coerceAtLeast(0) } else null
@@ -245,14 +247,16 @@ private const val UPCOMING_GAMES = 200
 
 /**
  * The age groups as the coach sees them in [space] (`/spaces` and `/spaces/{id}`), in [ageGroups]' order:
- * each with its active teams' names, its next game (the soonest not yet played, its opponent's name) and
- * whether the plan locks it for [userId].
+ * each with its active teams' names, its next game (the soonest not yet played, its opponent's name),
+ * whether the plan locks it for [userId] and, when it doesn't, how many items are open there for them
+ * (the age group Home's "Open items", [GetAgeGroupOpenItemsUseCase]).
  */
 private suspend fun spaceAgeGroupItems(
     teamRepository: TeamRepository,
     matchRepository: MatchRepository,
     opponentRepository: OpponentRepository,
     plans: CoachPlans,
+    openItems: GetAgeGroupOpenItemsUseCase,
     space: Club,
     ageGroups: List<AgeGroup>,
     isOwner: Boolean,
@@ -268,13 +272,15 @@ private suspend fun spaceAgeGroupItems(
         .groupBy { ageGroupOfTeam[it.teamId] }
         .mapValues { (_, matches) -> matches.first() }
     return ageGroups.map { ageGroup ->
+        val locked = ageGroup.id in lockedAgeGroups || (!isOwner && userId in plans.lockedStaff(ageGroup.id, plan))
         SpaceAgeGroup(
             ageGroup = ageGroup,
             teams = teams.filter { it.ageGroupId == ageGroup.id }.map { it.name }.sorted(),
             nextMatch = nextMatches[ageGroup.id]?.let { match ->
                 SpaceNextMatch(match.id, match.dateTime, opponents[match.opponentId]?.name.orEmpty())
             },
-            locked = ageGroup.id in lockedAgeGroups || (!isOwner && userId in plans.lockedStaff(ageGroup.id, plan))
+            locked = locked,
+            openItems = if (locked) 0 else openItems.items(userId, ageGroup).size
         )
     }
 }
@@ -299,7 +305,8 @@ class GetSpaceDetailsUseCase(
     private val opponentRepository: OpponentRepository,
     private val transactionManager: TransactionManager,
     private val plans: CoachPlans,
-    private val coachSeasons: CoachSeasons
+    private val coachSeasons: CoachSeasons,
+    private val openItems: GetAgeGroupOpenItemsUseCase
 ) {
     suspend operator fun invoke(userId: String, spaceId: String): SpaceDetails = transactionManager.runInTransaction {
         val (space, role) = clubRepository.getMemberships(userId).firstOrNull { it.first.id == spaceId }
@@ -321,7 +328,7 @@ class GetSpaceDetailsUseCase(
             seasonName = season?.name,
             seasonId = season?.id,
             ageGroups = spaceAgeGroupItems(
-                teamRepository, matchRepository, opponentRepository, plans, space, ageGroups, isOwner, userId, plan
+                teamRepository, matchRepository, opponentRepository, plans, openItems, space, ageGroups, isOwner, userId, plan
             ),
             ageGroupsLeft = left,
             canAddAgeGroups = isOwner && (left == null || left > 0),

@@ -280,8 +280,8 @@ val coachModule = module {
     factory<AccessPolicy> { CoachAccessPolicy(get(), get(), get(), get(), get()) }
     factory { CoachSeasons(get()) }
     factory { SetUpSpaceUseCase(get(), get(), get(), get(), get()) }
-    factory { GetSpacesUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
-    factory { GetSpaceDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { GetSpacesUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { GetSpaceDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { AddAgeGroupsUseCase(get(), get(), get(), get(), get(), get()) }
     // How plans change: at once locally; deployed, in the store once it can check purchases, else by request.
     single<GooglePlayApi> { GooglePlayDeveloperApi(CoachConfig.googlePlayPackageName, CoachConfig.googlePlayServiceAccountJson) }
@@ -319,6 +319,9 @@ val coachModule = module {
     factory { CreateAgeGroupsUseCase(get(), get(), get(), get()) }
     factory { UpdateAgeGroupUseCase(get(), get(), get(), get(), get()) }
     factory { GetAgeGroupDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { OpenItems(get(), get(), get(), get(), get()) }
+    // A space's owner coaches every age group in it without a staff row: no "needs a coach" item.
+    factory { GetAgeGroupOpenItemsUseCase(get(), get(), get(), get(), get(), get(), get(), checksCoach = false) }
     factory { GetPlayerUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { GetPlayersUseCase(get(), get(), get(), get(), get()) }
     factory { GetAgeGroupPlayersByClubUseCase(get(), get(), get()) }

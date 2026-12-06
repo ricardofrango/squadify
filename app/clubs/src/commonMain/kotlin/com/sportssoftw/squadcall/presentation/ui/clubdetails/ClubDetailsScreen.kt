@@ -5,6 +5,18 @@ import org.koin.compose.koinInject
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.besideRail
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
+import com.sportssoftw.squadcall.presentation.ui.components.OpenItemsCountBadge
+import com.sportssoftw.squadcall.presentation.ui.components.openItemsFor
+import com.sportssoftw.squadcall.presentation.ui.components.SectionShape
+import com.sportssoftw.squadcall.presentation.ui.components.TeamSummaryCard
+import com.sportssoftw.squadcall.presentation.ui.components.NextGameStrip
+import com.sportssoftw.squadcall.presentation.ui.components.bornLine
+import com.sportssoftw.squadcall.presentation.ui.components.teamsLine
+import com.sportssoftw.squadcall.model.ClubHome
+import com.sportssoftw.squadcall.model.TeamFormEntry
+import com.sportssoftw.squadcall.model.result
+import org.jetbrains.compose.resources.painterResource
+import squadcall.app.shared.generated.resources.ic_chevron_right
 import squadcall.app.shared.generated.resources.import_dialog_import_failed
 import squadcall.app.shared.generated.resources.import_still_running
 import squadcall.app.shared.generated.resources.msg_refresh_failed
@@ -153,7 +165,6 @@ import squadcall.app.shared.generated.resources.msg_no_seasons_title
 import squadcall.app.shared.generated.resources.msg_no_teams_admin_subtitle
 import squadcall.app.shared.generated.resources.msg_no_teams_filter
 import squadcall.app.shared.generated.resources.msg_no_teams_member_subtitle
-import squadcall.app.shared.generated.resources.label_age_group_summary
 import squadcall.app.shared.generated.resources.tab_age_groups
 import squadcall.app.shared.generated.resources.tab_home
 import squadcall.app.shared.generated.resources.tab_matches
@@ -355,7 +366,7 @@ private fun ClubDetailsTabContent(
                                     onCreateTeamClick = { onNavigateToCreateTeams(clubName, sport, null) }
                                 )
 
-                            else -> TeamList(state.filteredTeams, onNavigateToTeam)
+                            else -> TeamList(state.filteredTeams, state.home, onNavigateToTeam, onNavigateToMatch)
                         }
                     }
                 }
@@ -379,10 +390,12 @@ private fun ClubDetailsTabContent(
                                 }
                             )
                         } else {
+                            val teams = state.details?.teams.orEmpty()
                             AgeGroupList(
                                 ageGroups = ageGroups,
-                                teamCountFor = { ag -> state.details?.teams?.count { it.ageGroupId == ag } ?: 0 },
-                                playerCountFor = { ag -> state.details?.ageGroupPlayerCounts?.get(ag) ?: 0 },
+                                teamsFor = { ag -> teams.filter { it.ageGroupId == ag }.map { it.name } },
+                                // The club Home's items that are each age group's (its age group Home lists the same).
+                                openItemsFor = { ag -> state.home?.alerts?.openItemsFor(ag) ?: 0 },
                                 onAgeGroupClick = onNavigateToAgeGroup
                             )
                         }
@@ -434,8 +447,8 @@ private val CardMinWidth = 320.dp
 @Composable
 private fun AgeGroupList(
     ageGroups: List<com.sportssoftw.squadcall.model.AgeGroup>,
-    teamCountFor: (ageGroupId: String) -> Int,
-    playerCountFor: (ageGroupId: String) -> Int,
+    teamsFor: (ageGroupId: String) -> List<String>,
+    openItemsFor: (ageGroupId: String) -> Int,
     onAgeGroupClick: (ageGroupId: String) -> Unit
 ) {
     // As many columns of cards as fit: one on a phone, more on a wide screen.
@@ -443,68 +456,61 @@ private fun AgeGroupList(
         columns = GridCells.Adaptive(CardMinWidth),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = ScreenPadding.Horizontal, end = ScreenPadding.Horizontal, bottom = ScreenPadding.Bottom, top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(ageGroups) { ageGroup ->
             AgeGroupCard(
                 ageGroup = ageGroup,
-                teamCount = teamCountFor(ageGroup.id),
-                playerCount = playerCountFor(ageGroup.id),
+                teams = teamsFor(ageGroup.id),
+                openItems = openItemsFor(ageGroup.id),
                 onClick = { onAgeGroupClick(ageGroup.id) }
             )
         }
     }
 }
 
+// The card's greys, as the coach app's age group card (#5C5C5C, #303030).
+private val AgeGroupSecondaryText = CarbonGray.copy(alpha = 0.72f)
+private val AgeGroupTeamsText = CarbonGray.copy(alpha = 0.9f)
+
+/**
+ * One age group, as the coach app's age group card without the crest (the clubs app sets no age group logo): its name, how many
+ * items are open there ("3 open", none at zero), its birth years and teams, a chevron. Its teams' next games are on the Teams tab.
+ */
 @Composable
 private fun AgeGroupCard(
     ageGroup: com.sportssoftw.squadcall.model.AgeGroup,
-    teamCount: Int,
-    playerCount: Int,
+    teams: List<String>,
+    openItems: Int,
     onClick: () -> Unit
 ) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        // Flat, outlined in grey, like every section (SectionCard).
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = SectionBorder
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier.size(40.dp).background(PitchGreen, RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    // Single-year groups show just their year (e.g. "15"); a two-year span shows
-                    // both, older first, matching the season-name convention (e.g. "16/17").
-                    text = if (ageGroup.startYear == ageGroup.endYear) {
-                        ageGroup.endYear.toString().takeLast(2)
-                    } else {
-                        "${ageGroup.endYear.toString().takeLast(2)}/${ageGroup.startYear.toString().takeLast(2)}"
-                    },
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Spacer(modifier = Modifier.width(16.dp))
-            Column {
-                Text(
-                    text = ageGroup.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = DeepCarbon
-                )
-                Text(
-                    text = stringResource(Res.string.label_age_group_summary, teamCount, playerCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = DeepCarbon.copy(alpha = 0.6f)
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = SectionShape, color = Color.White, border = SectionBorder) {
+        Column {
+            Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        ageGroup.name,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                        color = DeepCarbon,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    OpenItemsCountBadge(openItems)
+                    Text(bornLine(ageGroup), style = MaterialTheme.typography.bodySmall, color = AgeGroupSecondaryText)
+                    Text(
+                        teamsLine(teams),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = AgeGroupTeamsText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    painterResource(Res.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = CarbonGray.copy(alpha = 0.4f),
+                    modifier = Modifier.padding(top = 14.dp).size(20.dp)
                 )
             }
         }
@@ -605,18 +611,27 @@ internal fun <T> FilterSelector(
 }
 
 @Composable
-private fun TeamList(teams: List<Team>, onNavigateToTeam: (String) -> Unit) {
+private fun TeamList(teams: List<Team>, home: ClubHome?, onNavigateToTeam: (String) -> Unit, onNavigateToMatch: (String) -> Unit) {
     // Callers only reach here with a non-empty list -- the empty case is handled one level up by
     // NoTeamsState (which also offers a coordinator the "create a team" action).
     LazyVerticalGrid(
         columns = GridCells.Adaptive(CardMinWidth),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = ScreenPadding.Horizontal, end = ScreenPadding.Horizontal, bottom = ScreenPadding.Bottom, top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         items(teams) { team ->
-            TeamCard(team, onClick = { onNavigateToTeam(team.id) })
+            // As the age group Home's team card: the name and the last results (newest first, each opening its
+            // game), then the next game as the coach app's age group cards show it; both from the club Home.
+            val next = home?.nextUp?.firstOrNull { it.teamId == team.id }
+            TeamSummaryCard(
+                name = team.name,
+                onClick = { onNavigateToTeam(team.id) },
+                form = home?.recentResults?.get(team.id).orEmpty().map { TeamFormEntry(it.matchId, it.result(), it) },
+                onOpenMatch = onNavigateToMatch,
+                footer = next?.let { { NextGameStrip(it.dateTime, it.opponentName) } }
+            )
         }
     }
 }
@@ -660,38 +675,6 @@ internal fun PlayerList(
         }
         loadingMoreItem(loadingMore)
     }
-    }
-}
-
-@Composable
-private fun TeamCard(team: Team, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        // Flat, outlined in grey, like every section (SectionCard).
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = SectionBorder
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier.size(40.dp).background(PitchGreen, RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = team.name.take(1), color = Color.White, fontWeight = FontWeight.Bold)
-            }
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(
-                text = team.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = DeepCarbon
-            )
-        }
     }
 }
 
