@@ -3,7 +3,7 @@ package com.sportssoftw.squadcall.presentation.ui.login
 import kotlin.time.TimeSource
 import kotlin.time.TimeMark
 import kotlin.time.Duration.Companion.seconds
-import com.sportssoftw.squadcall.presentation.ui.components.isLandscapeLayout
+import com.sportssoftw.squadcall.presentation.ui.components.isLandscapeLayoutIgnoringKeyboard
 import com.sportssoftw.squadcall.presentation.ui.components.keyboardOnShortWindow
 import com.sportssoftw.squadcall.presentation.ui.components.safeTopPadding
 import com.sportssoftw.squadcall.presentation.navigation.Screen
@@ -331,63 +331,68 @@ private fun LoginContent(
                 )
             )
             .safeTopPadding()
-            .imePadding()
     ) {
+        // The layout is chosen without the keyboard. Measured with it, an unfolded foldable upright turned
+        // wider than tall as the keyboard opened: the form moved to the other layout, lost its focus, the
+        // keyboard closed and the layout went back, so nothing could be typed (TECHNICAL_DECISIONS.md §11.5).
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (isLandscapeLayout) {
-                // Lying down (and on wide screens), side by side: the brand on the dark left half,
-                // the card on the right with the whole height for the form, rather than a header
-                // that leaves the card a strip at the bottom.
-                Row(Modifier.fillMaxSize()) {
+            val sideBySide = isLandscapeLayoutIgnoringKeyboard()
+            Box(Modifier.fillMaxSize().imePadding()) {
+                if (sideBySide) {
+                    // Lying down (and on wide screens), side by side: the brand on the dark left half,
+                    // the card on the right with the whole height for the form, rather than a header
+                    // that leaves the card a strip at the bottom.
+                    Row(Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) { LoginBrand() }
+                        Surface(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            color = Color.White,
+                            shape = RoundedCornerShape(topStart = 40.dp, bottomStart = 40.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .readableWidth()
+                                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) { form() }
+                        }
+                    }
+                } else {
                     Column(
-                        modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) { LoginBrand() }
-                    Surface(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        color = Color.White,
-                        shape = RoundedCornerShape(topStart = 40.dp, bottomStart = 40.dp)
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Column(
+                        // Lying down on a short window, the keyboard leaves about the header's height: it
+                        // hides while typing, so the card gets that room and the field being typed in
+                        // shows (TECHNICAL_DECISIONS.md §11.6).
+                        if (!keyboardOnShortWindow()) {
+                            LoginBrand()
+                            Spacer(modifier = Modifier.height(20.dp))
+                        }
+                        // Login Card -- takes all remaining height, so it isn't pinned to a fixed fraction of
+                        // the screen that the header above could overflow.
+                        Surface(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .readableWidth()
-                                .padding(horizontal = 24.dp, vertical = 20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) { form() }
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // Lying down on a short window, the keyboard leaves about the header's height: it
-                    // hides while typing, so the card gets that room and the field being typed in
-                    // shows (TECHNICAL_DECISIONS.md §11.6).
-                    if (!keyboardOnShortWindow()) {
-                        LoginBrand()
-                        Spacer(modifier = Modifier.height(20.dp))
-                    }
-                    // Login Card -- takes all remaining height, so it isn't pinned to a fixed fraction of
-                    // the screen that the header above could overflow.
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        color = Color.White,
-                        shape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .readableWidth()
-                                .padding(horizontal = ScreenPadding.Horizontal, vertical = 32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) { form() }
+                                .fillMaxWidth()
+                                .weight(1f),
+                            color = Color.White,
+                            shape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .readableWidth()
+                                    .padding(horizontal = ScreenPadding.Horizontal, vertical = 32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) { form() }
+                        }
                     }
                 }
             }

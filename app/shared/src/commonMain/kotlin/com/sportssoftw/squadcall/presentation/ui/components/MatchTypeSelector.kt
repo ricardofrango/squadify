@@ -53,7 +53,6 @@ import squadcall.app.shared.generated.resources.label_match_type_friendly
 import squadcall.app.shared.generated.resources.label_match_type_friendly_desc
 import squadcall.app.shared.generated.resources.label_match_type_tournament
 import squadcall.app.shared.generated.resources.label_match_type_tournament_desc
-import squadcall.app.shared.generated.resources.msg_match_type_hint
 import squadcall.app.shared.generated.resources.msg_match_type_required
 
 /** The localized name of a [MatchType] -- shared by every screen that shows or picks one. */
@@ -82,17 +81,15 @@ private val ErrorRed = Color(0xFFC62828)
 /**
  * Friendly / Championship / Tournament as a vertical radio group (design 28): each option is a
  * full-width row with its icon, name and own description, so long labels in any language just add
- * height. [selected] null means nothing picked yet. [error] paints every row red -- the user tried to
- * schedule without a type. With [showHint], a line under the rows explains the choice (the selected
- * option's description once one is picked, or the error).
+ * height. [selected] null means nothing picked yet. [error] paints every row red and says so under the
+ * rows -- the user tried to schedule without a type.
  */
 @Composable
 fun MatchTypeSelector(
     selected: MatchType?,
     onSelected: (MatchType) -> Unit,
     modifier: Modifier = Modifier,
-    error: Boolean = false,
-    showHint: Boolean = true
+    error: Boolean = false
 ) {
     Column(modifier.fillMaxWidth()) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -100,21 +97,12 @@ fun MatchTypeSelector(
                 MatchTypeOption(type, isSelected = type == selected, error = error && selected == null) { onSelected(type) }
             }
         }
-        if (showHint) {
+        if (error && selected == null) {
             Spacer(Modifier.height(9.dp))
-            val showError = error && selected == null
             Text(
-                when {
-                    showError -> stringResource(Res.string.msg_match_type_required)
-                    selected != null -> stringResource(selected.descriptionRes())
-                    else -> stringResource(Res.string.msg_match_type_hint)
-                },
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (showError) FontWeight.Medium else FontWeight.Normal),
-                color = when {
-                    showError -> ErrorRed
-                    selected != null -> DeepCarbon.copy(alpha = 0.8f)
-                    else -> DeepCarbon.copy(alpha = 0.55f)
-                }
+                stringResource(Res.string.msg_match_type_required),
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                color = ErrorRed
             )
         }
     }

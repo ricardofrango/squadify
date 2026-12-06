@@ -252,6 +252,8 @@ object Matches : Table("matches") {
     val matchType = enumerationByName("match_type", 50, MatchType::class).nullable()
     // 2, or 1 for a single-period match (no half time) -- V10.
     val halves = integer("halves").default(2)
+    // The half length the game was set up with (Match.plannedHalfLengthMinutes); null for games before it.
+    val plannedHalfLengthMinutes = integer("planned_half_length_minutes").nullable()
     // V24: HOME, AWAY or NEUTRAL; existing matches became HOME.
     val venue = enumerationByName("venue", 20, MatchVenue::class).default(MatchVenue.HOME)
     // Set at kickoff by StartMatchUseCase alongside MatchCallUps.isStarting. Null before kickoff.

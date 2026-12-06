@@ -4,6 +4,8 @@
   // this file makes `wrangler deploy` serve that folder as static assets. See legal/coach/build.py.
   "name": "squadcall",
   "compatibility_date": "2026-11-01",
+  // Lets `npx wrangler preview` (the deploy command Cloudflare runs on PRs) create previews; empty means defaults.
+  "previews": {},
   "assets": {
     "directory": "./legal/coach/dist",
     "not_found_handling": "404-page"

@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.matchdetails
 
+import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.StatsNotInPlanMessage
 import com.sportssoftw.squadcall.presentation.ui.components.SegmentedFilter
 import com.sportssoftw.squadcall.presentation.ui.components.StatsMessage
@@ -143,7 +144,7 @@ private fun GeneralTab(state: MatchDetailsUiState.Idle, modifier: Modifier, onOp
  */
 @Composable
 private fun ResultCard(details: MatchDetails) {
-    val us = Triple(details.team.name, details.clubLogoUrl, details.score.ourScore)
+    val us = Triple(details.team.name, ourSideLogoUrl(details.ageGroup.logoUrl, details.clubLogoUrl), details.score.ourScore)
     val them = Triple(details.opponent.shortName ?: details.opponent.name, details.opponent.logoUrl, details.score.opponentScore)
     val (left, right) = if (details.match.venue.ourSideFirst()) us to them else them to us
     Surface(shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, CarbonGray.copy(alpha = 0.12f)), modifier = Modifier.fillMaxWidth()) {

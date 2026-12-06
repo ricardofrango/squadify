@@ -14,6 +14,7 @@ import com.sportssoftw.squadcall.domain.service.TransactionManager
 import com.sportssoftw.squadcall.exception.ForbiddenException
 import com.sportssoftw.squadcall.exception.NotFoundException
 import com.sportssoftw.squadcall.exception.ValidationException
+import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.AgeGroupRole
 import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.ClubRole
@@ -49,6 +50,8 @@ class CreateMatchUseCaseTest {
     }
     private val clubPermissionRepository = mockk<ClubPermissionRepository>(relaxed = true)
     init { coEvery { clubPermissionRepository.getOverride(any(), any()) } returns null }
+    // Every age group is Sub-15 (born 2011): the default half length a new match gets here.
+    init { coEvery { ageGroupRepository.getAgeGroupById(any()) } returns AgeGroup("ag-1", "club-1", "Sub-15", "s-1", startYear = 2011, endYear = 2011) }
     private val checkUserPermissionUseCase = CheckUserPermissionUseCase(
         userRepository, teamRepository, playerRepository, ageGroupRepository, transactionManager, clubPermissionRepository
     )
@@ -58,7 +61,7 @@ class CreateMatchUseCaseTest {
         coEvery { it.getClubById(any()) } returns Club("club-1", "FC", status = ClubStatus.ACTIVE, createdAt = Instant.fromEpochMilliseconds(0), sport = SportType.FOOTBALL)
     }
     private val useCase = CreateMatchUseCase(
-        matchRepository, teamRepository, opponentRepository, ClubAccessPolicy(checkUserPermissionUseCase), notifyMatchEventUseCase, clubMatchesBus, transactionManager, clubRepository
+        matchRepository, teamRepository, opponentRepository, ClubAccessPolicy(checkUserPermissionUseCase), notifyMatchEventUseCase, clubMatchesBus, transactionManager, clubRepository, ageGroupRepository
     )
 
     private val clubId = "club-1"
@@ -85,6 +88,25 @@ class CreateMatchUseCaseTest {
 
         coVerify { notifyMatchEventUseCase(result.id, MatchNotificationEvent.SCHEDULED, causedBy = any()) }
         coVerify { clubMatchesBus.publish(clubId, com.sportssoftw.squadcall.model.ClubMatchesUpdate(match = result)) }
+    }
+
+    @Test
+    fun aNewMatchTakesTheHalfLengthOfItsAgeGroupUnlessOneIsPicked() = runBlocking {
+        val coach = coach()
+        // Sub-15 (born 2011) in 2026: 40 minutes a half.
+        coEvery { teamRepository.getTeamById(teamId) } returns team
+        coEvery { userRepository.findById(coach.id) } returns coach
+        coEvery { userRepository.getUserRoleInClub(coach.id, clubId) } returns ClubRole.MEMBER
+        coEvery { ageGroupRepository.getUserRoleInAgeGroup(coach.id, ag1) } returns AgeGroupRole.COACH
+        coEvery { opponentRepository.getOpponentById("opp-1") } returns opponent
+        coEvery { matchRepository.createMatch(any()) } answers { firstArg() }
+        val date = Instant.parse("2026-12-05T10:30:00Z")
+
+        val byDefault = useCase(coach.id, CreateMatchRequest(teamId = teamId, opponentId = "opp-1", dateTime = date, type = MatchType.FRIENDLY))
+        val picked = useCase(coach.id, CreateMatchRequest(teamId = teamId, opponentId = "opp-1", dateTime = date, type = MatchType.FRIENDLY, halfLengthMinutes = 25))
+
+        assertEquals(40, byDefault.plannedHalfLengthMinutes, "the default follows the age group's birth year")
+        assertEquals(25, picked.plannedHalfLengthMinutes, "a picked length is kept")
     }
 
     @Test

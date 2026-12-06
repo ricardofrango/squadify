@@ -1,6 +1,8 @@
 package com.sportssoftw.squadcall.presentation.ui.creatematch
 
 import com.sportssoftw.squadcall.model.MatchType
+import com.sportssoftw.squadcall.model.SportType
+import com.sportssoftw.squadcall.model.defaultHalfLengthMinutes
 import com.sportssoftw.squadcall.model.MatchVenue
 import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.model.Team
@@ -38,6 +40,11 @@ sealed class CreateMatchUiState {
         val matchTypeError: Boolean = false,
         // 2 halves unless switched to a single period (no half time).
         val halves: Int = 2,
+        val sport: SportType = SportType.FOOTBALL,
+        // The age group's birth year: its default half length follows from it (see defaultHalfLength).
+        val ageGroupBirthYear: Int? = null,
+        // The half length picked; null takes the default for the sport, the age group and the game's year.
+        val halfLength: Int? = null,
         // The a-side counts the club's sport is played with, and the one picked: the selected team's
         // own (11 for a team without one) until changed -- a 9-a-side team can play a 7-a-side game.
         val teamSizeOptions: List<Int> = emptyList(),
@@ -63,6 +70,10 @@ sealed class CreateMatchUiState {
 
         val canSubmit: Boolean
             get() = selectedTeamId != null && selectedOpponentId != null && matchType != null && venue != null
+
+        // The default half length: futsal 20; football by the age group's birth year in the game's year (30, 40 or 45).
+        val defaultHalfLength: Int
+            get() = ageGroupBirthYear?.let { defaultHalfLengthMinutes(sport, it, date.year) } ?: 30
     }
 }
 

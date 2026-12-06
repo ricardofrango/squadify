@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.teamdetails
 
+import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.weekdayDateLabel
 import com.sportssoftw.squadcall.presentation.ui.components.safeSidesPadding
@@ -413,6 +414,7 @@ private fun MatchesTab(
     onScheduleMatch: () -> Unit,
     onMatchClick: (String) -> Unit
 ) {
+    val ourLogoUrl = ourSideLogoUrl(details.ageGroup.logoUrl, details.club.logoUrl)
     LazyColumn(modifier, state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         matchListSections(
             notPlayed = MatchListSection(details.notPlayedMatches.map { MatchListEntry(it, null, details.team.name) }),
@@ -421,7 +423,7 @@ private fun MatchesTab(
                 MatchListEntry(it.match, MatchScore(it.match.id, it.ourScore, it.opponentScore), details.team.name)
             }),
             opponentsById = opponentsById,
-            clubLogoUrl = details.club.logoUrl,
+            clubLogoUrl = ourLogoUrl,
             onOpenMatch = onMatchClick,
             onSchedule = if (details.canManageMatch) onScheduleMatch else null
         )

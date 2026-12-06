@@ -439,6 +439,21 @@ fun birthYearsOverlap(startYear: Int, endYear: Int, otherStartYear: Int, otherEn
     endYear <= otherStartYear && otherEndYear <= startYear
 
 /**
+ * A half's default length in minutes, for a new match. Futsal is 20 at every age. Football by the
+ * age the age group's birth year (its `endYear`) reaches in the game's year: Sub-10 to Sub-13 30,
+ * Sub-14 and Sub-15 40, Sub-16 and older 45.
+ */
+fun defaultHalfLengthMinutes(sport: SportType, ageGroupBirthYear: Int, gameYear: Int): Int {
+    if (sport == SportType.FUTSAL) return 20
+    val age = gameYear - ageGroupBirthYear
+    return when {
+        age <= 13 -> 30
+        age <= 15 -> 40
+        else -> 45
+    }
+}
+
+/**
  * The club an age group is named after, its name's part before " - " (the coach app's "Povoense - Sub 11"),
  * or null when it isn't. The coach server lets age groups of different clubs share birth years.
  */
@@ -915,7 +930,10 @@ data class AgeGroupDetails(
     val canDeleteAgeGroup: Boolean = false,
     // The coach server's: the space's plan when it has no room for more staff on this age group (the box
     // on the Members tab and Invite staff), null while there's room. Always null on the clubs server.
-    val staffFullOnPlan: SpacePlan? = null
+    val staffFullOnPlan: SpacePlan? = null,
+    // The coach server's: the caller has a role on this age group and isn't the space's owner, so they may
+    // leave it. Always false on the clubs server: the clubs app never leaves an age group.
+    val canLeaveAgeGroup: Boolean = false
 )
 
 /**
@@ -984,7 +1002,9 @@ data class OpponentDetails(
     // DeleteOpponentUseCase's gate: shows Delete (with its games) on Edit opponent.
     val canDelete: Boolean = false,
     // Our club's logo path, for the match rows; null without one.
-    val clubLogoUrl: String? = null
+    val clubLogoUrl: String? = null,
+    // Each listed team's age group crest, by age group id (the coach app's "our side"); absent without one.
+    val ageGroupLogoUrls: Map<String, String> = emptyMap()
 )
 
 @Serializable
@@ -1001,6 +1021,9 @@ data class Match(
     val type: MatchType? = null,
     // 2 (the default) or 1: a single-period match has no half time -- only full time.
     val halves: Int = 2,
+    // The half length the game was set up with, in minutes; the starting team screen can change it
+    // before kickoff. Null for games created before this existed (kickoff then uses the length it's started with).
+    val plannedHalfLengthMinutes: Int? = null,
     // Set by StartMatchUseCase at kickoff, alongside the starting XI (MatchCallUp.isStarting). Null
     // before kickoff and for matches recorded before this existed.
     val halfLengthMinutes: Int? = null,
@@ -1300,6 +1323,8 @@ data class MatchDetails(
     // The a-side counts the club's sport is played with (SportType.teamSizes), for changing the
     // match's own team size; empty from a server that predates it.
     val teamSizeOptions: List<Int> = emptyList(),
+    // The club's sport, for the half length a match of this game gets by default (defaultHalfLengthMinutes).
+    val sport: SportType = SportType.FOOTBALL,
     // The Stats tab's players' lines are on the club's plan: false only on the coach server's Free plan
     // (REQUIREMENTS §5c), where the tab says what the plan allows instead.
     val statsInPlan: Boolean = true,
@@ -1335,6 +1360,8 @@ data class UpdateMatchRequest(
     val type: MatchType? = null,
     // 1 or 2 (see Match.halves). Only changeable before kickoff.
     val halves: Int? = null,
+    // Minutes a half lasts (Match.plannedHalfLengthMinutes). Only changeable before kickoff; null keeps it.
+    val halfLengthMinutes: Int? = null,
     // Null keeps the match's venue.
     val venue: MatchVenue? = null,
     // One of the club sport's team sizes (Match.teamSize); null keeps it. Only while
@@ -1370,6 +1397,8 @@ data class CreateMatchRequest(
     val type: MatchType,
     // 2 halves unless the match is a single period (Match.halves).
     val halves: Int = 2,
+    // Minutes a half lasts; null takes the default for the sport and the age group (defaultHalfLengthMinutes).
+    val halfLengthMinutes: Int? = null,
     // Required in the app; null only from an app that predates it, taken as HOME.
     val venue: MatchVenue? = null,
     // How many a side (Match.teamSize); null takes the team's (11 for a team without one).

@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.opponents
 
+import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -370,7 +371,7 @@ private fun MatchesSection(details: OpponentDetails, onOpenMatch: (String) -> Un
                 teamName = teams[match.teamId]?.name,
                 score = scores[match.id],
                 opponentLogoUrl = details.opponent.logoUrl,
-                clubLogoUrl = details.clubLogoUrl,
+                clubLogoUrl = ourSideLogoUrl(teams[match.teamId]?.ageGroupId?.let(details.ageGroupLogoUrls::get), details.clubLogoUrl),
                 onClick = { onOpenMatch(match.id) }
             )
         }

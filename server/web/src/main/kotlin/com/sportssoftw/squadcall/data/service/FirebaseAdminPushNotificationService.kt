@@ -30,13 +30,14 @@ import java.io.ByteArrayInputStream
  * what lets a match's pushes be one chat-style notification per match (§56).
  */
 /**
- * [clubLogoUrl] gives the public address of a club's logo (or null), shown as the notification's image;
+ * [teamLogoUrl] gives the public address of our side's picture for a push's link (or null), shown as the
+ * notification's image: the club's logo on the clubs server, the age group's crest on the coach server;
  * [opponentLogoUrl] a match's opponent's, for a match's notification. Blank [serviceAccountJson]:
  * nothing is sent, only logged.
  */
 class FirebaseAdminPushNotificationService(
     private val serviceAccountJson: String,
-    private val clubLogoUrl: suspend (clubId: String) -> String? = { null },
+    private val teamLogoUrl: suspend (link: PushLink) -> String? = { null },
     private val opponentLogoUrl: suspend (matchId: String) -> String? = { null }
 ) : PushNotificationService {
     private val logger = LoggerFactory.getLogger(javaClass)
@@ -121,9 +122,9 @@ class FirebaseAdminPushNotificationService(
         // the push still goes, just without the picture.
         val needsClubLogo = message.imageUrl == null && (message.thread?.sender ?: PushMessage.Sender.TEAM) == PushMessage.Sender.TEAM
         val clubLogo = try {
-            if (needsClubLogo || message.thread != null) clubLogoUrl(message.link.clubId) else null
+            if (needsClubLogo || message.thread != null) teamLogoUrl(message.link) else null
         } catch (e: Exception) {
-            logger.warn("Couldn't look up club {}'s logo for a push", message.link.clubId, e)
+            logger.warn("Couldn't look up our side's picture for a push ({})", message.link, e)
             null
         }
         // A match's notification shows our club in front of the opponent (the app draws them as one).

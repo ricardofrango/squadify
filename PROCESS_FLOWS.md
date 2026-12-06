@@ -1539,12 +1539,13 @@ graph TD
     D --> E["Club name; every match against them, newest first (getMatchesByOpponent)"]
     E --> G["Scores of the LIVE / HALF_TIME / FINISHED ones, in one query (getScoresByMatches)"]
     G --> H["The teams of those matches; the club's seasons"]
-    H --> Z(["Return OpponentDetails: opponent, clubName, matches, scores, teams, seasons, canEdit"])
+    H --> I["Crests of those teams' age groups, the ones that have one (getAgeGroupsByClub)"]
+    I --> Z(["Return OpponentDetails: opponent, clubName, matches, scores, teams, seasons, canEdit, ageGroupLogoUrls"])
 ```
 
 `GET /opponents/{opponentId}` feeds Opponent details (design 38f). The client works out the head-to-head
 for whichever season is picked from `matches`, `scores` and each team's season, so changing season needs no
-request. `getScoresByMatches` reads the goal events of all the matches at once instead of one query per match.
+request. `getScoresByMatches` reads the goal events of all the matches at once instead of one query per match. `ageGroupLogoUrls` (age group id → crest) is our side of each game in the coach app (`TECHNICAL_DECISIONS.md` §57); the clubs app keeps `clubLogoUrl`.
 
 ### 6.4b Delete Opponent (`DeleteOpponentUseCase`, `DELETE /v1/opponents/{id}`)
 
@@ -1589,7 +1590,7 @@ In the app the logo is part of the Create / Edit opponent form and is saved with
 
 ```mermaid
 graph TD
-    A[Start: userId, teamId, opponentId, location, dateTime, notes, type, halves, teamSize?] --> B[Fetch Team by id]
+    A[Start: userId, teamId, opponentId, location, dateTime, notes, type, halves, halfLengthMinutes?, teamSize?] --> B[Fetch Team by id]
     B -- not found --> N1(["Throw NotFoundException: Team not found"])
     B -- found --> C[CheckUserPermissionUseCase — minClubRole=COORDINATOR, configurablePermission=MANAGE_MATCH, teamId]
     C -- denied --> F(["Throw ForbiddenException"])
@@ -1601,7 +1602,7 @@ graph TD
     HV -- Yes --> VH(["Throw ValidationException"])
     HV -- No --> TS{"teamSize set? — load club, must be in club.sport.teamSizes"}
     TS -- "not in it" --> VT(["Throw ValidationException"])
-    TS -- "ok / not set" --> G["Create Match — status SCHEDULED, type = request.type (FRIENDLY / CHAMPIONSHIP / TOURNAMENT), halves = request.halves (default 2), teamSize = request.teamSize ?: team.teamSize ?: 11"]
+    TS -- "ok / not set" --> G["Create Match — status SCHEDULED, type = request.type (FRIENDLY / CHAMPIONSHIP / TOURNAMENT), halves = request.halves (default 2), plannedHalfLengthMinutes = request.halfLengthMinutes ?: defaultHalfLengthMinutes(club.sport, ageGroup.endYear, the game's year) (§91), teamSize = request.teamSize ?: team.teamSize ?: 11"]
     G --> H[Persist Match]
     H --> I["Transaction commits"]
     I --> J["NotifyMatchEventUseCase(match.id, SCHEDULED) — best-effort push to the age group's game audience, PushAudience.forGames (§8.2b)"]
@@ -1619,6 +1620,8 @@ graph TD
 - **Where it's set:** Schedule match has a "2 halves · 1 half" control, defaulting to 2 halves. The edit sheet offers it too, but only before kickoff, because the number of halves drives the live console. Changing it after kickoff is a 409.
 - **Shown on Match Details:** a single-period match shows "1 half" next to the date.
 - **On the live console:** a one-half match has no half time. The action bar only offers Full time, the clock reads "MATCH" instead of "1ST HALF", and pre-kickoff asks for the "Match length". The server refuses HALF_TIME for it (§8.2).
+
+**Half length** (how long one half lasts, `matches.planned_half_length_minutes`, V40 clubs / V16 coach, `TECHNICAL_DECISIONS.md` §91). Set when the match is scheduled: the picked value, or the sport's and age group's default. Changeable in the edit sheet only while SCHEDULED; a change after kickoff is a 409. The value is kept with the match: the default is worked out once, at creation, so it doesn't move when the game's date moves. The kickoff's `half_length_minutes` (§8.2) is still what the live clock uses.
 
 **Team size** (how many a side, `Match.teamSize`, `matches.team_size`, required: V29 added it, V30 filled every existing match with its team's count, 11 for a team without one, and made it NOT NULL). A new match takes its team's count unless another is picked: a 9-a-side team can play a 7-a-side game. It drives the call-up's minimum, the pitch's positions and formation, and kickoff's starter count. A match keeps its count when its team's size changes later, so a game played 9-a-side stays 9-a-side. The size must be one of the club sport's (`SportType.teamSizes`). A new match also takes its club's sport (`Match.sport`, `matches.sport`, V33), which picks the football pitch or the futsal court in the live console and the Timeline.
 - **Where it changes** (`Match.canChangeTeamSize`): before kickoff, or for a game whose result was entered afterwards (§8.1c). Never once the game was followed live (`kickoffAt` set).
@@ -1664,15 +1667,15 @@ The bottom button just opens the live match screen; starting the game and record
 
 ```mermaid
 graph TD
-    A[Start: userId, matchId, patch (opponentId?, dateTime?, location?, notes?, type?, halves?, venue?, teamSize?)] --> B[Fetch Match by id]
+    A[Start: userId, matchId, patch (opponentId?, dateTime?, location?, notes?, type?, halves?, halfLengthMinutes?, venue?, teamSize?)] --> B[Fetch Match by id]
     B -- not found --> N1(["Throw NotFoundException"])
     B -- found --> C[CheckUserPermissionUseCase — minClubRole=COORDINATOR, configurablePermission=MANAGE_MATCH, teamId=match.teamId]
     C -- denied --> F(["Throw ForbiddenException"])
     C -- allowed --> S{"status FINISHED or CANCELLED?"}
     S -- Yes --> X(["Throw ConflictException (409) — a closed match can't be edited"])
-    S -- No --> HV{"patch.halves not 1 or 2? or changed after kickoff?"}
-    HV -- "not 1 or 2" --> VH(["Throw ValidationException"])
-    HV -- "changed, status != SCHEDULED" --> CH(["Throw ConflictException (409)"])
+    S -- No --> HV{"patch.halves not 1 or 2, or halfLengthMinutes outside 1..60?"}
+    HV -- "not 1 or 2, or length outside 1..60" --> VH(["Throw ValidationException"])
+    HV -- "halves or half length changed, status != SCHEDULED" --> CH(["Throw ConflictException (409)"])
     HV -- No --> TS{"patch.teamSize differs from the match's effective size?"}
     TS -- "Yes, but not canChangeTeamSize (kicked off)" --> CT(["Throw ConflictException (409)"])
     TS -- "Yes, not in club.sport.teamSizes" --> VT(["Throw ValidationException"])
@@ -1739,10 +1742,28 @@ graph TD
     P --> Z
 ```
 
-The same single write handles both adding and removing -- the client sends the full desired list (current call-ups minus/plus one player) and the repository diffs it against what's stored (§7.2's Exposed implementation). `MatchDetailsScreen`'s call-up editor is one list of every candidate (the call-up and the pool); a tap selects or unselects a player, changing the draft (`MatchDetailsViewModel.onAddToCallUp`/`onRemoveFromCallUp`), and "Save call-up" sends the list to this one endpoint (`TECHNICAL_DECISIONS.md` §62). A disabled player (§5.3b) can't be newly called up; one already in the list (e.g. a played match's) can stay.
+**In the app** (the call-up flow, `TECHNICAL_DECISIONS.md` §90): Convocar (or Editar) opens the call-up screen, and "Fechar convocatória" is the one request to this endpoint. Saving closes the call-up, then the game screen reloads.
+
+```mermaid
+graph TD
+    A[Game screen: Convocar / Editar] --> B[Call-up screen: tick players, filter, sort]
+    B --> C{"Unticks a player in the saved starting team?"}
+    C -- Yes --> D["Confirmation: their position will be empty"]
+    D -- Voltar --> B
+    D -- Fechar convocatória --> E
+    C -- No --> E["Fechar convocatória: this endpoint, the full list"]
+    E --> F["Repository replaces the call-up rows: a player left out loses their row, and their pitch_slot with it"]
+    F --> G["Closed = saved call-up has at least the team size"]
+    G --> H[Back to the game screen, reloaded]
+    H --> I{"Every slot 0 until teamSize filled?"}
+    I -- No --> J["Definir equipa inicial (a removed starter's position is empty)"]
+    I -- Yes --> K["Ver equipa inicial"]
+```
+
+The same single write handles both adding and removing -- the client sends the full desired list and the repository diffs it against what's stored (§7.2's Exposed implementation). The call-up screen (`ui/callup/CallUpScreen`, `CallUpViewModel`) is one table of every candidate (the call-up and the pool); ticking and unticking only changes the list on screen. **FECHAR CONVOCATÓRIA** is the save: `CallUpViewModel` sends the whole ticked list through this same request, enabled only from the game's team size (the minimum), so a saved call-up is a closed one. On success the screen closes and the game screen reloads on return (the `KEY_CLUB_STRUCTURE_CHANGED` flag); a failed save keeps the list on screen with the error, to try again. The server refuses a disabled player (§5.3b) who wasn't already called up; one already in the list can stay.
 
 
-**In the app** (Match details): the call-up is built on screen and sent in one call by "Save call-up". There's no request per added or removed player any more, so a failed save leaves the draft in place with an error. The app asks for at least the team's size (11 without one) before saving; the server doesn't check it here, only at kickoff. See `TECHNICAL_DECISIONS.md` §62.
+**Before the call-up flow** (superseded by the flowchart above; Match details): the call-up was built on screen and sent in one call by "Save call-up". There's no request per added or removed player any more, so a failed save leaves the draft in place with an error. The app asks for at least the team's size (11 without one) before saving; the server doesn't check it here, only at kickoff. See `TECHNICAL_DECISIONS.md` §62.
 ### 7.2b Delete Match (`DeleteMatchUseCase`)
 
 ```mermaid
@@ -2065,7 +2086,7 @@ graph TD
 
 Not a route — a shared orchestrator called by §7.1 (a match created), §7.1c (a match's schedule edited), §8.0, §8.1, and §8.2 after their own transaction has already committed, so it opens a transaction of its own purely to read the data the push needs (see `TECHNICAL_DECISIONS.md` §24). Wrapped in a top-level try/catch that logs and swallows any exception (a not-found match, a repository throwing, a push send failing) — this must never propagate back to the use case that triggered it, the same "best-effort" contract as `EmailService`/`PushNotificationService` elsewhere. Recipients are **every active club member**, not scoped to the match's own age group — deliberately broader than the view/edit permissions the rest of the match domain enforces (§7–§8.2); see the developer's note on this in `TECHNICAL_DECISIONS.md` §24. Originally scoped to just the five live-match moments (hence the class's earlier name, `NotifyMatchEventUseCase`) — renamed once the three schedule-change events made "live match" no longer an accurate description of everything it sends.
 
-**The club's logo on a push** (`TECHNICAL_DECISIONS.md` §57). When the push's club has a logo and the server knows its public URL, the notification carries the public logo address (§3.4c) as its image. Android shows it in the background, and the app sets it as the large icon in the foreground. Without one, the push is unchanged.
+**Our side's picture on a push** (`TECHNICAL_DECISIONS.md` §57). The push service asks for it with the push's link (`teamLogoUrl`). On the clubs server it's the club's logo; on the coach server (`CoachPushTeamLogo`) the crest of the link's age group, found through its team or match when the link doesn't name it, else the space's logo. When there is one and the server knows its public URL, the notification carries its public address (§3.4c, or `/v1/public/age-groups/{id}/logo/{imageId}.png` for a crest) as its image. Android shows it in the background, and the app sets it as the large icon in the foreground. Without one, the push is unchanged.
 
 **A match's notification** (`TECHNICAL_DECISIONS.md` §57). Every push goes as FCM data only (`PushMessage`), and the app draws it. A match's pushes become one chat-style notification per match, "<team> vs <opponent>", one line per event. Lines from our team (kickoff, half-time, second half, full-time, schedule changes, a goal with no scorer) carry the club's logo. Our goal credited to a player is a line from the scorer, with their photo through a signed link that runs out after 24 hours. Their goal (or our own goal) is a line from the opponent, with their logo. Every goal line reads "Goal! A 2 - 1 B".
 
@@ -2728,6 +2749,7 @@ erDiagram
         text notes "nullable"
         integer halves "1 or 2, default 2 (V10; existing matches backfilled to 2)"
         varchar venue "HOME / AWAY / NEUTRAL, not null, default HOME (V24; existing matches became HOME)"
+        integer planned_half_length_minutes "nullable -- the half length chosen at scheduling (V40 clubs, V16 coach); the sport and age group default when none was picked; editable until kickoff (§91)"
         integer half_length_minutes "nullable -- set at kickoff by StartMatchUseCase"
         timestamp kickoff_at "nullable -- wall-clock instant of kickoff, set by StartMatchUseCase"
         timestamp second_half_started_at "nullable -- wall-clock instant the 2nd half resumed, set by UpdateMatchStatusUseCase on HALF_TIME -> LIVE"
@@ -3121,9 +3143,9 @@ graph TD
 
 All in one transaction, so a refused setup creates nothing. Being staff in other spaces doesn't count.
 
-`GET /v1/spaces` (`GetSpacesUseCase`) returns every space the coach is in from `ClubRepository.getMemberships`, their own first, each as `SpaceAgeGroups` with `isOwner` and their age groups there: all of their own space's, only the ones with a staff row in the others, the space's `plan` and the ones it locks (`lockedAgeGroupIds`), and for their own space `ageGroupsThisSeason` (its age groups in today's season, from `CoachSeasons.currentOrNull`, which creates none; 0 for staff) and `ageGroupsLeft` (the plan's age groups a season less those, none below 0; null with no limit, and for staff), and `showsAds` (`PlanLimits.showsAds`: Free; the app shows a banner on that space's screens). While plans are off (`PLANS_ENABLED`, §84) every space's `plan` is Pro (`CoachPlans.planOf`) and `showsAds` is true (`CoachPlans.showsAds`: every plan's ads are on until plans are); once on, only Free's. An empty list before they set up or join one.
+`GET /v1/spaces` (`GetSpacesUseCase`) returns every space the coach is in from `ClubRepository.getMemberships`, their own first, each as `SpaceAgeGroups` with `isOwner` and their age groups there: all of their own space's, only the ones with a staff row in the others, the space's `plan` and the ones it locks (`lockedAgeGroupIds`), and for their own space `ageGroupsThisSeason` (its age groups in today's season, from `CoachSeasons.currentOrNull`, which creates none; 0 for staff) and `ageGroupsLeft` (the plan's age groups a season less those, none below 0; null with no limit, and for staff), and `showsAds` (`PlanLimits.showsAds`: Free; the app shows a banner on that space's screens). While plans are off (`PLANS_ENABLED`, §84) every space's `plan` is Pro (`CoachPlans.planOf`) and `showsAds` is true (`CoachPlans.showsAds`: every plan's ads are on until plans are); once on, only Free's. Each space also carries `items` (since Home v2, 2026-12-03): one `SpaceAgeGroup` per entry of `ageGroups`, in the same order, with the age group's active teams' names, its next game and whether it's locked for this coach, built by the same private builder as §13.7, so the coach app's Home is one call. `lockedAgeGroupIds` is the `locked` ones of `items`. An empty list before they set up or join one.
 
-`GET /v1/plans` (`GetPlansUseCase`, in the app's `Accept-Language`, or `?language=`) returns `PlansResponse`: every plan from `PlanLimits`, cheapest first, with its name, features (their lines in Portuguese for "pt", English otherwise) and limits, `currentPlan`, the plan of the space the coach owns (`ClubRepository.getMemberships`, the CLUB_ADMIN one; null without one), `requestedPlan`, the plan its owner asked for (`plan_requests`; null: none), `changeBy` (`INSTANT` locally, `STORE` with Google's service account, else `REQUEST`), while plans are off `currentPlan` is Pro (§84), each paid plan's `storeProducts`, and from the space's entitled store subscriptions `currentPeriod`, `pendingPlan` and `pendingFrom`, with `storeAccountId` (the owner's user id) for the app to tag purchases with. The coach server's `GET /v1/age-groups/{id}/details` is `GetAgeGroupDetailsUseCase` (§4.4b) plus `staffFullOnPlan` (`CoachPlans.staffFullOn`: the space's plan when the age group has no room for more staff, else null).
+`GET /v1/plans` (`GetPlansUseCase`, in the app's `Accept-Language`, or `?language=`) returns `PlansResponse`: every plan from `PlanLimits`, cheapest first, with its name, features (their lines in Portuguese for "pt", English otherwise) and limits, `currentPlan`, the plan of the space the coach owns (`ClubRepository.getMemberships`, the CLUB_ADMIN one; null without one), `requestedPlan`, the plan its owner asked for (`plan_requests`; null: none), `changeBy` (`INSTANT` locally, `STORE` with Google's service account, else `REQUEST`), while plans are off `currentPlan` is Pro (§84), each paid plan's `storeProducts`, and from the space's entitled store subscriptions `currentPeriod`, `pendingPlan` and `pendingFrom`, with `storeAccountId` (the owner's user id) for the app to tag purchases with. The coach server's `GET /v1/age-groups/{id}/details` is `GetAgeGroupDetailsUseCase` (§4.4b) plus `staffFullOnPlan` (`CoachPlans.staffFullOn`: the space's plan when the age group has no room for more staff, else null) and `canLeaveAgeGroup` (a staff member who isn't the space's owner; §13.11).
 
 `POST /v1/plans/request?language=` (`RequestPlanUseCase`), the owner asking for a plan until payments, set at once on a local server:
 
@@ -3253,7 +3275,7 @@ graph TD
     U --> Z(["SpaceDetails: space, isOwner, ownerName, plan, seasonName, ageGroups (SpaceAgeGroup: ageGroup, teams, nextMatch, locked), ageGroupsLeft, canAddAgeGroups, showsAds"])
 ```
 
-The app sorts the age groups by the club each plays for (the name's part before " - ") and then youngest first. Its opponents tab is the shared opponents list (`OpponentsBrowser`, the same search and list as the Opponents screen) for the space.
+Since Home v2 (2026-12-03) the screen is the owner's "O meu espaço" (tabs Adversários and Definições; staff no longer open it), and the age groups' details are built by the same code as `GET /v1/spaces`' `items` (§13.2). The app sorts the age groups by the club each plays for (the name's part before " - ") and then youngest first, in Definições' "Escalões deste espaço". Its opponents tab is the shared opponents list (`OpponentsBrowser`, the same search and list as the Opponents screen) for the space.
 
 ### 13.8 The age-group wizard (`AddAgeGroupsUseCase`, `POST /v1/space/age-groups`)
 
@@ -3284,7 +3306,7 @@ Everything is in one transaction, the new space included: a refusal leaves nothi
 
 ### 13.9 Deleting a space (`DeleteSpaceUseCase`, `POST /v1/spaces/{id}/delete`)
 
-The owner deletes their space from My club or team (2026-11-14), after their password. The account stays, with any other space it's staff in.
+The owner deletes their space from O meu espaço (Definições) (2026-11-14), after their password. The account stays, with any other space it's staff in.
 
 ```mermaid
 graph TD
@@ -3301,7 +3323,7 @@ The same deletion as the account's (`AccountDeletionRepository.deleteSpace`, sha
 
 ### 13.10 Leaving a space (`LeaveSpaceUseCase`, `POST /v1/spaces/{id}/leave`)
 
-A staff member leaves a space from My club or team (2026-11-14). The owner can't leave: they delete the space instead.
+A staff member leaves a space (2026-11-14). The coach app no longer calls it since Home v2 (2026-12-03), which leaves one age group at a time (§13.11); the endpoint stays for older apps. The owner can't leave: they delete the space instead.
 
 ```mermaid
 graph TD
@@ -3316,6 +3338,31 @@ graph TD
 ```
 
 One transaction. Their account, their other spaces, and the reports and ratings they wrote here (which stay under the owner's name) are untouched.
+
+### 13.11 Leaving one age group (`LeaveAgeGroupUseCase`, `POST /v1/age-groups/{ageGroupId}/leave`)
+
+A staff member leaves one age group from its screen in the coach app, "Sair deste escalão" (Home v2, 2026-12-03). The clubs server has no such endpoint: in the clubs app nobody leaves an age group (the admins and coordinators decide who is on each).
+
+```mermaid
+graph TD
+    A["Signed in: the age group's id, and the current password"] --> G{CurrentPasswordGuard}
+    G -- wrong --> W(["400 AUTH_003; the third in a row signs them out, AUTH_004"])
+    G -- right --> N{"Age group exists?"}
+    N -- No --> NF(["404"])
+    N -- Yes --> M{"A member of its space?"}
+    M -- No --> F(["403"])
+    M -- Yes --> O{"The owner (CLUB_ADMIN)?"}
+    O -- Yes --> F
+    O -- No --> S{"A staff row on this age group?"}
+    S -- No --> F
+    S -- Yes --> D["Delete their staff row on this age group (a locked one too)"]
+    D --> L{"Staff on another age group of the space?"}
+    L -- Yes --> Z(["204"])
+    L -- No --> R["Delete their membership in the space"]
+    R --> Z
+```
+
+One transaction. Their account, their other spaces, and the reports and ratings they wrote here are untouched. The age group's screen shows the button only when `AgeGroupDetails.canLeaveAgeGroup` is true: set by the coach server for a staff member who isn't the owner, never by the clubs server. The app then returns to Home, which reloads and no longer lists it.
 
 ---
 

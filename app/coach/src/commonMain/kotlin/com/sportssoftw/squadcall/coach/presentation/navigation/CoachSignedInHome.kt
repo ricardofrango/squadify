@@ -12,9 +12,10 @@ import com.sportssoftw.squadcall.presentation.navigation.SignedInHome
 object CoachSignedInHome : SignedInHome {
     override suspend fun screen(): Screen = Screen.CoachHome
 
-    /** A tapped notification: its match, team or age group, with its space's details and Home under it. */
+    /** A tapped notification: its match, team or age group, with Home under it. */
     override fun pushLinkBackStack(link: PushLink, home: Screen): List<Screen> = coachPushLinkBackStack(link)
 }
 
+// Home, never the space's screen: that's the owner's, and staff get notifications too.
 fun coachPushLinkBackStack(link: PushLink): List<Screen> =
-    listOf(Screen.CoachHome, Screen.SpaceDetails(link.clubId)) + listOfNotNull(pushLinkTarget(link))
+    listOf(Screen.CoachHome) + listOfNotNull(pushLinkTarget(link))

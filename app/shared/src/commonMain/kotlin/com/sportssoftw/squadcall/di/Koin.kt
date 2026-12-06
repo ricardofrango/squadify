@@ -39,6 +39,7 @@ import com.sportssoftw.squadcall.presentation.ui.addplayerstoagegroup.AddPlayers
 import com.sportssoftw.squadcall.presentation.ui.createplayers.CreatePlayersViewModel
 import com.sportssoftw.squadcall.presentation.ui.agegroupdetails.AgeGroupDetailsViewModel
 import com.sportssoftw.squadcall.presentation.ui.teamdetails.TeamDetailsViewModel
+import com.sportssoftw.squadcall.presentation.ui.callup.CallUpViewModel
 import com.sportssoftw.squadcall.presentation.ui.fullstats.FullStatsViewModel
 import com.sportssoftw.squadcall.presentation.ui.creatematch.CreateMatchViewModel
 import com.sportssoftw.squadcall.presentation.ui.matchdetails.MatchDetailsViewModel
@@ -69,6 +70,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import org.koin.compose.viewmodel.dsl.viewModel
 import org.koin.compose.viewmodel.dsl.viewModelOf
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
@@ -234,6 +236,8 @@ val domainModule = module {
     factory { DeleteOpponentUseCase(get()) }
     factory { UploadOpponentLogoUseCase(get()) }
     factory { DeleteOpponentLogoUseCase(get()) }
+    factory { UploadAgeGroupLogoUseCase(get()) }
+    factory { DeleteAgeGroupLogoUseCase(get()) }
     factory { UploadUserAvatarUseCase(get()) }
     factory { DeleteUserAvatarUseCase(get()) }
     factory { UploadPlayerPhotoUseCase(get()) }
@@ -266,6 +270,7 @@ val domainModule = module {
     factory { GetAgeGroupStaffUseCase(get()) }
     factory { AddStaffToAgeGroupUseCase(get()) }
     factory { RemoveStaffFromAgeGroupUseCase(get()) }
+    factory { LeaveAgeGroupUseCase(get()) }
     factory { AddClubMembersUseCase(get()) }
     factory { GetClubMembersOverviewUseCase(get()) }
     factory { UpdateClubMemberRoleUseCase(get()) }
@@ -302,6 +307,8 @@ val presentationModule = module {
     viewModelOf(::FullStatsViewModel)
     viewModelOf(::CreateMatchViewModel)
     viewModelOf(::MatchDetailsViewModel)
+    // The clock keeps its default (today from the system): Koin has no Clock to give.
+    viewModel { CallUpViewModel(get(), get(), get()) }
     viewModelOf(::MatchReportViewModel)
     viewModelOf(::MatchRecordViewModel)
     viewModelOf(::LiveMatchViewModel)

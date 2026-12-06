@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
 import squadcall.app.shared.generated.resources.Res
@@ -45,6 +46,8 @@ fun SquadcallTopBar(
     actions: @Composable RowScope.() -> Unit = {},
     // Without a back button: an icon in its place, e.g. the coach home's ☰.
     leadingIcon: (@Composable () -> Unit)? = null,
+    // Material's 64dp; a phone lying down can take a lower bar (e.g. the starting team's 48dp).
+    height: Dp = TopAppBarDefaults.TopAppBarExpandedHeight,
 ) {
     val titleContent = @Composable {
         Column(horizontalAlignment = if (showBackButton) Alignment.Start else Alignment.CenterHorizontally) {
@@ -88,6 +91,7 @@ fun SquadcallTopBar(
             title = titleContent,
             navigationIcon = navigationIcon,
             actions = actions,
+            expandedHeight = height,
             windowInsets = TopBarInsets,
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = ClubChrome,
@@ -100,6 +104,7 @@ fun SquadcallTopBar(
             title = titleContent,
             navigationIcon = navigationIcon,
             actions = actions,
+            expandedHeight = height,
             windowInsets = TopBarInsets,
             colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                 containerColor = ClubChrome,

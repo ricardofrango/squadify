@@ -42,8 +42,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -105,6 +103,7 @@ import com.sportssoftw.squadcall.model.parseFormation
 import com.sportssoftw.squadcall.presentation.ui.components.PersonPhoto
 import com.sportssoftw.squadcall.presentation.ui.components.PersonPlaceholder
 import com.sportssoftw.squadcall.presentation.ui.components.submitKeyboardActions
+import com.sportssoftw.squadcall.presentation.ui.components.safeBottomPadding
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
@@ -577,14 +576,17 @@ internal fun PitchPanel(
     onBenchTap: ((Player) -> Unit)?,
     onDrop: (from: PitchDropKey, to: PitchDropKey?) -> Unit,
     // The formation chip, on the pitch beside the goalkeeper (on our right); tapping it changes the formation.
-    formationLabel: String,
+    // Null leaves it off the pitch (the starting team shows it above).
+    formationLabel: String?,
     onFormationClick: (() -> Unit)?,
     // Lying down: turns the pitch round (a button on the pitch's top corner at the far end).
     onFlip: (() -> Unit)?,
     modifier: Modifier = Modifier,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
-    // Before kickoff: the half-length chip, on the pitch on the goalkeeper's other side.
-    besideKeeper: (@Composable () -> Unit)? = null
+    // A heading over the bench row ("Bench · 3"), none by default.
+    benchTitle: String? = null,
+    // Lying down, how wide [footer]'s column is.
+    footerWidth: Dp = 240.dp
 ) {
     val drag = remember { PitchDragState() }
     val names = remember(slots, bench, sentOff) { pitchNames(slots.values + bench + sentOff) }
@@ -598,14 +600,12 @@ internal fun PitchPanel(
         val crowd = maxOf(1, formation.maxOrNull() ?: 1)
         val cell = (if (horizontal) maxHeight else maxWidth) / crowd
         val photo = (cell - if (horizontal) 36.dp else 26.dp).coerceIn(26.dp, 44.dp)
-        // The chips sit in the pitch's corners at our goal's end, the formation chip always at the
-        // bottom: upright, the two bottom corners; lying down, the bottom and top corners of our end.
+        // The formation chip sits in a bottom corner at our goal's end (bottom right upright); lying
+        // down, the flip button is in the top corner at the far end.
         val ourEndX = if (!horizontal || ourGoalAtStart) 0f else 1f
         val formationAt = if (horizontal) Offset(ourEndX, 1f) else Offset(1f, 1f)
-        val halfLengthAt = if (horizontal) Offset(ourEndX, 0f) else Offset(0f, 1f)
         val overlays = listOfNotNull(
-            PitchOverlay(formationAt.x, formationAt.y) { Box(Modifier.padding(6.dp)) { FormationChip(formationLabel, onFormationClick) } },
-            besideKeeper?.let { content -> PitchOverlay(halfLengthAt.x, halfLengthAt.y) { Box(Modifier.padding(6.dp)) { content() } } },
+            formationLabel?.let { label -> PitchOverlay(formationAt.x, formationAt.y) { Box(Modifier.padding(6.dp)) { FormationChip(label, onFormationClick) } } },
             onFlip?.takeIf { horizontal }?.let { flip -> PitchOverlay(1f - ourEndX, 0f) { Box(Modifier.padding(6.dp)) { FlipPitchButton(flip) } } }
         )
         PitchField(formation, horizontal, ourGoalAtStart, Modifier.fillMaxSize(), overlays, sport) { slot ->
@@ -661,6 +661,7 @@ internal fun PitchPanel(
             Column(stackModifier) {
                 pitch(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side))
                 Column(Modifier.fillMaxWidth().padding(horizontal = side).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    benchTitle?.let { PitchSectionLabel(it) }
                     Row(
                         benchArea.fillMaxWidth().height(64.dp).horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -671,8 +672,9 @@ internal fun PitchPanel(
         }
         if (horizontal && footer != null) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                stack(Modifier.weight(1f).fillMaxHeight())
-                Column(Modifier.width(240.dp).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) { footer() }
+                // The bench row is the stack's last line: it keeps clear of the navigation bar here, as the footer does.
+                stack(Modifier.weight(1f).fillMaxHeight().safeBottomPadding())
+                Column(Modifier.width(footerWidth).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) { footer() }
             }
         } else {
             stack(Modifier.fillMaxSize())
@@ -710,28 +712,113 @@ internal fun FormationChip(formation: String, onClick: (() -> Unit)?) {
     }
 }
 
-/** Before kickoff: the half length as a chip ("30 min") that opens its options. */
+/** A small grey heading by the pitch ("FORMATION", "BENCH · 3"), on one line. */
 @Composable
-internal fun HalfLengthChip(minutes: Int, options: List<Int>, enabled: Boolean, onPick: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val description = stringResource(Res.string.lm_half_length_cd, minutes)
-    Box {
-        Surface(
-            onClick = { open = true },
-            enabled = enabled,
-            shape = RoundedCornerShape(16.dp),
-            color = CarbonGray,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
-            modifier = Modifier.semantics { contentDescription = description }
-        ) {
-            Text(stringResource(Res.string.lm_minutes_chip, minutes) + " ▾", color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+internal fun PitchSectionLabel(text: String) {
+    Text(
+        text.uppercase(),
+        color = Color.White.copy(alpha = 0.62f),
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp),
+        maxLines = 1,
+        softWrap = false
+    )
+}
+
+/**
+ * A starting-team setting as a chip ("2-3-1", "Futebol 7", "2 × 30 min"). With [onClick] (while editing)
+ * it shows the ▾ and opens its sheet; without, it's just the value, locked.
+ */
+@Composable
+internal fun PickerChip(text: String, description: String, onClick: (() -> Unit)?) {
+    Surface(
+        onClick = onClick ?: {},
+        enabled = onClick != null,
+        shape = RoundedCornerShape(14.dp),
+        color = DeepCarbon.copy(alpha = 0.75f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+        modifier = if (onClick != null) Modifier.semantics { contentDescription = "$description: $text" } else Modifier
+    ) {
+        Text(
+            if (onClick != null) "$text ▾" else text,
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+/** One choice in a pre-kickoff sheet: filled with the club's green when it's the one picked. */
+@Composable
+private fun SheetChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) PitchGreen else Color.White.copy(alpha = 0.06f),
+        modifier = Modifier.semantics { role = Role.RadioButton; this.selected = selected }
+    ) {
+        Text(text, color = Color.White, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+    }
+}
+
+/**
+ * Before kickoff: how many a side the match is played. The chip picked is kept until Save; Cancel
+ * closes without a change. The caller resets the pitch to the new size's default formation.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun TeamSizeSheet(current: Int, options: List<Int>, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    var picked by remember { mutableStateOf(current) }
+    val muted = Color.White.copy(alpha = 0.55f)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = CarbonGray) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(Res.string.lm_change_team_size), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            // Each chip takes its own height, not Material's 48dp touch area.
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.forEach { size -> SheetChip(stringResource(Res.string.lm_team_size_side, size), size == picked) { picked = size } }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(onClick = onDismiss, shape = RoundedCornerShape(10.dp), color = Color.White.copy(alpha = 0.06f), modifier = Modifier.weight(1f).height(46.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Text(stringResource(Res.string.btn_cancel), color = muted, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                }
+                Surface(onClick = { onPick(picked) }, shape = RoundedCornerShape(10.dp), color = PitchGreen, modifier = Modifier.weight(1f).height(46.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Text(stringResource(Res.string.btn_apply), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.lm_minutes_chip, option), fontWeight = if (option == minutes) FontWeight.Bold else null) },
-                    onClick = { open = false; onPick(option) }
-                )
+    }
+}
+
+/** Before kickoff: one or two halves, and how long each lasts. Apply saves both at once. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun DurationSheet(halves: Int, minutes: Int, options: List<Int>, onApply: (halves: Int, minutes: Int) -> Unit, onDismiss: () -> Unit) {
+    var pickedHalves by remember { mutableStateOf(halves) }
+    var pickedMinutes by remember { mutableStateOf(minutes) }
+    val muted = Color.White.copy(alpha = 0.55f)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = CarbonGray) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(Res.string.lm_change_duration), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                Text(stringResource(Res.string.label_halves).uppercase(), color = muted, fontSize = 12.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SheetChip(stringResource(Res.string.halves_one), pickedHalves == 1) { pickedHalves = 1 }
+                    SheetChip(stringResource(Res.string.halves_two), pickedHalves == 2) { pickedHalves = 2 }
+                }
+                Text(stringResource(if (pickedHalves == 1) Res.string.label_game_length_min else Res.string.label_half_length_min).uppercase(), color = muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.forEach { option -> SheetChip(stringResource(Res.string.lm_minutes_chip, option), option == pickedMinutes) { pickedMinutes = option } }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(onClick = onDismiss, shape = RoundedCornerShape(10.dp), color = Color.White.copy(alpha = 0.06f), modifier = Modifier.weight(1f).height(46.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Text(stringResource(Res.string.btn_cancel), color = muted, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                }
+                Surface(onClick = { onApply(pickedHalves, pickedMinutes) }, shape = RoundedCornerShape(10.dp), color = PitchGreen, modifier = Modifier.weight(1f).height(46.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Text(stringResource(Res.string.btn_apply), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                }
             }
         }
     }
@@ -777,18 +864,14 @@ internal fun withAutoDash(previous: String, typed: String): String {
     return if (text.isNotEmpty() && text.last().isDigit() && text.count { it == '-' } < 2) "$text-" else text
 }
 
-/**
- * The formation, typed or picked. With [teamSizes] (before kickoff) the match's team size is picked
- * here too: another size starts from its default formation, and [onApply] gets the size with it.
- */
+/** The formation, typed or picked. The team size is picked in its own sheet ([TeamSizeSheet]). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun FormationSheet(
     current: String,
     initialTeamSize: Int,
     onApply: (formation: String, teamSize: Int) -> Unit,
-    onDismiss: () -> Unit,
-    teamSizes: List<Int> = emptyList()
+    onDismiss: () -> Unit
 ) {
     var field by remember { mutableStateOf(TextFieldValue(current, TextRange(current.length))) }
     var teamSize by remember { mutableStateOf(initialTeamSize) }
@@ -807,34 +890,10 @@ internal fun FormationSheet(
     // Design "Squadcall Pitch View": title with the team size, a filled field (red edge when wrong),
     // the error, the formations to pick, and flat Cancel / Apply.
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = CarbonGray) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.lm_change_formation), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                if (teamSizes.size < 2) Text(stringResource(Res.string.lm_team_size_side, teamSize), color = muted, fontSize = 12.sp)
-            }
-            if (teamSizes.size >= 2) {
-                // How many a side this match is played, whatever the team's usual count.
-                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        teamSizes.forEach { size ->
-                            val selected = size == teamSize
-                            Surface(
-                                onClick = {
-                                    if (size != teamSize) {
-                                        teamSize = size
-                                        val default = defaultFormation(size).formationText()
-                                        field = TextFieldValue(default, TextRange(default.length))
-                                    }
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                                color = if (selected) PitchGreen else Color.White.copy(alpha = 0.06f),
-                                modifier = Modifier.semantics { role = Role.RadioButton; this.selected = selected }
-                            ) {
-                                Text(stringResource(Res.string.lm_team_size_side, size), color = Color.White, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                            }
-                        }
-                    }
-                }
+                Text(stringResource(Res.string.lm_team_size_side, teamSize), color = muted, fontSize = 12.sp)
             }
             OutlinedTextField(
                 value = field,

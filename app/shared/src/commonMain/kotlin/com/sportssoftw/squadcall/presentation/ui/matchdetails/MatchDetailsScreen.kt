@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.matchdetails
 
+import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.weekdayDateLabel
 import com.sportssoftw.squadcall.presentation.ui.components.longDateLabel
 import com.sportssoftw.squadcall.presentation.ui.components.safeSidesPadding
@@ -20,9 +21,6 @@ import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import com.sportssoftw.squadcall.presentation.ui.components.venueLocation
 import com.sportssoftw.squadcall.presentation.ui.components.VenueSelector
 import com.sportssoftw.squadcall.presentation.ui.theme.ClubChrome
-import androidx.navigationevent.compose.rememberNavigationEventState
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.NavigationEventInfo
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
 import com.sportssoftw.squadcall.presentation.navigation.collectSettledState
@@ -33,8 +31,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -43,16 +39,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.model.*
 import com.sportssoftw.squadcall.presentation.ui.components.ClubLogo
-import com.sportssoftw.squadcall.presentation.ui.components.FilterChipRow
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.HalvesSelector
+import com.sportssoftw.squadcall.presentation.ui.components.HalfLengthField
 import com.sportssoftw.squadcall.presentation.ui.components.TeamSizeSelector
 import com.sportssoftw.squadcall.presentation.ui.livematch.teamSize
 import com.sportssoftw.squadcall.presentation.ui.components.MatchTypeSelector
@@ -70,16 +68,15 @@ import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
 import androidx.compose.ui.tooling.preview.Preview
 import com.sportssoftw.squadcall.presentation.ui.components.labelRes
 import com.sportssoftw.squadcall.presentation.ui.components.PlayerBadge
+import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
+import com.sportssoftw.squadcall.presentation.ui.components.isWide
+import com.sportssoftw.squadcall.presentation.ui.theme.screenContentPadding
 import squadcall.app.shared.generated.resources.*
 import kotlin.math.ceil
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.layout.layout
-import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -101,16 +98,19 @@ internal val LossRed = Color(0xFFC0392B)
 
 
 /**
- * The hub for one match (design 15A). Manager view: manage the call-up (＋ a pool player -- being
- * called up is binary, no per-player status; see CallUpStatus), edit the match's own data, and start
- * it. Non-managers see the same content read-only. The live match screen is separate -- this screen
- * only hands off to it. Once the match is played, the call-up gives way to its record (FinishedMatchBody).
+ * The hub for one match (design 15A). Before kickoff it is one step at a time (spec 2026-12-04): the
+ * details, the closed call-up read-only, and one button -- Call up, Set / View starting team -- by who
+ * is looking and how far the game has got ([preKickoffView]). The call-up is picked on its own screen
+ * ([onOpenCallUp]) and the starting team on the live match screen; this screen only hands off to them.
+ * Once the match is played, the call-up gives way to its record (FinishedMatchBody).
  */
 @Composable
 fun MatchDetailsScreen(
     matchId: String,
     onNavigateBack: () -> Unit,
     onEnterLiveMatch: (matchId: String) -> Unit,
+    // Call up, or Edit in the call-up's header: the call-up screen, with the saved call-up ticked.
+    onOpenCallUp: (matchId: String) -> Unit,
     onRedirectToLiveMatch: (matchId: String) -> Unit,
     onOpenReport: (matchId: String, edit: Boolean) -> Unit,
     // The match's record after the game: Edit on a finished match, Enter result on one not followed live.
@@ -150,13 +150,10 @@ fun MatchDetailsScreen(
                 isRefreshing = isRefreshing,
                 onRefresh = viewModel::refresh,
                 snackbarHostState = snackbarHostState,
-                onSortSelected = viewModel::onSortSelected,
-                onAddToCallUp = viewModel::onAddToCallUp,
-                onRemoveFromCallUp = viewModel::onRemoveFromCallUp,
-                onSaveCallUp = viewModel::onSaveCallUp,
                 onEditMatch = viewModel::onEditMatch,
                 onDeleteMatch = viewModel::onDeleteMatch,
                 onEnterLiveMatch = viewModel::onEnterLiveMatch,
+                onOpenCallUp = { onOpenCallUp(matchId) },
                 onOpenReport = { edit -> onOpenReport(matchId, edit) },
                 onOpenRecord = { onOpenRecord(matchId) },
                 onOpenPlayer = onOpenPlayer
@@ -175,13 +172,10 @@ private fun MatchDetailsContent(
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    onSortSelected: (CallUpSort) -> Unit,
-    onAddToCallUp: (Player) -> Unit,
-    onRemoveFromCallUp: (Player) -> Unit,
     onEditMatch: (UpdateMatchRequest) -> Unit,
     onDeleteMatch: () -> Unit,
     onEnterLiveMatch: () -> Unit,
-    onSaveCallUp: () -> Unit = {},
+    onOpenCallUp: () -> Unit = {},
     onOpenReport: (edit: Boolean) -> Unit,
     onOpenRecord: () -> Unit = {},
     onOpenPlayer: (playerId: String, seasonId: String) -> Unit = { _, _ -> },
@@ -195,15 +189,6 @@ private fun MatchDetailsContent(
     val tabs = if (finished) finishedTabs(details!!.canSeeMatchRecord, !details.match.enteredAfterGame) else emptyList()
     val selectedTab = finishedTab.takeIf { it in tabs } ?: FinishedTab.GENERAL
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    // Leaving with a call-up that hasn't been saved asks first (the top bar's back and the system's).
-    val callUpUnsaved = (uiState as? MatchDetailsUiState.Idle)?.hasUnsavedCallUp == true
-    var showDiscard by remember { mutableStateOf(false) }
-    val requestBack = { if (callUpUnsaved) showDiscard = true else onNavigateBack() }
-    NavigationBackHandler(
-        state = rememberNavigationEventState(NavigationEventInfo.None),
-        isBackEnabled = callUpUnsaved,
-        onBackCompleted = { showDiscard = true }
-    )
     Box(Modifier.fillMaxSize()) {
     val rail = useNavigationRail()
     Row(Modifier.fillMaxSize()) {
@@ -220,7 +205,7 @@ private fun MatchDetailsContent(
                     // Played: no band, leaving the tabs more room; the result is the General tab's first card.
                     title = details?.let { whenLabel(it.match.dateTime) } ?: stringResource(Res.string.title_match),
                     subtitle = details?.let { matchSubtitle(it) },
-                    onNavigateBack = requestBack,
+                    onNavigateBack = onNavigateBack,
                     actions = {
                         // A played game's goals and cards can be corrected afterwards, by its staff.
                         if (details != null && details.canEditRecord()) {
@@ -254,14 +239,14 @@ private fun MatchDetailsContent(
         },
         bottomBar = {
             if (tabs.isNotEmpty() && !rail) FinishedBottomBar(tabs, selectedTab) { finishedTab = it }
-            // Save call-up / Start match / Enter live match, by permission and call-up state (callUpView).
+            // The one main button, by who is looking and how far the game has got (preKickoffView).
             val idle = uiState as? MatchDetailsUiState.Idle
-            val button = idle?.callUpView()?.button ?: MatchDetailsButton.NONE
+            val button = idle?.details?.preKickoffView()?.button ?: PreKickoffButton.NONE
             // Past its kickoff and never started (no battery, no signal): its result can be entered
             // instead, from the saved call-up.
-            val enterResult = idle != null && idle.selectedIds == idle.savedIds && idle.details.canEnterResult(now)
-            if (idle != null && (button != MatchDetailsButton.NONE || enterResult)) {
-                BottomActionBar(state = idle, button = button, enterResult = enterResult, onSaveCallUp = onSaveCallUp, onEnterLiveMatch = onEnterLiveMatch, onEnterResult = onOpenRecord)
+            val enterResult = idle != null && idle.details.canEnterResult(now)
+            if (idle != null && (button != PreKickoffButton.NONE || enterResult)) {
+                BottomActionBar(button = button, enterResult = enterResult, onOpenCallUp = onOpenCallUp, onEnterLiveMatch = onEnterLiveMatch, onEnterResult = onOpenRecord)
             }
         }
     ) { paddingValues ->
@@ -280,10 +265,9 @@ private fun MatchDetailsContent(
                 } else MatchBody(
                     state = uiState,
                     modifier = Modifier.fillMaxSize(),
-                    onSortSelected = onSortSelected,
-                    onAddToCallUp = onAddToCallUp,
-                    onRemoveFromCallUp = onRemoveFromCallUp,
-                    onEditMatch = onEditMatch
+                    onEditMatch = onEditMatch,
+                    onOpenCallUp = onOpenCallUp,
+                    onOpenPlayer = { playerId -> onOpenPlayer(playerId, uiState.details.season.id) }
                 )
             }
         }
@@ -291,16 +275,6 @@ private fun MatchDetailsContent(
     }
     }
 
-    if (showDiscard) {
-        ConfirmDialog(
-            title = stringResource(Res.string.club_discard_title),
-            body = stringResource(Res.string.msg_callup_discard),
-            onConfirm = { showDiscard = false; onNavigateBack() },
-            onDismiss = { showDiscard = false },
-            confirmLabel = stringResource(Res.string.club_discard_confirm),
-            dismissLabel = stringResource(Res.string.btn_keep_editing)
-        )
-    }
     if (showDeleteConfirm) {
         ConfirmDialog(
             title = stringResource(Res.string.msg_confirm_delete_match_title),
@@ -326,7 +300,7 @@ private fun StatusBand(details: MatchDetails) {
     val nameStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
     val nameColor = Color.White.copy(alpha = if (status == MatchStatus.CANCELLED) 0.55f else 1f)
     // Home on the left, as football reads a score; our club at home or on neutral ground.
-    val us = BandSide(details.team.name, details.clubLogoUrl, details.score.ourScore)
+    val us = BandSide(details.team.name, ourSideLogoUrl(details.ageGroup.logoUrl, details.clubLogoUrl), details.score.ourScore)
     val them = BandSide(details.opponent.shortName ?: details.opponent.name, details.opponent.logoUrl, details.score.opponentScore)
     val (left, right) = if (details.match.venue.ourSideFirst()) us to them else them to us
     Row(
@@ -406,102 +380,46 @@ internal fun matchSubtitle(details: MatchDetails): String {
 private fun MatchBody(
     state: MatchDetailsUiState.Idle,
     modifier: Modifier,
-    onSortSelected: (CallUpSort) -> Unit,
-    onAddToCallUp: (Player) -> Unit,
-    onRemoveFromCallUp: (Player) -> Unit,
-    onEditMatch: (UpdateMatchRequest) -> Unit
+    onEditMatch: (UpdateMatchRequest) -> Unit,
+    onOpenCallUp: () -> Unit,
+    onOpenPlayer: (playerId: String) -> Unit
 ) {
     val details = state.details
-    val view = state.callUpView()
+    val view = details.preKickoffView()
     // A finished match is a record, not something to keep editing -- call-ups, kickoff, location
     // etc. all freeze once the game is over, regardless of the viewer's role.
     val notFinished = details.match.status != MatchStatus.FINISHED
     // Cancelled is closed too: neither can be edited, the type included (the server enforces the same).
     val canEditMatch = details.canManageMatch && notFinished && details.match.status != MatchStatus.CANCELLED
     var showEdit by remember { mutableStateOf(false) }
-
-    // The Position / Name chips order the list.
-    val playerOrder = playerComparator(state.sort)
-    val editing = view.section == CallUpSection.EDITOR
-    // The editor lists every candidate, the draft call-up selected; everyone else sees the saved call-up.
-    val calledUp = (if (editing) state.selectedPlayers else details.callUps.map { it.player }).sortedWith(playerOrder)
-    val candidates = state.candidates.sortedWith(playerOrder)
-    val notesByPlayer = details.callUps.associate { it.player.id to it.callUp.notes }
+    // First in the list unless an error comes before it.
+    val first = state.transientError == null
 
     // A finished match isn't shown here but by FinishedMatchBody (its report card included).
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = ScreenPadding.Values,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        state.transientError?.let {
-            item { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        }
-
-        // ---- Details ----
-        item {
-            SectionHeader(
-                title = stringResource(Res.string.label_details_section),
-                trailing = if (canEditMatch) stringResource(Res.string.label_edit) to { showEdit = true } else null,
-                // First in the list unless an error comes before it.
-                first = state.transientError == null
-            )
-        }
-        item { DetailsCard(details, onSetType = if (canEditMatch) { { showEdit = true } } else null) }
-
-        // ---- Call-up: by who's looking (callUpView) ----
-        when (view.section) {
-            CallUpSection.HIDDEN -> Unit
-            CallUpSection.NOT_READY -> item {
-                Text(stringResource(Res.string.msg_callup_not_ready), style = MaterialTheme.typography.bodyMedium, color = DeepCarbon.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
+    BoxWithConstraints(modifier) {
+        val wide = isWide
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenContentPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            state.transientError?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth())
             }
-            CallUpSection.EDITOR, CallUpSection.READ_ONLY -> {
-                item {
-                    SectionHeader(
-                        title = stringResource(Res.string.label_call_up),
-                        // Once the game is played the count says nothing more; it's dropped.
-                        pill = when {
-                            details.match.status == MatchStatus.FINISHED -> null
-                            editing -> "${calledUp.size}/${candidates.size}"
-                            else -> calledUp.size.toString()
-                        }
-                    )
-                }
-                item {
-                    FilterChipRow(
-                        options = listOf(CallUpSort.POSITION, CallUpSort.NAME),
-                        selected = state.sort,
-                        label = { stringResource(if (it == CallUpSort.POSITION) Res.string.label_position_field else Res.string.label_sort_name) },
-                        onSelect = onSortSelected,
-                        insidePaddedContent = true,
-                        leadingLabel = stringResource(Res.string.label_sort)
-                    )
-                }
-                if (editing && calledUp.size < RECOMMENDED_SQUAD) {
-                    item {
-                        Text(
-                            stringResource(Res.string.msg_squad_hint, calledUp.size, RECOMMENDED_SQUAD),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
+            val onSetType = if (canEditMatch) { { showEdit = true } } else null
+            if (wide) {
+                // Wide: Details and the call-up side by side, two equal columns, centred.
+                Row(Modifier.widthIn(max = WideBodyMaxWidth).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        DetailsSection(details, first, onSetType)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CallUpSection(details, view, first, onOpenCallUp, onOpenPlayer)
                     }
                 }
-                if (editing) {
-                    // One list: a tap selects or unselects a player, who stays where they are.
-                    items(candidates, key = { it.id }) { player ->
-                        val selected = player.id in state.selectedIds
-                        CallUpRow(
-                            player, notesByPlayer[player.id].takeIf { selected },
-                            selected = selected,
-                            onToggle = { if (selected) onRemoveFromCallUp(player) else onAddToCallUp(player) },
-                            enabled = !state.isSavingCallUp
-                        )
-                    }
-                } else if (calledUp.isEmpty()) {
-                    item { Text(stringResource(Res.string.msg_no_callups), style = MaterialTheme.typography.bodyMedium, color = DeepCarbon.copy(alpha = 0.5f)) }
-                } else {
-                    items(calledUp, key = { it.id }) { player -> CallUpRow(player, notesByPlayer[player.id]) }
-                }
+            } else {
+                DetailsSection(details, first, onSetType)
+                CallUpSection(details, view, first = false, onOpenCallUp = onOpenCallUp, onOpenPlayer = onOpenPlayer)
             }
         }
     }
@@ -516,6 +434,62 @@ private fun MatchBody(
     }
 }
 
+/** "Details" and the match's card; Edit (and Set type) only for whoever can still edit the match. */
+@Composable
+private fun DetailsSection(details: MatchDetails, first: Boolean, onEdit: (() -> Unit)?) {
+    SectionHeader(
+        title = stringResource(Res.string.label_details_section),
+        trailing = onEdit?.let { stringResource(Res.string.label_edit) to it },
+        first = first
+    )
+    DetailsCard(details, onSetType = onEdit)
+}
+
+/**
+ * The call-up before kickoff, by [view]'s section: nothing, a message while it isn't closed, or its
+ * players read-only, with Edit in the header for whoever can call players up. A player opens their
+ * details (on the match's season); what the person may see there is the server's answer.
+ */
+@Composable
+private fun CallUpSection(details: MatchDetails, view: PreKickoffView, first: Boolean, onOpenCallUp: () -> Unit, onOpenPlayer: (playerId: String) -> Unit) {
+    when (view.section) {
+        PreKickoffSection.NONE -> Unit
+        PreKickoffSection.NO_CALL_UP_YET, PreKickoffSection.CALL_UP_NOT_MADE -> {
+            SectionHeader(title = stringResource(Res.string.label_call_up), first = first)
+            CallUpMessage(
+                stringResource(if (view.section == PreKickoffSection.NO_CALL_UP_YET) Res.string.md_no_call_up_yet else Res.string.md_call_up_not_made)
+            )
+        }
+        PreKickoffSection.PLAYERS -> {
+            val players = calledUpForDisplay(details)
+            SectionHeader(
+                title = stringResource(Res.string.md_call_up_count, players.size),
+                trailing = if (view.canEditCallUp) stringResource(Res.string.label_edit) to onOpenCallUp else null,
+                first = first
+            )
+            SectionCard(contentPadding = PaddingValues(0.dp)) {
+                players.forEachIndexed { index, player ->
+                    if (index > 0) HorizontalDivider(color = CarbonGray.copy(alpha = 0.1f))
+                    CalledUpRow(player) { onOpenPlayer(player.id) }
+                }
+            }
+        }
+    }
+}
+
+/** Why there are no players yet: the people icon in a grey circle, then the message. */
+@Composable
+private fun CallUpMessage(text: String) {
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).background(CarbonGray.copy(alpha = 0.1f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(Res.drawable.ic_teams), contentDescription = null, tint = DeepCarbon.copy(alpha = 0.55f), modifier = Modifier.size(20.dp))
+            }
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = DeepCarbon.copy(alpha = 0.75f))
+        }
+    }
+}
+
 @Composable
 internal fun DetailsCard(details: MatchDetails, onSetType: (() -> Unit)?) {
     val m = details.match
@@ -527,6 +501,9 @@ internal fun DetailsCard(details: MatchDetails, onSetType: (() -> Unit)?) {
             // The format is how many a side this match is played: 5x5, 7x7, 9x9, 11x11.
             DetailRow(stringResource(Res.string.label_match_format), stringResource(Res.string.match_format_value, details.match.teamSize))
             DetailRow(stringResource(Res.string.label_match_date), longDateLabel(m.dateTime.toLocalDateTime(TimeZone.currentSystemDefault()).date))
+            m.plannedHalfLengthMinutes?.let { minutes ->
+                DetailRow(stringResource(Res.string.st_half_length), stringResource(Res.string.label_half_length_minutes, minutes))
+            }
             DetailRow(stringResource(Res.string.label_match_kickoff), timeLabel(m.dateTime))
             DetailRow(
                 stringResource(Res.string.label_match_location),
@@ -574,46 +551,19 @@ private fun TypeRow(type: MatchType?, onSetType: (() -> Unit)?) {
     }
 }
 
-/**
- * A player of the call-up. In the editor ([onToggle] set) every candidate is listed and a tap selects
- * or unselects them: a selected player has a green border and tint and a check; nothing moves.
- */
+/** A called-up player: the badge, the name and the position; tapped, their details. */
 @Composable
-private fun CallUpRow(player: Player, notes: String?, selected: Boolean = false, onToggle: (() -> Unit)? = null, enabled: Boolean = true) {
-    val editor = onToggle != null
-    Surface(
-        modifier = Modifier.fillMaxWidth().then(
-            if (onToggle != null) Modifier.clip(CardShape).toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() }) else Modifier
-        ),
-        shape = CardShape,
-        color = if (selected) PitchGreen.copy(alpha = 0.06f) else Color.White,
-        border = if (selected) BorderStroke(1.5.dp, PitchGreen) else BorderStroke(1.dp, CarbonGray.copy(alpha = 0.12f))
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            PlayerBadge(player.photoUrl, player.shirtNumber)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("${player.firstName} ${player.lastName}", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = DeepCarbon, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                player.position?.let {
-                    Text(stringResource(it.labelRes()), style = MaterialTheme.typography.bodySmall, color = DeepCarbon.copy(alpha = 0.55f))
-                }
-                notes?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = DeepCarbon.copy(alpha = 0.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            if (editor) {
-                Spacer(Modifier.width(8.dp))
-                // Selected: a green check; not selected: an empty ring, so it reads as a choice.
-                Box(
-                    modifier = Modifier.size(24.dp)
-                        .background(if (selected) PitchGreen else Color.Transparent, CircleShape)
-                        .border(1.5.dp, if (selected) PitchGreen else CarbonGray.copy(alpha = 0.3f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (selected) Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                }
+private fun CalledUpRow(player: Player, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        PlayerBadge(player.photoUrl, player.shirtNumber)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text("${player.firstName} ${player.lastName}", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = DeepCarbon, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            player.position?.let {
+                Text(stringResource(it.labelRes()), style = MaterialTheme.typography.bodySmall, color = DeepCarbon.copy(alpha = 0.55f))
             }
         }
+        Icon(painterResource(Res.drawable.ic_chevron_right), contentDescription = null, tint = DeepCarbon.copy(alpha = 0.3f), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -643,46 +593,52 @@ private fun LinkText(text: String, onClick: () -> Unit) {
     )
 }
 
+/**
+ * The one main button, and Enter result under it when the game is past its kickoff and was never
+ * started. Wide, the buttons sit on the right at [WideButtonWidth].
+ */
 @Composable
 private fun BottomActionBar(
-    state: MatchDetailsUiState.Idle,
-    button: MatchDetailsButton,
+    button: PreKickoffButton,
     enterResult: Boolean,
-    onSaveCallUp: () -> Unit,
+    onOpenCallUp: () -> Unit,
     onEnterLiveMatch: () -> Unit,
     onEnterResult: () -> Unit
 ) {
     Surface(color = ScreenBackground, shadowElevation = 8.dp) {
-        Column(
+        BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .safeBottomPadding()
                 .padding(horizontal = ScreenPadding.Horizontal, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentAlignment = Alignment.CenterEnd
         ) {
-            when (button) {
-                MatchDetailsButton.SAVE_CALL_UP, MatchDetailsButton.SAVE_CALL_UP_DISABLED -> PrimaryLoadingButton(
-                    text = Res.string.btn_save_callup,
-                    submittingText = Res.string.btn_saving_callup,
-                    isLoading = state.isSavingCallUp,
-                    enabled = button == MatchDetailsButton.SAVE_CALL_UP,
-                    onClick = onSaveCallUp
-                )
-                // The live match screen owns starting the game / substitutions / events -- this
-                // button only opens it.
-                MatchDetailsButton.START_MATCH, MatchDetailsButton.ENTER_LIVE_MATCH -> {
-                    val label = if (button == MatchDetailsButton.START_MATCH) Res.string.btn_start_match else Res.string.btn_enter_live_match
-                    PrimaryLoadingButton(text = label, submittingText = label, isLoading = false, onClick = onEnterLiveMatch)
+            Column(
+                if (isWide) Modifier.width(WideButtonWidth) else Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                when (button) {
+                    PreKickoffButton.CALL_UP -> PrimaryLoadingButton(text = Res.string.btn_call_up, submittingText = Res.string.btn_call_up, isLoading = false, onClick = onOpenCallUp)
+                    // The live match screen owns the starting team, kickoff, substitutions and events --
+                    // these only open it.
+                    PreKickoffButton.SET_TEAM, PreKickoffButton.VIEW_TEAM, PreKickoffButton.ENTER_LIVE_MATCH -> {
+                        val label = when (button) {
+                            PreKickoffButton.SET_TEAM -> Res.string.btn_set_starting_team
+                            PreKickoffButton.VIEW_TEAM -> Res.string.btn_view_starting_team
+                            else -> Res.string.btn_enter_live_match
+                        }
+                        PrimaryLoadingButton(text = label, submittingText = label, isLoading = false, onClick = onEnterLiveMatch)
+                    }
+                    PreKickoffButton.NONE -> Unit
                 }
-                MatchDetailsButton.NONE -> Unit
-            }
-            if (enterResult) {
-                OutlinedButton(
-                    onClick = onEnterResult,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, PitchGreen)
-                ) { Text(stringResource(Res.string.btn_enter_result), color = PitchGreen, fontWeight = FontWeight.Bold) }
+                if (enterResult) {
+                    OutlinedButton(
+                        onClick = onEnterResult,
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, PitchGreen)
+                    ) { Text(stringResource(Res.string.btn_enter_result), color = PitchGreen, fontWeight = FontWeight.Bold) }
+                }
             }
         }
     }
@@ -699,6 +655,11 @@ private fun EditMatchSheet(details: MatchDetails, submitting: Boolean, onSave: (
     var notes by remember { mutableStateOf(details.match.notes.orEmpty()) }
     var type by remember { mutableStateOf(details.match.type) }
     var halves by remember { mutableStateOf(details.match.halves) }
+    // The half length the match was planned with, or the sport's and age group's default for it (older matches).
+    val plannedHalfLength = details.match.plannedHalfLengthMinutes ?: defaultHalfLengthMinutes(details.sport, details.ageGroup.endYear, initial.year)
+    var halfLength by remember { mutableStateOf(plannedHalfLength) }
+    // Changeable only before kickoff, like the halves: the game's clock is set from it once it starts.
+    val canChangeHalfLength = details.match.status == MatchStatus.SCHEDULED
     var venue by remember { mutableStateOf(details.match.venue) }
     // The number of halves drives the live console, so it's only changeable before kickoff.
     val canChangeHalves = details.match.status == MatchStatus.SCHEDULED
@@ -709,74 +670,102 @@ private fun EditMatchSheet(details: MatchDetails, submitting: Boolean, onSave: (
     var showTime by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color.White) {
-        // The fields scroll; Save stays pinned to the bottom of the sheet, so it's always reachable
-        // on a short screen or with the keyboard up.
-        Column(
-            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(stringResource(Res.string.title_edit_match), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon)
-            // The type comes first, in the same vertical rows as Schedule match (design 29c). An older
-            // match with no type has nothing preselected, and Save stays enabled for other edits.
-            Row {
-                Text(stringResource(Res.string.label_match_type).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
-                Spacer(Modifier.width(6.dp))
-                Text("*", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.error)
+    // The sheet moves as one piece when dragged down. By default it pads its content with the status
+    // bar and gives that padding up as it moves, so the edge and Save slid away while the fields stayed
+    // put. Here it takes no insets: the content stops short of the status bar by its own height limit,
+    // and Save keeps clear of the navigation bar and the keyboard itself.
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val maxSheetContent = windowHeight - topInset - EditSheetTopRoom
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color.White,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(max = maxSheetContent)) {
+            // The fields scroll; Save stays pinned to the bottom of the sheet, so it's always reachable
+            // on a short screen or with the keyboard up.
+            Column(
+                Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(stringResource(Res.string.title_edit_match), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon)
+                // The type comes first, in the same vertical rows as Schedule match (design 29c). An older
+                // match with no type has nothing preselected, and Save stays enabled for other edits.
+                Row {
+                    Text(stringResource(Res.string.label_match_type).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
+                    Spacer(Modifier.width(6.dp))
+                    Text("*", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.error)
+                }
+                MatchTypeSelector(selected = type, onSelected = { type = it })
+                if (canChangeHalves) {
+                    Text(stringResource(Res.string.label_halves).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
+                    HalvesSelector(halves = halves, onSelected = { halves = it })
+                }
+                // Shown locked once the game has started, so it still reads how long a half is.
+                Text(
+                    stringResource(if (halves == 1) Res.string.label_game_length_min else Res.string.label_half_length_min).uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = DeepCarbon.copy(alpha = 0.55f)
+                )
+                HalfLengthField(
+                    value = halfLength,
+                    onPick = { halfLength = it },
+                    locked = !canChangeHalfLength
+                )
+                if (canChangeTeamSize) {
+                    Text(stringResource(Res.string.label_match_format).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
+                    TeamSizeSelector(options = details.teamSizeOptions, selected = teamSize, onSelected = { teamSize = it }, edgePadding = 24.dp)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(Res.string.label_venue).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
+                    // Changing where it's played moves the location with it; it can still be edited after.
+                    VenueSelector(selected = venue, onSelected = { venue = it; location = venueLocation(it, details.clubLocation, details.opponent) })
+                }
+                ValueField(stringResource(Res.string.label_match_date), longDateLabel(date)) { showDate = true }
+                ValueField(stringResource(Res.string.label_match_kickoff), timeOf(time)) { showTime = true }
+                OutlinedTextField(
+                    value = location, onValueChange = { location = it },
+                    label = { Text(stringResource(Res.string.label_match_location)) },
+                    placeholder = { Text(stringResource(Res.string.label_match_location_placeholder)) },
+                    // Next moves to Notes (multi-line, so its Enter key adds a line).
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    singleLine = true, modifier = Modifier.fillMaxWidth(), shape = CardShape, colors = editFieldColors()
+                )
+                OutlinedTextField(
+                    value = notes, onValueChange = { notes = it },
+                    label = { Text(stringResource(Res.string.label_match_notes)) },
+                    placeholder = { Text(stringResource(Res.string.label_match_notes_placeholder)) },
+                    minLines = 2, modifier = Modifier.fillMaxWidth(), shape = CardShape, colors = editFieldColors()
+                )
             }
-            MatchTypeSelector(selected = type, onSelected = { type = it }, showHint = false)
-            if (canChangeHalves) {
-                Text(stringResource(Res.string.label_halves).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
-                HalvesSelector(halves = halves, onSelected = { halves = it })
-            }
-            if (canChangeTeamSize) {
-                Text(stringResource(Res.string.label_match_format).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
-                TeamSizeSelector(options = details.teamSizeOptions, selected = teamSize, onSelected = { teamSize = it }, edgePadding = 24.dp)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(Res.string.label_venue).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
-                // Changing where it's played moves the location with it; it can still be edited after.
-                VenueSelector(selected = venue, onSelected = { venue = it; location = venueLocation(it, details.clubLocation, details.opponent) })
-            }
-            ValueField(stringResource(Res.string.label_match_date), longDateLabel(date)) { showDate = true }
-            ValueField(stringResource(Res.string.label_match_kickoff), timeOf(time)) { showTime = true }
-            OutlinedTextField(
-                value = location, onValueChange = { location = it },
-                label = { Text(stringResource(Res.string.label_match_location)) },
-                placeholder = { Text(stringResource(Res.string.label_match_location_placeholder)) },
-                // Next moves to Notes (multi-line, so its Enter key adds a line).
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = CardShape, colors = editFieldColors()
-            )
-            OutlinedTextField(
-                value = notes, onValueChange = { notes = it },
-                label = { Text(stringResource(Res.string.label_match_notes)) },
-                placeholder = { Text(stringResource(Res.string.label_match_notes_placeholder)) },
-                minLines = 2, modifier = Modifier.fillMaxWidth(), shape = CardShape, colors = editFieldColors()
-            )
-        }
-        Column(Modifier.fillMaxWidth().background(Color.White)) {
-            HorizontalDivider(color = CarbonGray.copy(alpha = 0.1f))
-            Button(
-                onClick = {
-                    onSave(
-                        UpdateMatchRequest(
-                            dateTime = date.atTime(time).toInstant(tz),
-                            // Sent even when emptied: blank clears it (neutral ground), null would keep it.
-                            location = location.trim(),
-                            notes = notes.trim().ifBlank { null },
-                            type = type,
-                            venue = venue,
-                            halves = halves.takeIf { canChangeHalves },
-                            teamSize = teamSize.takeIf { canChangeTeamSize && it != details.teamSize }
+            Column(Modifier.fillMaxWidth().background(Color.White)) {
+                HorizontalDivider(color = CarbonGray.copy(alpha = 0.1f))
+                Button(
+                    onClick = {
+                        onSave(
+                            UpdateMatchRequest(
+                                dateTime = date.atTime(time).toInstant(tz),
+                                // Sent even when emptied: blank clears it (neutral ground), null would keep it.
+                                location = location.trim(),
+                                notes = notes.trim().ifBlank { null },
+                                type = type,
+                                venue = venue,
+                                halves = halves.takeIf { canChangeHalves },
+                                // Sent only when it changed: the match keeps the length it was planned with otherwise.
+                                halfLengthMinutes = halfLength.takeIf { canChangeHalfLength && it != plannedHalfLength },
+                                teamSize = teamSize.takeIf { canChangeTeamSize && it != details.teamSize }
+                            )
                         )
-                    )
-                },
-                enabled = !submitting,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 24.dp, vertical = 12.dp).height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PitchGreen, contentColor = Color.White)
-            ) { Text(stringResource(Res.string.btn_save_changes), fontWeight = FontWeight.Bold) }
+                    },
+                    enabled = !submitting,
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 24.dp, vertical = 12.dp).height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PitchGreen, contentColor = Color.White)
+                ) { Text(stringResource(Res.string.btn_save_changes), fontWeight = FontWeight.Bold) }
+            }
         }
     }
 
@@ -824,7 +813,18 @@ private fun editFieldColors() = OutlinedTextFieldDefaults.colors(
 
 // ---- Helpers ----
 
-private const val RECOMMENDED_SQUAD = 11
+/** Above the edit sheet's content: the drag handle (48dp) and a little of the screen behind it. */
+private val EditSheetTopRoom = 72.dp
+
+/** Wide, the body's two columns together are no wider than this (design GameScreen, wide). */
+private val WideBodyMaxWidth = 808.dp
+
+/** Wide, the bottom button's width, on the right. */
+private val WideButtonWidth = 380.dp
+
+/** The call-up as the game screen lists it: the called-up players only, goalkeeper to striker, then by name. */
+internal fun calledUpForDisplay(details: MatchDetails): List<Player> =
+    details.callUps.map { it.player }.sortedWith(playerComparator(CallUpSort.POSITION))
 
 /** [PlayerPosition]'s declared order is already Goalkeeper → Defender → Midfield → Winger →
  * Striker, so its ordinal doubles as the sort rank; a player with no position sorts last. Either
@@ -905,7 +905,7 @@ private fun FinishedPreview(canSeeRecord: Boolean, tab: FinishedTab = FinishedTa
     SquadcallTheme {
         MatchDetailsContent(
             uiState = MatchDetailsUiState.Idle(previewFinishedDetails(canSeeRecord)),
-            onNavigateBack = {}, onRetry = {}, onSortSelected = {}, onAddToCallUp = {}, onRemoveFromCallUp = {}, onEditMatch = {}, onDeleteMatch = {}, onEnterLiveMatch = {}, onOpenReport = {},
+            onNavigateBack = {}, onRetry = {}, onEditMatch = {}, onDeleteMatch = {}, onEnterLiveMatch = {}, onOpenReport = {},
             initialTab = tab
         )
     }
@@ -952,7 +952,7 @@ private fun MatchDetailsScheduledCanManagePreview() {
     SquadcallTheme {
         MatchDetailsContent(
             uiState = MatchDetailsUiState.Idle(sampleDetails(MatchStatus.SCHEDULED, canManage = true)),
-            onNavigateBack = {}, onRetry = {}, onSortSelected = {}, onAddToCallUp = {}, onRemoveFromCallUp = {}, onEditMatch = {}, onDeleteMatch = {}, onEnterLiveMatch = {}, onOpenReport = {}
+            onNavigateBack = {}, onRetry = {}, onEditMatch = {}, onDeleteMatch = {}, onEnterLiveMatch = {}, onOpenReport = {}
         )
     }
 }
@@ -968,8 +968,8 @@ private fun LongOpponentPreview() {
             )
         }
         MatchDetailsContent(
-            uiState = MatchDetailsUiState.Idle(details, selectedIds = details.callUps.map { it.player.id }.toSet() - "p3"),
-            onNavigateBack = {}, onRetry = {}, onSortSelected = {}, onAddToCallUp = {}, onRemoveFromCallUp = {}, onEditMatch = {}, onDeleteMatch = {}, onEnterLiveMatch = {}, onOpenReport = {}
+            uiState = MatchDetailsUiState.Idle(details),
+            onNavigateBack = {}, onRetry = {}, onEditMatch = {}, onDeleteMatch = {}, onEnterLiveMatch = {}, onOpenReport = {}
         )
     }
 }
@@ -984,30 +984,16 @@ private fun MatchDetailsLongOpponentLandscapePreview() = LongOpponentPreview()
 
 @Preview
 @Composable
-private fun MatchDetailsSortedByPositionPreview() {
-    SquadcallTheme {
-        MatchDetailsContent(
-            uiState = MatchDetailsUiState.Idle(
-                details = sampleDetails(MatchStatus.SCHEDULED, canManage = true),
-                sort = CallUpSort.POSITION
-            ),
-            onNavigateBack = {}, onRetry = {}, onSortSelected = {}, onAddToCallUp = {}, onRemoveFromCallUp = {}, onEditMatch = {}, onDeleteMatch = {}, onEnterLiveMatch = {}, onOpenReport = {}
-        )
-    }
-}
-
-@Preview
-@Composable
 private fun MatchDetailsLoadingPreview() {
     SquadcallTheme {
         MatchDetailsContent(
             uiState = MatchDetailsUiState.Loading,
-            onNavigateBack = {}, onRetry = {}, onSortSelected = {}, onAddToCallUp = {}, onRemoveFromCallUp = {}, onEditMatch = {}, onDeleteMatch = {}, onEnterLiveMatch = {}, onOpenReport = {}
+            onNavigateBack = {}, onRetry = {}, onEditMatch = {}, onDeleteMatch = {}, onEnterLiveMatch = {}, onOpenReport = {}
         )
     }
 }
 
-// ---- The call-up's cases (CallUpRules.kt): a 5-a-side team, six players in the pool ----
+// ---- Before kickoff, by who is looking (preKickoffView): a 5-a-side team, six players in the pool ----
 
 private val callUpSamplePlayers = listOf(
     Player("c1", "c1", "Ana", "Costa", LocalDate(2011, 5, 2), shirtNumber = 1, active = true, position = PlayerPosition.GOALKEEPER),
@@ -1018,14 +1004,18 @@ private val callUpSamplePlayers = listOf(
     Player("c6", "c1", "Xavier", "Boaventura", LocalDate(2011, 8, 4), active = true)
 )
 
-/** [saved] players already called up; [canManageCallUps] / [canManageLiveMatch] the viewer's rights. */
-private fun callUpSample(saved: Int, canManageCallUps: Boolean, canManageLiveMatch: Boolean): MatchDetails {
+/**
+ * [saved] players already called up (5 closes the call-up); [teamSet] fills the starting team with
+ * them; [canManageCallUps] / [canManageLiveMatch] the viewer's rights.
+ */
+private fun callUpSample(saved: Int, canManageCallUps: Boolean, canManageLiveMatch: Boolean, teamSet: Boolean = false): MatchDetails {
     val base = sampleDetails(MatchStatus.SCHEDULED, canManage = canManageCallUps)
     return base.copy(
         team = base.team.copy(teamSize = 5),
         match = base.match.copy(teamSize = 5),
-        callUps = callUpSamplePlayers.take(saved).map {
-            MatchCallUpWithPlayer(MatchCallUp(id = "cu-${it.id}", matchId = "m1", playerId = it.id, status = CallUpStatus.CALLED_UP), it)
+        callUps = callUpSamplePlayers.take(saved).mapIndexed { slot, it ->
+            val pitchSlot = slot.takeIf { teamSet }
+            MatchCallUpWithPlayer(MatchCallUp(id = "cu-${it.id}", matchId = "m1", playerId = it.id, status = CallUpStatus.CALLED_UP, pitchSlot = pitchSlot), it)
         },
         poolPlayers = callUpSamplePlayers.drop(saved),
         canManageCallUps = canManageCallUps,
@@ -1038,46 +1028,43 @@ private fun CallUpCasePreview(state: MatchDetailsUiState.Idle) {
     SquadcallTheme {
         MatchDetailsContent(
             uiState = state,
-            onNavigateBack = {}, onRetry = {}, onSortSelected = {}, onAddToCallUp = {}, onRemoveFromCallUp = {}, onEditMatch = {}, onDeleteMatch = {}, onEnterLiveMatch = {}, onOpenReport = {}
+            onNavigateBack = {}, onRetry = {}, onEditMatch = {}, onDeleteMatch = {}, onEnterLiveMatch = {}, onOpenReport = {}
         )
     }
 }
 
-/** Building the call-up, still below the 5 needed: "Save call-up" is disabled. */
+/** Can call up, no call-up yet: the message and Call up. */
 @Preview
 @Composable
-private fun CallUpBelowMinimumPreview() =
-    CallUpCasePreview(MatchDetailsUiState.Idle(callUpSample(saved = 3, canManageCallUps = true, canManageLiveMatch = true)))
+private fun CallUpNotMadePreview() =
+    CallUpCasePreview(MatchDetailsUiState.Idle(callUpSample(saved = 0, canManageCallUps = true, canManageLiveMatch = true)))
 
-/** A saved call-up with a player added since: "Save call-up". */
+/** The call-up closed, no starting team yet: its players, Edit and Set starting team. */
 @Preview
 @Composable
-private fun CallUpUnsavedChangesPreview() {
-    val details = callUpSample(saved = 5, canManageCallUps = true, canManageLiveMatch = true)
-    CallUpCasePreview(MatchDetailsUiState.Idle(details, selectedIds = details.callUps.map { it.player.id }.toSet() + "c6"))
-}
-
-/** The call-up saved and unchanged: "Start match". */
-@Preview
-@Composable
-private fun CallUpSavedPreview() =
+private fun CallUpClosedPreview() =
     CallUpCasePreview(MatchDetailsUiState.Idle(callUpSample(saved = 5, canManageCallUps = true, canManageLiveMatch = true)))
 
-/** Can start the game but not do the call-up, and it's ready: the call-up, read-only, and "Start match". */
+/** The starting team saved: View starting team. */
 @Preview
 @Composable
-private fun CallUpReadyForStarterPreview() =
-    CallUpCasePreview(MatchDetailsUiState.Idle(callUpSample(saved = 5, canManageCallUps = false, canManageLiveMatch = true)))
+private fun CallUpTeamSetPreview() =
+    CallUpCasePreview(MatchDetailsUiState.Idle(callUpSample(saved = 5, canManageCallUps = true, canManageLiveMatch = true, teamSet = true)))
 
-/** Can start the game but not do the call-up, and it isn't ready: the details and "not ready yet". */
+/** Wide: Details and the call-up side by side, the button on the right. */
+@Preview(widthDp = 900, heightDp = 700)
+@Composable
+private fun CallUpClosedWidePreview() =
+    CallUpCasePreview(MatchDetailsUiState.Idle(callUpSample(saved = 5, canManageCallUps = true, canManageLiveMatch = true)))
+
+/** Can start the game but not call up, and the call-up isn't made: the message, no button. */
 @Preview
 @Composable
-private fun CallUpNotReadyForStarterPreview() =
+private fun CallUpNotMadeForStarterPreview() =
     CallUpCasePreview(MatchDetailsUiState.Idle(callUpSample(saved = 2, canManageCallUps = false, canManageLiveMatch = true)))
 
-/** Neither does the call-up nor starts the game: the details only. */
+/** View only, the call-up closed: its players, read-only, and no button. */
 @Preview
 @Composable
 private fun CallUpViewerPreview() =
     CallUpCasePreview(MatchDetailsUiState.Idle(callUpSample(saved = 5, canManageCallUps = false, canManageLiveMatch = false)))
-

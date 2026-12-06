@@ -196,7 +196,10 @@ data class SpaceAgeGroups(
     // The space owner's name, for a space they're staff in ("de João Pereira"); null from an older server.
     val ownerName: String? = null,
     // How many opponents the space has, one list for all its age groups.
-    val opponents: Int = 0
+    val opponents: Int = 0,
+    // One per entry of [ageGroups], same order: its active teams' names, its next game and whether the
+    // plan locks it for this coach, as on [SpaceDetails.ageGroups]. Empty from an older server.
+    val items: List<SpaceAgeGroup> = emptyList()
 )
 
 /**
@@ -294,3 +297,7 @@ data class DeleteSpaceRequest(val currentPassword: String)
 /** Leaving a space (a staff member only): their own current password. */
 @Serializable
 data class LeaveSpaceRequest(val currentPassword: String)
+
+/** Leaving one age group (a staff member only): their own current password. */
+@Serializable
+data class LeaveAgeGroupRequest(val currentPassword: String)

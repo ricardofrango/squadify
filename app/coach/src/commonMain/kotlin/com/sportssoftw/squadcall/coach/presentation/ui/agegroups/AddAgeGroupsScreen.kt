@@ -60,7 +60,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImage
 import com.sportssoftw.squadcall.coach.presentation.ui.home.SpaceClub
-import com.sportssoftw.squadcall.coach.presentation.ui.space.ClubCrest
+import com.sportssoftw.squadcall.presentation.ui.components.ClubCrest
 import com.sportssoftw.squadcall.coach.presentation.ui.space.ageGroupNameFor
 import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen

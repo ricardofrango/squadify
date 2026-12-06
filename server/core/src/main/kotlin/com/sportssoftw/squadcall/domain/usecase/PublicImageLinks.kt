@@ -33,6 +33,12 @@ class PublicImageLinks(
         return "$publicBaseUrl/v1/public$logoUrl"
     }
 
+    /** An age group's crest, our side of a match's notification in the coach app. */
+    fun ageGroupLogo(ageGroupId: String, logoUrl: String?): String? {
+        if (publicBaseUrl == null || logoUrl == null || AgeGroupLogos.keyOf(ageGroupId, logoUrl) == null) return null
+        return "$publicBaseUrl/v1/public$logoUrl"
+    }
+
     fun playerPhoto(playerId: String, photoUrl: String?): String? {
         if (publicBaseUrl == null || photoUrl == null || PlayerPhotos.keyOf(playerId, photoUrl) == null) return null
         val expires = (clock.now() + photoLinkLifetime).epochSeconds

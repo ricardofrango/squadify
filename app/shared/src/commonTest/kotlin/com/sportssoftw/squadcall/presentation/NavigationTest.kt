@@ -121,6 +121,19 @@ class NavigationTest {
     }
 
     @Test
+    fun popToRootKeepsOnlyTheFirstScreen() {
+        val nav = AppNavigator.startingAt(Screen.CoachHome)
+        nav.navigate(Screen.TeamDetails("t1"))
+        nav.navigate(Screen.AgeGroupDetails("a1"))
+        val root = nav.backStack.first()
+        assertTrue(nav.popToRoot())
+        assertEquals(listOf<Screen>(Screen.CoachHome), nav.screens())
+        // The same entry, so a result left on it is read by the screen that's there.
+        assertTrue(nav.isAlive(root))
+        assertFalse(nav.popToRoot())
+    }
+
+    @Test
     fun aResultIsLeftOnTheScreenUnder() {
         val nav = AppNavigator.startingAt(Screen.ClubDetails("c1"))
         val club = nav.currentBackStackEntry!!

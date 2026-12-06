@@ -19,11 +19,18 @@ import com.sportssoftw.squadcall.domain.usecase.GetTrainingSessionsUseCase
 import com.sportssoftw.squadcall.domain.usecase.RemovePlayerFromAgeGroupUseCase
 import com.sportssoftw.squadcall.domain.usecase.RemoveStaffFromAgeGroupUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetFullStatsUseCase
+import com.sportssoftw.squadcall.domain.usecase.LeaveAgeGroupUseCase
+import com.sportssoftw.squadcall.presentation.ui.components.PasswordConfirmError
+import com.sportssoftw.squadcall.presentation.ui.components.isSignedOutForWrongPasswords
+import com.sportssoftw.squadcall.presentation.ui.components.isWrongCurrentPassword
 import com.sportssoftw.squadcall.model.FullStatsData
 import com.sportssoftw.squadcall.data.remote.ApiException
 import io.ktor.http.HttpStatusCode
 import com.sportssoftw.squadcall.model.StatsFilter
 import com.sportssoftw.squadcall.presentation.errorMessage
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -45,6 +52,7 @@ class AgeGroupDetailsViewModel(
     private val getFullStatsUseCase: GetFullStatsUseCase,
     private val removePlayerFromAgeGroupUseCase: RemovePlayerFromAgeGroupUseCase,
     private val removeStaffFromAgeGroupUseCase: RemoveStaffFromAgeGroupUseCase,
+    private val leaveAgeGroupUseCase: LeaveAgeGroupUseCase,
     private val preferences: UiPreferencesRepository,
     private val features: AppFeatures
 ) : ViewModel() {
@@ -60,6 +68,13 @@ class AgeGroupDetailsViewModel(
     // One-off results of taking someone off the staff (the coach app's owner), for the snackbar.
     private val _staffRemoval = MutableSharedFlow<StaffRemovalResult>()
     val staffRemoval: SharedFlow<StaffRemovalResult> = _staffRemoval.asSharedFlow()
+
+    // Leaving this age group (the coach app's staff): the password step while it's open, then once it's done.
+    private val _leaveDialog = MutableStateFlow<LeaveAgeGroupConfirmation?>(null)
+    val leaveDialog: StateFlow<LeaveAgeGroupConfirmation?> = _leaveDialog.asStateFlow()
+    // A channel, so a leave that finishes while the screen isn't collecting (rotating) is still delivered.
+    private val _left = Channel<Unit>(Channel.BUFFERED)
+    val left: Flow<Unit> = _left.receiveAsFlow()
 
     // The Stats tab's leaders card, from the Full stats data (games and trainings); null until loaded or on failure.
     private val _fullStats = MutableStateFlow<FullStatsData?>(null)
@@ -252,6 +267,38 @@ class AgeGroupDetailsViewModel(
                 _staffRemoval.emit(StaffRemovalResult.Removed("${member.firstName} ${member.lastName}", details.ageGroup.name))
             } catch (e: Exception) {
                 _staffRemoval.emit(StaffRemovalResult.Failed(errorMessage(e, Res.string.msg_remove_staff_failed)))
+            }
+        }
+    }
+
+    fun onLeaveOpened() {
+        _leaveDialog.value = LeaveAgeGroupConfirmation()
+    }
+
+    fun onLeaveDismissed() {
+        if (_leaveDialog.value?.isLeaving != true) _leaveDialog.value = null
+    }
+
+    fun onLeavePasswordChanged(password: String) = _leaveDialog.update { it?.copy(password = password, error = null) }
+
+    /**
+     * Leaves [ageGroupId] with the password typed in the open dialog; the coach server decides whether they may. Done,
+     * the dialog closes and [left] says so; otherwise the dialog stays open and says why.
+     */
+    fun leaveAgeGroup(ageGroupId: String) {
+        val dialog = _leaveDialog.value ?: return
+        if (!dialog.canConfirm) return
+        viewModelScope.launch {
+            _leaveDialog.update { it?.copy(isLeaving = true, error = null) }
+            try {
+                leaveAgeGroupUseCase(ageGroupId, dialog.password)
+                _leaveDialog.value = null
+                _left.send(Unit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val error = if (e.isWrongCurrentPassword() || e.isSignedOutForWrongPasswords()) PasswordConfirmError.WRONG_PASSWORD else PasswordConfirmError.FAILED
+                _leaveDialog.update { it?.copy(isLeaving = false, error = error) }
             }
         }
     }

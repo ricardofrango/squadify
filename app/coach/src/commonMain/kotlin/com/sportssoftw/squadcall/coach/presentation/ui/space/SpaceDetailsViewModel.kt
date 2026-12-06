@@ -2,8 +2,8 @@ package com.sportssoftw.squadcall.coach.presentation.ui.space
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sportssoftw.squadcall.coach.domain.CheckAgeGroupRoomUseCase
 import com.sportssoftw.squadcall.coach.domain.GetSpaceDetailsUseCase
+import com.sportssoftw.squadcall.coach.presentation.ui.home.ageGroupNameOrder
 import com.sportssoftw.squadcall.data.cache.ForceRefresh
 import com.sportssoftw.squadcall.presentation.refresh.RefreshFlag
 import com.sportssoftw.squadcall.model.SpaceAgeGroup
@@ -19,31 +19,23 @@ sealed class SpaceDetailsUiState {
     data object Loading : SpaceDetailsUiState()
     data object Failed : SpaceDetailsUiState()
 
-    /** The space, its age groups sorted by club, then youngest first ([sortedAgeGroups]). */
+    /** The owner's space, its age groups by name ([settingsAgeGroups]). */
     data class Loaded(val details: SpaceDetails) : SpaceDetailsUiState() {
-        val ageGroups: List<SpaceAgeGroup> = sortedAgeGroups(details.ageGroups)
+        val ageGroups: List<SpaceAgeGroup> = settingsAgeGroups(details)
     }
 }
 
 /**
- * The space's age groups as its details list them: by the club each plays for (its name's part before
- * " - "), then by age, the youngest first (Sub 9 before Sub 11); one with no club name after the rest.
+ * The space's age groups as "O meu espaço" › Definições lists them ("Escalões deste espaço"): by name, as Home sorts
+ * them ([ageGroupNameOrder]: case-insensitive, "Sub 9" before "Sub 11").
  */
-fun sortedAgeGroups(ageGroups: List<SpaceAgeGroup>): List<SpaceAgeGroup> =
-    ageGroups.sortedWith(
-        compareBy<SpaceAgeGroup>({ clubNameOf(it.ageGroup) == null }, { clubNameOf(it.ageGroup)?.lowercase() })
-            .thenByDescending { it.ageGroup.endYear }
-            .thenBy { it.ageGroup.name.lowercase() }
-    )
+fun settingsAgeGroups(details: SpaceDetails): List<SpaceAgeGroup> =
+    details.ageGroups.sortedWith(compareBy(ageGroupNameOrder()) { it.ageGroup.name })
 
-/** One space's details (the coach app): its age groups, as `GET /v1/spaces/{id}` has them. */
+/** The owner's space (the coach app's "O meu espaço"): its age groups, as `GET /v1/spaces/{id}` has them. */
 class SpaceDetailsViewModel(
-    private val getSpaceDetailsUseCase: GetSpaceDetailsUseCase,
-    private val checkAgeGroupRoomUseCase: CheckAgeGroupRoomUseCase
+    private val getSpaceDetailsUseCase: GetSpaceDetailsUseCase
 ) : ViewModel() {
-    /** Asks the coach server for room for one more age group before the wizard or the import opens; throws its refusal. */
-    suspend fun checkAgeGroupRoom(spaceId: String) = checkAgeGroupRoomUseCase(spaceId)
-
     private val _state = MutableStateFlow<SpaceDetailsUiState>(SpaceDetailsUiState.Loading)
     val state: StateFlow<SpaceDetailsUiState> = _state.asStateFlow()
 

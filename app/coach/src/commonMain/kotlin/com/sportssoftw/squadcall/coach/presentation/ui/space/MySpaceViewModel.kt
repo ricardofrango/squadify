@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.coach.domain.DeleteSpaceUseCase
 import com.sportssoftw.squadcall.coach.domain.GetSpacesUseCase
-import com.sportssoftw.squadcall.coach.domain.LeaveSpaceUseCase
 import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.SpacePlan
 import com.sportssoftw.squadcall.presentation.ui.components.isSignedOutForWrongPasswords
@@ -32,25 +31,13 @@ data class DeleteSpaceDialog(
     val canDelete: Boolean get() = password.isNotEmpty() && !isDeleting
 }
 
-/** Why the space wasn't left, shown in its dialog. */
-enum class LeaveSpaceError { WRONG_PASSWORD, FAILED }
-
-/** The confirmation for leaving a space as staff: their password, while it's being done, and why it failed. */
-data class LeaveSpaceDialog(
-    val password: String = "",
-    val isLeaving: Boolean = false,
-    val error: LeaveSpaceError? = null
-) {
-    val canLeave: Boolean get() = password.isNotEmpty() && !isLeaving
-}
-
 sealed class MySpaceUiState {
     data object Loading : MySpaceUiState()
     data object Failed : MySpaceUiState()
 
     /**
      * The space, with its [plan] and [ageGroupsThisSeason] for the Plan card, and [ageGroupCount]: every age group
-     * it has, what deleting it takes with it. [isOwner]: the owner deletes it; staff leave it, and see no plan.
+     * it has, what deleting it takes with it. [isOwner]: only the owner sees the plan and deletes it.
      */
     data class Loaded(
         val space: Club,
@@ -62,13 +49,12 @@ sealed class MySpaceUiState {
 }
 
 /**
- * A space's edit screen (My club or team): its name and sport, and for the owner its plan and deleting it; for staff,
- * leaving it. [open] names the space (null: the owner's own).
+ * A space's settings ("O meu espaço" › Definições): its name and sport, and for the owner its plan and deleting it.
+ * [open] names the space (null: the owner's own).
  */
 class MySpaceViewModel(
     private val getSpacesUseCase: GetSpacesUseCase,
-    private val deleteSpaceUseCase: DeleteSpaceUseCase,
-    private val leaveSpaceUseCase: LeaveSpaceUseCase
+    private val deleteSpaceUseCase: DeleteSpaceUseCase
 ) : ViewModel() {
     private val _state = MutableStateFlow<MySpaceUiState>(MySpaceUiState.Loading)
     val state: StateFlow<MySpaceUiState> = _state.asStateFlow()
@@ -83,14 +69,6 @@ class MySpaceViewModel(
     // The space is gone: Home reloads and the stack goes back to it.
     private val _spaceDeleted = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val spaceDeleted: SharedFlow<Unit> = _spaceDeleted.asSharedFlow()
-
-    // The leave-space confirmation, null while it's closed.
-    private val _leaveDialog = MutableStateFlow<LeaveSpaceDialog?>(null)
-    val leaveDialog: StateFlow<LeaveSpaceDialog?> = _leaveDialog.asStateFlow()
-
-    // Left: back to Home, which lists what's left.
-    private val _spaceLeft = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val spaceLeft: SharedFlow<Unit> = _spaceLeft.asSharedFlow()
 
     /** Shows [spaceId] (null: the owner's own space). */
     fun open(spaceId: String?) {
@@ -152,34 +130,6 @@ class MySpaceViewModel(
             } catch (e: Exception) {
                 val error = if (e.isWrongCurrentPassword() || e.isSignedOutForWrongPasswords()) DeleteSpaceError.WRONG_PASSWORD else DeleteSpaceError.FAILED
                 _deleteDialog.update { it?.copy(isDeleting = false, error = error) }
-            }
-        }
-    }
-
-    fun onLeaveSpaceOpened() {
-        _leaveDialog.value = LeaveSpaceDialog()
-    }
-
-    fun onLeaveSpaceDismissed() {
-        if (_leaveDialog.value?.isLeaving != true) _leaveDialog.value = null
-    }
-
-    fun onLeavePasswordChanged(password: String) = _leaveDialog.update { it?.copy(password = password, error = null) }
-
-    /** Leaves the space after the staff member's password; on success the dialog closes and [spaceLeft] fires. */
-    fun onLeaveSpaceConfirmed() {
-        val loaded = _state.value as? MySpaceUiState.Loaded ?: return
-        val dialog = _leaveDialog.value ?: return
-        if (!dialog.canLeave || loaded.isOwner) return
-        viewModelScope.launch {
-            _leaveDialog.update { it?.copy(isLeaving = true, error = null) }
-            try {
-                leaveSpaceUseCase(loaded.space.id, dialog.password)
-                _leaveDialog.value = null
-                _spaceLeft.tryEmit(Unit)
-            } catch (e: Exception) {
-                val error = if (e.isWrongCurrentPassword() || e.isSignedOutForWrongPasswords()) LeaveSpaceError.WRONG_PASSWORD else LeaveSpaceError.FAILED
-                _leaveDialog.update { it?.copy(isLeaving = false, error = error) }
             }
         }
     }

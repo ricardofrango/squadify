@@ -20,13 +20,12 @@
     <string name="coach_app_name">Squadcall Coach</string>
 
     <!-- The home: every age group the coach has -->
-    <string name="coach_home_title">Os meus espaços</string>
+    <string name="coach_home_title">Os meus escalões</string>
     <string name="cd_coach_menu">Menu</string>
     <string name="coach_home_join">Entrar com um código</string>
-    <string name="coach_home_locked">Bloqueado no plano %1$s, guardado até o plano o permitir</string>
     <string name="coach_menu_account">Conta</string>
     <string name="coach_menu_privacy_options">Opções de privacidade</string>
-    <string name="msg_coach_home_failed">Não foi possível carregar os teus escalões. Verifica a ligação e tenta outra vez.</string>
+    <string name="msg_coach_home_failed">Não foi possível carregar os escalões</string>
 
     <!-- Joining with a code -->
     <string name="join_title">Entrar com um código</string>
@@ -104,17 +103,9 @@
     <string name="delete_space_plan">O plano não termina ao eliminar o espaço: cancela primeiro a subscrição na Google Play.</string>
     <string name="msg_delete_space_wrong_password">Palavra-passe errada.</string>
     <string name="msg_delete_space_failed">Não foi possível eliminar o espaço. Verifica a ligação e tenta outra vez.</string>
-    <string name="btn_leave_space">Sair do espaço</string>
-    <string name="leave_space_title">Sair deste espaço?</string>
-    <string name="leave_space_body">Perdes o acesso aos seus escalões. A tua conta fica, e também os relatórios e avaliações que escreveste, em nome do dono.</string>
-    <string name="msg_leave_space_wrong_password">Palavra-passe errada.</string>
-    <string name="msg_leave_space_failed">Não foi possível sair do espaço. Verifica a ligação e tenta outra vez.</string>
     <string name="msg_delete_account_load_failed">Não foi possível carregar a tua conta.</string>
 
-    <!-- O meu clube ou equipa: o espaço do dono, o seu logótipo -->
-    <string name="my_space_title">O meu clube ou equipa</string>
-    <string name="msg_my_space_failed">Não foi possível carregar o teu clube ou equipa. Verifica a ligação e tenta outra vez.</string>
-    <!-- Plans: My Space's Plan card and the Plans screen (REQUIREMENTS §5c) -->
+    <!-- Plans: the Plan card in Definições ("O meu espaço") and the Plans screen (REQUIREMENTS §5c) -->
     <string name="plan_card_title">Plano</string>
     <string name="plan_card_this_season">Esta época</string>
     <string name="plan_age_groups_of">Escalões: %1$d de %2$d</string>
@@ -146,44 +137,54 @@
     <string name="plans_pending">%1$s até %2$s, depois %3$s.</string>
     <string name="plans_purchase_failed">A compra não foi concluída. Tenta novamente.</string>
     <!-- Detalhes do espaço (a app de treinadores): os escalões e os adversários de um espaço. -->
-    <string name="space_details_tab_age_groups">Escalões</string>
     <string name="space_details_tab_opponents">Adversários</string>
-    <string name="space_details_edit">Editar espaço</string>
-    <string name="space_details_staff">Staff</string>
+    <string name="space_details_tab_settings">Definições</string>
+    <string name="space_settings_age_groups">Escalões deste espaço</string>
+    <string name="space_settings_import">Importar da app de clubes</string>
     <string name="space_details_owned_by">de %1$s</string>
-    <string name="space_details_staff_note">Só vês os escalões em que és staff.</string>
-    <plurals name="space_details_count">
-        <item quantity="one">%1$d escalão · ordenados por clube e idade</item>
-        <item quantity="other">%1$d escalões · ordenados por clube e idade</item>
-    </plurals>
     <string name="space_details_born">Nascidos em %1$s</string>
     <plurals name="space_details_teams">
-        <item quantity="one">Equipa %1$s</item>
-        <item quantity="other">Equipas %1$s</item>
+        <item quantity="one">%1$d equipa · %2$s</item>
+        <item quantity="other">%1$d equipas · %2$s</item>
     </plurals>
     <string name="space_details_no_teams">Ainda sem equipas</string>
     <string name="space_details_next_game">Próximo jogo · %1$s · vs %2$s</string>
-    <string name="space_details_add_age_groups">Adicionar escalões</string>
     <string name="space_details_new_opponent">Novo adversário</string>
     <string name="space_details_empty_title">Ainda não há escalões</string>
-    <string name="space_details_empty_body">Adiciona os escalões deste espaço. Cada um tem o nome e o emblema do clube por que joga, por exemplo "Povoense - Sub 11".</string>
     <string name="msg_space_details_failed">Não foi possível carregar este espaço.</string>
     <!-- Início: os espaços do treinador. -->
     <string name="coach_home_my_space">O meu espaço</string>
-    <string name="coach_home_shared_spaces">Espaços onde colaboro</string>
     <string name="coach_home_default_space_name">Espaço de %1$s</string>
-    <plurals name="coach_home_age_groups">
-        <item quantity="one">%1$d escalão</item>
-        <item quantity="other">%1$d escalões</item>
-    </plurals>
-    <plurals name="coach_home_opponents">
-        <item quantity="one">%1$d adversário</item>
-        <item quantity="other">%1$d adversários</item>
-    </plurals>
-    <string name="coach_home_no_age_groups">Sem escalões ainda</string>
-    <string name="coach_home_first_age_groups">Cria os teus primeiros escalões para começares a gravar jogos.</string>
+    <string name="coach_home_no_age_groups">Ainda sem escalões</string>
     <string name="coach_home_create_age_groups">Criar escalões</string>
     <string name="coach_home_got_code">Recebeste um código de outro treinador?</string>
+    <!-- Início v2: os cartões dos escalões, os bloqueados e as boas-vindas. -->
+    <string name="home_section_own">Criados por ti</string>
+    <string name="home_section_shared">Partilhados contigo</string>
+    <string name="home_yours">Teu</string>
+    <string name="home_locked">Bloqueado</string>
+    <string name="home_locked_own">Bloqueado no plano %1$s</string>
+    <string name="home_locked_shared">Bloqueado no plano de %1$s</string>
+    <string name="home_locked_shared_no_owner">Bloqueado no plano do dono do espaço</string>
+    <string name="home_locked_shared_body">Só o dono do espaço pode mudar o plano. Podes sair deste escalão.</string>
+    <string name="home_loading">A carregar escalões</string>
+    <string name="home_welcome">Bem-vindo ao Squadcall, %1$s</string>
+    <string name="home_welcome_no_name">Bem-vindo ao Squadcall</string>
+    <string name="home_welcome_body">Para começar, cria os escalões que treinas ou junta-te ao escalão de outro treinador.</string>
+    <string name="home_create_mine">Criar os meus escalões</string>
+    <string name="home_create_mine_sub">Clube, anos e equipas em 3 passos</string>
+    <!-- Home v2: the "+" sheet and the side menu. -->
+    <string name="home_add">Adicionar</string>
+    <string name="home_add_create_sub_own">No teu espaço</string>
+    <string name="home_add_create_sub_new">Cria também o teu espaço</string>
+    <string name="home_add_join_sub">Junta-te ao escalão de outro treinador</string>
+    <string name="home_add_import_sub">Do Squadcall para clubes</string>
+    <string name="home_menu_my_space_sub">%1$s · %2$s</string>
+    <string name="home_menu_no_space">Ainda sem espaço</string>
+    <string name="home_menu_create_space">Criar o meu espaço</string>
+    <string name="home_menu_sign_out">Terminar sessão</string>
+    <string name="home_sign_out_title">Terminar sessão?</string>
+    <string name="home_sign_out_body">Vais ter de iniciar sessão outra vez para ver os teus escalões.</string>
     <!-- O assistente de escalões (a app de treinadores). -->
     <string name="wizard_title">Adicionar escalões</string>
     <string name="wizard_step_club">Clube</string>
@@ -237,9 +238,8 @@
     <string name="wizard_problem_failed">Não foi possível criar os escalões. Tenta outra vez.</string>
     <string name="msg_wizard_failed_to_load">Não foi possível carregar o teu espaço.</string>
     <string name="space_details_new">Novo</string>
-    <string name="space_details_created">%1$s e %2$s criados</string>
-    <string name="space_details_created_no_crest">%1$s e %2$s criados, mas o emblema não ficou em todos</string>
-    <string name="space_details_ok">OK</string>
+    <string name="home_created">%1$s e %2$s criados</string>
+    <string name="home_created_no_crest">%1$s e %2$s criados, mas o emblema não ficou em todos</string>
     <string name="space_details_import_training_skipped">Importado. O treino não está no plano deste espaço, por isso o treino não foi importado.</string>
     <string name="space_details_import_failed">Não foi possível importar o escalão. Começa a importação outra vez.</string>
     <string name="space_details_import_age_groups">Importar um escalão da app de clubes</string>

@@ -2,7 +2,6 @@ package com.sportssoftw.squadcall.presentation.ui.livematch
 
 import com.sportssoftw.squadcall.model.MatchDetails
 import com.sportssoftw.squadcall.model.MatchEvent
-import com.sportssoftw.squadcall.model.MatchLineup
 import com.sportssoftw.squadcall.model.MatchScore
 
 enum class LiveMatchTab { PITCH, SQUAD, EVENTS }
@@ -34,11 +33,7 @@ sealed class LiveMatchUiState {
         val isSubmitting: Boolean = false,
         val error: String? = null,
         val flash: LiveFlash? = null,
-        // The pitch as it was when the screen opened: before kickoff, Save is off until it differs.
-        val openedLineup: MatchLineup? = null,
         // The live socket is down and being reopened: what's shown may be behind.
         val reconnecting: Boolean = false
-    ) : LiveMatchUiState() {
-        val lineupChanged: Boolean get() = openedLineup != null && details.storedLineup() != openedLineup
-    }
+    ) : LiveMatchUiState()
 }

@@ -77,12 +77,17 @@ baselineProfile {
 
 // The coach app's own version name, not the clubs app's VERSION_NAME, so the coach app can be bumped on
 // its own. CI passes -PversionCode.
-val versionNameProp = "1.0.2"
+val versionNameProp = "1.1.0"
 val ciBuildNumber = (project.findProperty("versionCode") as? String)?.toIntOrNull()
 
 android {
     namespace = "com.sportssoftw.squadcall.coach.android"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    // Android 37.1 (a minor SDK): Compose 1.13 needs it.
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.sportssoftw.squadcall.coach"
