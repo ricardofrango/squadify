@@ -3872,3 +3872,35 @@ server still refuses its actions while someone else manages the game, and it sho
 **Copy.** The starting team is the "equipa inicial", never "onze" or "XI": games are 5, 7, 9 or 11-a-side (the developer's rule). The older strings `label_starting_xi` and `msg_tap_to_add_to_xi` keep their keys but say "starting team".
 
 **Later: a draft mode for parents.** In the clubs app, players and parents who can open a game (`ClubAccessPolicy.requireViewGames` lets them) already see its call-up once it's closed, that is saved with at least the game's team size. That is intended (the developer: view-only people see the call-up once it's done). The draft mode matters when parents are **notified** of call-ups (REQUIREMENTS "Parent/Player Notifications", not started): saved on the server but not yet published, so they aren't told about a call-up still being built. Today saving closes it. The same note is by the "closed" rule in `MatchSteps.kt`.
+
+## 91. Half Length by Sport and Age Group
+
+**Why** (the developer, 2026-12-04). Each game has a half length, and it depends on how old the players are: a Sub-13 half is 30 minutes, a senior half 45. The coach used to type it in on the live console, so it was often missing or wrong. Now it's worked out from the age group when the game is scheduled, and only changed by hand when it differs.
+
+**The default** (`defaultHalfLengthMinutes`, `common/model/Models.kt`): futsal is always 20. Football is by the age group's birth year (`endYear`) in the game's year, the age the players are then:
+
+| Age group | Half length |
+|-----------|-------------|
+| Sub-10 to Sub-13 | 30 |
+| Sub-14 and Sub-15 | 40 |
+| Sub-16 and older (Sub-17, Sub-19, Seniores) | 45 |
+
+**Where it's set.**
+- **Schedule match:** a "Duração da parte" field inside the Partes card, under the halves picker, in the same card. It starts on the default and shows no default marker or hint; the value follows the default until another value is picked, so changing the date's year can still move it. Picks: 20, 25, 30, 40, 45. With one half it's "Duração do jogo".
+- **Edit match:** the same field, editable only before kickoff. After kickoff it shows locked ("O jogo já começou: não pode ser alterada.") with the value.
+- **Starting team:** the tactic, the team size ("Futebol 7") and the length ("2 × 30 min", "30 min" with one half) sit in one row of chips. Each opens its bottom sheet while editing, with a ▾; locked once saved. The length sheet picks one or two halves and the minutes together (`onSetDuration`). It's changed while editing and locked once saved. Saving the team doesn't show a status line any more: the save button alone says where the team stands.
+
+**What's stored.** `Match.plannedHalfLengthMinutes` (nullable, `matches.planned_half_length_minutes`). A match from before it has none; the details then show no length. The edit sheet's default for such a match is worked out from the sport, the age group and the match's year. The request fields are optional: an omitted `halfLengthMinutes` on create means the default, and on update means no change. Values must be 1 to 60 (`requireHalfLengthMinutes`).
+
+**Changing it.** Allowed while the match is SCHEDULED only (`UpdateMatchUseCase`, 409 otherwise), like the halves. The game keeps its value when its date moves, so a game played at 40 minutes stays at 40.
+
+**Match details carry the sport.** `MatchDetails.sport` comes from the club (`GetMatchDetailsUseCase`), so the edit sheet can work the default out without another request. It defaults to football when a server predates it.
+
+**Shared segment style.** The field uses `ChoiceSegments` (`presentation/ui/components/ChoiceSegments.kt`): equal segments, at least 48 dp, the label centred in both directions, the selected one filled with the club's accent (`PitchGreen`, the club's colour when themed). No default dot. It breaks into rows of three when the bar is under 280 dp or the text is at 200%. `HalvesSelector`, `VenueSelector` and `TeamSizeSelector` use it too, so the Schedule match form and the edit sheet look the same. The stats filters keep `SegmentedFilter`.
+
+**Schedule match's Formato card** is always offered when the sport has a choice of sizes, preset to the team's own size (the design's Formato card), not only once a team is picked. The Tipo de jogo card has no hint line; its options carry their own descriptions, and only an error line shows under them.
+
+**Schedule match on a wide screen.** Two columns from a medium-width window (up to 960 dp): Equipa, Tipo, Local and Formato on the left; Adversário, Partes and Duração, Quando and Detalhes on the right. A phone keeps one column in the same order.
+
+Covered by `CreateMatchUseCaseTest` (the default and the picked value), `CreateMatchHalfLengthTest` (the state's default, its "changed" rule and futsal's 20), and `GetMatchDetailsUseCaseTest` (the sport).
+

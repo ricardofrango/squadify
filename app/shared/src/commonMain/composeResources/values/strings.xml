@@ -312,7 +312,6 @@
     <string name="label_when_field">When</string>
     <string name="label_match_date">Date</string>
     <string name="label_match_kickoff">Kick-off</string>
-    <string name="msg_match_when_helper">Defaults to the next Saturday at 10:30.</string>
     <string name="label_details_section">Details</string>
     <string name="label_match_location">Location</string>
     <string name="label_match_location_placeholder">e.g. Campo do Ribamar</string>
@@ -633,7 +632,6 @@
     <string name="label_match_type_friendly_desc">Doesn't count towards any standings.</string>
     <string name="label_match_type_championship_desc">A league fixture — counts in the table.</string>
     <string name="label_match_type_tournament_desc">Part of a cup or a multi-team event.</string>
-    <string name="msg_match_type_hint">Pick one — it decides where the result counts.</string>
     <string name="msg_match_type_required">Pick a match type.</string>
     <string name="label_type_row">Type</string>
     <string name="label_not_set">Not set</string>
@@ -1465,7 +1463,8 @@
     <string name="lm_quick_picks">Formations</string>
     <string name="btn_apply">Apply</string>
     <string name="lm_minutes_chip">%1$d min</string>
-    <string name="lm_half_length_cd">Half length: %1$d minutes</string>
+    <string name="lm_change_team_size">Change team size</string>
+    <string name="lm_change_duration">Change duration</string>
     <string name="lm_empty_position">Empty</string>
     <string name="lm_who_plays_here">Who plays here?</string>
     <string name="lm_everyone_placed">Everyone called up is already on the pitch.</string>
@@ -1715,14 +1714,13 @@
     <string name="st_title">Starting team</string>
     <string name="st_editing">Editing</string>
     <string name="st_saved">Saved</string>
-    <string name="st_formation">Formation</string>
-    <string name="st_format">%1$d-a-side</string>
     <string name="st_bench">Bench · %1$d</string>
-    <string name="st_positions_left">%1$d positions left</string>
-    <string name="st_positions_left_one">1 position left</string>
-    <string name="st_all_filled">Every position filled</string>
-    <string name="st_save">Save starting team</string>
+    <string name="st_save">Save</string>
     <string name="st_edit">Edit</string>
     <string name="st_half_length">Half length</string>
-    <string name="st_game_length">Game length</string>
+    <string name="label_half_length_minutes">%1$d min</string>
+    <string name="st_duration_two_halves">2 × %1$d min</string>
+    <string name="label_half_length_min">Half length (min)</string>
+    <string name="label_game_length_min">Game length (min)</string>
+    <string name="hint_half_length_locked">The game has started, so this can't change.</string>
 </resources>

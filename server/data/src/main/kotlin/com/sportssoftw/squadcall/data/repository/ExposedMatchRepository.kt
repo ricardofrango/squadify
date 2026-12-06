@@ -105,6 +105,7 @@ class ExposedMatchRepository : MatchRepository {
             it[notes] = match.notes
             it[matchType] = match.type
             it[halves] = match.halves
+            it[plannedHalfLengthMinutes] = match.plannedHalfLengthMinutes
             it[venue] = match.venue
             it[MatchesTable.teamSize] = match.teamSize
             it[MatchesTable.sport] = match.sport
@@ -131,6 +132,7 @@ class ExposedMatchRepository : MatchRepository {
             it[notes] = match.notes
             it[matchType] = match.type
             it[halves] = match.halves
+            it[plannedHalfLengthMinutes] = match.plannedHalfLengthMinutes
             it[venue] = match.venue
             it[MatchesTable.teamSize] = match.teamSize
         } > 0
@@ -370,6 +372,7 @@ class ExposedMatchRepository : MatchRepository {
         notes = row[MatchesTable.notes],
         type = row[MatchesTable.matchType],
         halves = row[MatchesTable.halves],
+        plannedHalfLengthMinutes = row[MatchesTable.plannedHalfLengthMinutes],
         venue = row[MatchesTable.venue],
         halfLengthMinutes = row[MatchesTable.halfLengthMinutes],
         kickoffAt = row[MatchesTable.kickoffAt],

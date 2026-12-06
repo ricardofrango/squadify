@@ -50,6 +50,7 @@ import com.sportssoftw.squadcall.model.*
 import com.sportssoftw.squadcall.presentation.ui.components.ClubLogo
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.HalvesSelector
+import com.sportssoftw.squadcall.presentation.ui.components.HalfLengthField
 import com.sportssoftw.squadcall.presentation.ui.components.TeamSizeSelector
 import com.sportssoftw.squadcall.presentation.ui.livematch.teamSize
 import com.sportssoftw.squadcall.presentation.ui.components.MatchTypeSelector
@@ -500,6 +501,9 @@ internal fun DetailsCard(details: MatchDetails, onSetType: (() -> Unit)?) {
             // The format is how many a side this match is played: 5x5, 7x7, 9x9, 11x11.
             DetailRow(stringResource(Res.string.label_match_format), stringResource(Res.string.match_format_value, details.match.teamSize))
             DetailRow(stringResource(Res.string.label_match_date), longDateLabel(m.dateTime.toLocalDateTime(TimeZone.currentSystemDefault()).date))
+            m.plannedHalfLengthMinutes?.let { minutes ->
+                DetailRow(stringResource(Res.string.st_half_length), stringResource(Res.string.label_half_length_minutes, minutes))
+            }
             DetailRow(stringResource(Res.string.label_match_kickoff), timeLabel(m.dateTime))
             DetailRow(
                 stringResource(Res.string.label_match_location),
@@ -651,6 +655,11 @@ private fun EditMatchSheet(details: MatchDetails, submitting: Boolean, onSave: (
     var notes by remember { mutableStateOf(details.match.notes.orEmpty()) }
     var type by remember { mutableStateOf(details.match.type) }
     var halves by remember { mutableStateOf(details.match.halves) }
+    // The half length the match was planned with, or the sport's and age group's default for it (older matches).
+    val plannedHalfLength = details.match.plannedHalfLengthMinutes ?: defaultHalfLengthMinutes(details.sport, details.ageGroup.endYear, initial.year)
+    var halfLength by remember { mutableStateOf(plannedHalfLength) }
+    // Changeable only before kickoff, like the halves: the game's clock is set from it once it starts.
+    val canChangeHalfLength = details.match.status == MatchStatus.SCHEDULED
     var venue by remember { mutableStateOf(details.match.venue) }
     // The number of halves drives the live console, so it's only changeable before kickoff.
     val canChangeHalves = details.match.status == MatchStatus.SCHEDULED
@@ -690,11 +699,22 @@ private fun EditMatchSheet(details: MatchDetails, submitting: Boolean, onSave: (
                     Spacer(Modifier.width(6.dp))
                     Text("*", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.error)
                 }
-                MatchTypeSelector(selected = type, onSelected = { type = it }, showHint = false)
+                MatchTypeSelector(selected = type, onSelected = { type = it })
                 if (canChangeHalves) {
                     Text(stringResource(Res.string.label_halves).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
                     HalvesSelector(halves = halves, onSelected = { halves = it })
                 }
+                // Shown locked once the game has started, so it still reads how long a half is.
+                Text(
+                    stringResource(if (halves == 1) Res.string.label_game_length_min else Res.string.label_half_length_min).uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = DeepCarbon.copy(alpha = 0.55f)
+                )
+                HalfLengthField(
+                    value = halfLength,
+                    onPick = { halfLength = it },
+                    locked = !canChangeHalfLength
+                )
                 if (canChangeTeamSize) {
                     Text(stringResource(Res.string.label_match_format).uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.55f))
                     TeamSizeSelector(options = details.teamSizeOptions, selected = teamSize, onSelected = { teamSize = it }, edgePadding = 24.dp)
@@ -734,6 +754,8 @@ private fun EditMatchSheet(details: MatchDetails, submitting: Boolean, onSave: (
                                 type = type,
                                 venue = venue,
                                 halves = halves.takeIf { canChangeHalves },
+                                // Sent only when it changed: the match keeps the length it was planned with otherwise.
+                                halfLengthMinutes = halfLength.takeIf { canChangeHalfLength && it != plannedHalfLength },
                                 teamSize = teamSize.takeIf { canChangeTeamSize && it != details.teamSize }
                             )
                         )

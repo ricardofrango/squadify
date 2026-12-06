@@ -1590,7 +1590,7 @@ In the app the logo is part of the Create / Edit opponent form and is saved with
 
 ```mermaid
 graph TD
-    A[Start: userId, teamId, opponentId, location, dateTime, notes, type, halves, teamSize?] --> B[Fetch Team by id]
+    A[Start: userId, teamId, opponentId, location, dateTime, notes, type, halves, halfLengthMinutes?, teamSize?] --> B[Fetch Team by id]
     B -- not found --> N1(["Throw NotFoundException: Team not found"])
     B -- found --> C[CheckUserPermissionUseCase — minClubRole=COORDINATOR, configurablePermission=MANAGE_MATCH, teamId]
     C -- denied --> F(["Throw ForbiddenException"])
@@ -1602,7 +1602,7 @@ graph TD
     HV -- Yes --> VH(["Throw ValidationException"])
     HV -- No --> TS{"teamSize set? — load club, must be in club.sport.teamSizes"}
     TS -- "not in it" --> VT(["Throw ValidationException"])
-    TS -- "ok / not set" --> G["Create Match — status SCHEDULED, type = request.type (FRIENDLY / CHAMPIONSHIP / TOURNAMENT), halves = request.halves (default 2), teamSize = request.teamSize ?: team.teamSize ?: 11"]
+    TS -- "ok / not set" --> G["Create Match — status SCHEDULED, type = request.type (FRIENDLY / CHAMPIONSHIP / TOURNAMENT), halves = request.halves (default 2), plannedHalfLengthMinutes = request.halfLengthMinutes ?: defaultHalfLengthMinutes(club.sport, ageGroup.endYear, the game's year) (§91), teamSize = request.teamSize ?: team.teamSize ?: 11"]
     G --> H[Persist Match]
     H --> I["Transaction commits"]
     I --> J["NotifyMatchEventUseCase(match.id, SCHEDULED) — best-effort push to the age group's game audience, PushAudience.forGames (§8.2b)"]
@@ -1620,6 +1620,8 @@ graph TD
 - **Where it's set:** Schedule match has a "2 halves · 1 half" control, defaulting to 2 halves. The edit sheet offers it too, but only before kickoff, because the number of halves drives the live console. Changing it after kickoff is a 409.
 - **Shown on Match Details:** a single-period match shows "1 half" next to the date.
 - **On the live console:** a one-half match has no half time. The action bar only offers Full time, the clock reads "MATCH" instead of "1ST HALF", and pre-kickoff asks for the "Match length". The server refuses HALF_TIME for it (§8.2).
+
+**Half length** (how long one half lasts, `matches.planned_half_length_minutes`, V40 clubs / V16 coach, `TECHNICAL_DECISIONS.md` §91). Set when the match is scheduled: the picked value, or the sport's and age group's default. Changeable in the edit sheet only while SCHEDULED; a change after kickoff is a 409. The value is kept with the match: the default is worked out once, at creation, so it doesn't move when the game's date moves. The kickoff's `half_length_minutes` (§8.2) is still what the live clock uses.
 
 **Team size** (how many a side, `Match.teamSize`, `matches.team_size`, required: V29 added it, V30 filled every existing match with its team's count, 11 for a team without one, and made it NOT NULL). A new match takes its team's count unless another is picked: a 9-a-side team can play a 7-a-side game. It drives the call-up's minimum, the pitch's positions and formation, and kickoff's starter count. A match keeps its count when its team's size changes later, so a game played 9-a-side stays 9-a-side. The size must be one of the club sport's (`SportType.teamSizes`). A new match also takes its club's sport (`Match.sport`, `matches.sport`, V33), which picks the football pitch or the futsal court in the live console and the Timeline.
 - **Where it changes** (`Match.canChangeTeamSize`): before kickoff, or for a game whose result was entered afterwards (§8.1c). Never once the game was followed live (`kickoffAt` set).
@@ -1665,15 +1667,15 @@ The bottom button just opens the live match screen; starting the game and record
 
 ```mermaid
 graph TD
-    A[Start: userId, matchId, patch (opponentId?, dateTime?, location?, notes?, type?, halves?, venue?, teamSize?)] --> B[Fetch Match by id]
+    A[Start: userId, matchId, patch (opponentId?, dateTime?, location?, notes?, type?, halves?, halfLengthMinutes?, venue?, teamSize?)] --> B[Fetch Match by id]
     B -- not found --> N1(["Throw NotFoundException"])
     B -- found --> C[CheckUserPermissionUseCase — minClubRole=COORDINATOR, configurablePermission=MANAGE_MATCH, teamId=match.teamId]
     C -- denied --> F(["Throw ForbiddenException"])
     C -- allowed --> S{"status FINISHED or CANCELLED?"}
     S -- Yes --> X(["Throw ConflictException (409) — a closed match can't be edited"])
-    S -- No --> HV{"patch.halves not 1 or 2? or changed after kickoff?"}
-    HV -- "not 1 or 2" --> VH(["Throw ValidationException"])
-    HV -- "changed, status != SCHEDULED" --> CH(["Throw ConflictException (409)"])
+    S -- No --> HV{"patch.halves not 1 or 2, or halfLengthMinutes outside 1..60?"}
+    HV -- "not 1 or 2, or length outside 1..60" --> VH(["Throw ValidationException"])
+    HV -- "halves or half length changed, status != SCHEDULED" --> CH(["Throw ConflictException (409)"])
     HV -- No --> TS{"patch.teamSize differs from the match's effective size?"}
     TS -- "Yes, but not canChangeTeamSize (kicked off)" --> CT(["Throw ConflictException (409)"])
     TS -- "Yes, not in club.sport.teamSizes" --> VT(["Throw ValidationException"])
@@ -2747,6 +2749,7 @@ erDiagram
         text notes "nullable"
         integer halves "1 or 2, default 2 (V10; existing matches backfilled to 2)"
         varchar venue "HOME / AWAY / NEUTRAL, not null, default HOME (V24; existing matches became HOME)"
+        integer planned_half_length_minutes "nullable -- the half length chosen at scheduling (V40 clubs, V16 coach); the sport and age group default when none was picked; editable until kickoff (§91)"
         integer half_length_minutes "nullable -- set at kickoff by StartMatchUseCase"
         timestamp kickoff_at "nullable -- wall-clock instant of kickoff, set by StartMatchUseCase"
         timestamp second_half_started_at "nullable -- wall-clock instant the 2nd half resumed, set by UpdateMatchStatusUseCase on HALF_TIME -> LIVE"

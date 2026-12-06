@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.domain.usecase.AddMatchEventUseCase
 import com.sportssoftw.squadcall.domain.usecase.DeleteMatchEventUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetMatchDetailsUseCase
+import com.sportssoftw.squadcall.domain.usecase.UpdateMatchUseCase
+import com.sportssoftw.squadcall.model.UpdateMatchRequest
 import com.sportssoftw.squadcall.domain.usecase.GetMatchEventsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetMatchScoreUseCase
 import com.sportssoftw.squadcall.domain.usecase.ObserveLiveMatchUseCase
@@ -82,6 +84,8 @@ interface LiveMatchActions {
     fun onHalfTime()
     /** Kicks off with the players placed on the pitch, in its formation. */
     fun onKickOff(halfLengthMinutes: Int)
+    /** Before kickoff: how many halves and how long each lasts, kept on the game (its details show it). */
+    fun onSetDuration(halves: Int, minutes: Int)
     /**
      * Saves the pitch's formation and who stands in each position (slot -> player id). Before kickoff
      * [teamSize] changes how many a side the match is played; null keeps it.
@@ -116,7 +120,8 @@ class LiveMatchViewModel(
     private val deleteMatchEventUseCase: DeleteMatchEventUseCase,
     private val observeLiveMatchUseCase: ObserveLiveMatchUseCase,
     private val setMatchLineupUseCase: SetMatchLineupUseCase,
-    private val takeOverLiveMatchUseCase: TakeOverLiveMatchUseCase
+    private val takeOverLiveMatchUseCase: TakeOverLiveMatchUseCase,
+    private val updateMatchUseCase: UpdateMatchUseCase
 ) : ViewModel(), LiveMatchActions {
 
     private val _state = MutableStateFlow<LiveMatchUiState>(LiveMatchUiState.Loading)
@@ -291,6 +296,12 @@ class LiveMatchViewModel(
      * live), and without the reload every retry would send the same team and be refused again. The
      * server's team, missing that player, puts the screen back to editing on its own.
      */
+    override fun onSetDuration(halves: Int, minutes: Int) = runSubmitting { _ ->
+        updateMatchUseCase(matchId, UpdateMatchRequest(halves = halves, halfLengthMinutes = minutes))
+        val details = fetchDetails()
+        ({ it.copy(details = details) })
+    }
+
     override fun onKickOff(halfLengthMinutes: Int) = runSubmitting { current ->
         val lineup = current.details.storedLineup()
         try {

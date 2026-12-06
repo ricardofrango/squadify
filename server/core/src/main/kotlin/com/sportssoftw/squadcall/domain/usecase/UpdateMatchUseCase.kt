@@ -69,6 +69,14 @@ class UpdateMatchUseCase(
                 }
             }
 
+            // Before kickoff only: the live clock and the game's record run on the length it was started with.
+            request.halfLengthMinutes?.let { minutes ->
+                requireHalfLengthMinutes(minutes)
+                if (minutes != match.plannedHalfLengthMinutes && match.status != MatchStatus.SCHEDULED) {
+                    throw ConflictException("The half length can only be changed before kickoff")
+                }
+            }
+
             val newTeamSize = request.teamSize?.let { size ->
                 if (size == match.teamSize) return@let null
                 // The live console was played with it, so it's fixed once play starts.
@@ -94,6 +102,7 @@ class UpdateMatchUseCase(
                 notes = request.notes ?: match.notes,
                 type = request.type ?: match.type,
                 halves = request.halves ?: match.halves,
+                plannedHalfLengthMinutes = request.halfLengthMinutes ?: match.plannedHalfLengthMinutes,
                 venue = request.venue ?: match.venue,
                 teamSize = newTeamSize ?: match.teamSize
             )

@@ -18,6 +18,7 @@ import com.sportssoftw.squadcall.domain.service.TransactionManager
 import com.sportssoftw.squadcall.exception.NotFoundException
 import com.sportssoftw.squadcall.model.matchTallies
 import com.sportssoftw.squadcall.model.MatchDetails
+import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.model.MatchReportStatus
 import com.sportssoftw.squadcall.model.MatchReportSummary
 import com.sportssoftw.squadcall.model.MatchStatus
@@ -130,6 +131,7 @@ class GetMatchDetailsUseCase(
             lineupChanges = lineupChanges,
             lineupSavedAt = allLineupChanges.maxOfOrNull { it.createdAt },
             teamSizeOptions = club?.sport?.teamSizes.orEmpty(),
+            sport = club?.sport ?: SportType.FOOTBALL,
             // The players' lines stay (editing the record afterwards needs them); the Stats tab shows them only on a plan with stats.
             statsInPlan = allowed { accessPolicy.requireStatsInPlan(match.clubId) },
             liveManagedByOther = managedByOther,
