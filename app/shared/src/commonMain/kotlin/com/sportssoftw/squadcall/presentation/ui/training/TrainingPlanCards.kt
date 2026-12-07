@@ -30,6 +30,7 @@ import com.sportssoftw.squadcall.model.periodEnd
 import com.sportssoftw.squadcall.model.planFor
 import com.sportssoftw.squadcall.model.weekStarts
 import com.sportssoftw.squadcall.presentation.ui.components.StatsCard
+import com.sportssoftw.squadcall.presentation.ui.components.statsCardClickable
 import com.sportssoftw.squadcall.presentation.ui.components.StatsHeading
 import com.sportssoftw.squadcall.presentation.ui.components.StatsSecondaryText
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
@@ -80,7 +81,7 @@ internal fun seasonProgress(plans: TrainingPlans, today: LocalDate): Int {
 @Composable
 fun SeasonPlanCard(plans: TrainingPlans, today: LocalDate, onOpen: () -> Unit, onEdit: () -> Unit) {
     val plan = plans.plans.planFor(TrainingPlanLevel.SEASON, plans.season.startDate)
-    StatsCard(Modifier.clickable(enabled = plan != null, onClick = onOpen)) {
+    StatsCard(Modifier.statsCardClickable(enabled = plan != null, onClick = onOpen)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatsHeading(stringResource(Res.string.label_season_plan_card, plans.season.name), Modifier.weight(1f))
             if (plan != null) TextButton(onClick = onOpen) { Text(stringResource(Res.string.btn_open), color = PitchGreen) }
@@ -134,7 +135,7 @@ fun MonthPlanCard(plans: TrainingPlans, month: LocalDate, onMove: (LocalDate) ->
     val i = months.indexOf(month)
     val plan = plans.plans.planFor(TrainingPlanLevel.MONTH, month)
     val phase = phasesOfMonth(plans.plans.planFor(TrainingPlanLevel.SEASON, plans.season.startDate)?.phases.orEmpty(), month, plans.season).firstOrNull()
-    StatsCard(Modifier.clickable(onClick = onOpen)) {
+    StatsCard(Modifier.statsCardClickable(onClick = onOpen)) {
         PeriodHeader(
             stringResource(Res.string.label_this_month, monthName(month)),
             hasPrevious = i > 0, hasNext = i < months.size - 1,
@@ -172,7 +173,7 @@ fun WeekPlanCard(
     val weeks = plans.season.weekStarts()
     val i = weeks.indexOf(monday)
     val plan = plans.plans.planFor(TrainingPlanLevel.WEEK, monday)
-    StatsCard(Modifier.clickable(onClick = onOpen)) {
+    StatsCard(Modifier.statsCardClickable(onClick = onOpen)) {
         PeriodHeader(
             stringResource(Res.string.label_this_week, rangeLabel(monday, periodEnd(TrainingPlanLevel.WEEK, monday, plans.season))),
             hasPrevious = i > 0, hasNext = i < weeks.size - 1,
