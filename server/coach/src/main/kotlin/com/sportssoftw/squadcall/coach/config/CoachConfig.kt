@@ -35,6 +35,19 @@ object CoachConfig {
      */
     val adBannerUnitIdAndroid: String? = env("AD_BANNER_UNIT_ID_ANDROID")
 
+    /**
+     * The coach web app's Free-plan banner: an AdSense slot id (AD_BANNER_UNIT_ID_WEB), served with the feature
+     * flags so the web app picks it up without a redeploy. Unset: no banner on the web. The publisher id is the web
+     * app's own setting (AD_CLIENT_WEB on its service), not the server's.
+     */
+    val adBannerUnitIdWeb: String? = env("AD_BANNER_UNIT_ID_WEB")
+
+    /**
+     * The coach web app's address, the exact origin (no trailing slash): the one origin the browser may call the
+     * API from (CORS, as the clubs server's WEBAPP_BASE_URL). Locally every localhost origin is allowed too.
+     */
+    val webAppBaseUrl: String = env("WEBAPP_BASE_URL") ?: "http://localhost:8082"
+
     /** The oldest Android build the app may use (MIN_ANDROID_BUILD, the CI run number; TECHNICAL_DECISIONS §85). 0: no minimum. */
     val minimumAndroidBuild: Int = System.getenv("MIN_ANDROID_BUILD")?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
 
