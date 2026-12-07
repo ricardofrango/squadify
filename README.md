@@ -68,6 +68,8 @@ Each server reads its settings from environment variables (on Railway: the servi
 | `PLATFORM_ADMIN_EMAILS` | coach | Accounts that are platform admins, comma-separated, besides any marked so in the database. |
 | `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `GOOGLE_PLAY_NOTIFICATIONS_TOKEN` | coach | Checking Google Play subscriptions (§72). Without the account, plans change by request or at once locally. |
 | `WEBAPP_BASE_URL` | clubs | The web client's origin, for CORS and the links in emails. |
+| `API_BASE_URL` | coach web | The coach web service's variable (Railway): the coach API address the page calls, e.g. `https://stg-coach-api.squadcallapp.com/v1`. Read at container start (§93). |
+| `AD_CLIENT_WEB`, `AD_TEST` | coach web | The web service's AdSense publisher id (`ca-pub-…`) and `true` for test ads. Both unset on staging, so no ad code loads; production sets the id and leaves `AD_TEST` unset (§93). |
 | `SEED_ADMIN_ENABLED`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | clubs | A platform-admin account created at startup. On by default for local development only, with labelled fallback credentials from the code. On a deployed server (`APP_ENV` `staging` or `production`) it is off unless `SEED_ADMIN_ENABLED=true`, and then the email and password are required. |
 
 ### Running tests

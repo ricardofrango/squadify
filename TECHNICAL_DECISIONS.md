@@ -708,7 +708,9 @@ Split across two mechanisms, deliberately not funneled entirely through GitHub A
 end-to-end against a real staging deploy: `FIREBASE_SERVICE_ACCOUNT_JSON`, `ANDROID_KEYSTORE_PROPERTIES`,
 `ANDROID_KEYSTORE_BASE64` (same service account/keystore used locally), and `RAILWAY_TOKEN` (a project
 token from Railway's dashboard, scoped to the production environment). Since 2026-10-27 also
-`RAILWAY_STAGING_TOKEN` (a project token scoped to the staging environment), for `deploy-web.yml`.
+`RAILWAY_STAGING_TOKEN` (a project token scoped to the staging environment), for `deploy-web.yml` and
+`deploy-coach-web.yml`. The coach web deploy also needs the repository variable
+`RAILWAY_COACH_WEB_SERVICE_STAGING` (the coach web service's Railway ID); the workflow fails with a clear error when it's missing.
 
 ## 18. Call-up Status Simplified to Binary
 
@@ -3946,7 +3948,7 @@ Everything else is shared with the clubs web app (fetch, localStorage tokens, hi
 
 **Ads on the web: AdSense, not AdMob.** AdMob is mobile only. On the web the banner is Google AdSense (publisher `ca-pub-…`, the same Google account). Compose for Web draws the whole app into one `<canvas>`, so a banner can't be a composable: `PlatformAdBanner` (`CoachAds.web.kt`) lays out the slot's rectangle in Compose, reports its place in the window, and the page (`index.html`'s `window.squadcallAds`) puts an AdSense `<ins>` element over that rectangle in canvas pixels (device pixels ÷ the device pixel ratio, plus the canvas's place and the scroll). The element is removed when the slot leaves its screen, so it never outlives the screen that asked for it.
 - **Which screens and which spaces:** the same as Android (`CoachAdBanner`, `spacesWithAds`, the server's `showsAds`). Nothing new decides who sees ads.
-- **Which unit:** the server's feature flag `adBannerUnitIdWeb` (`AD_BANNER_UNIT_ID_WEB`, an AdSense slot id). The publisher id is the web app's own setting (`AD_CLIENT_WEB` in `config.js`), and `AD_TEST=true` on staging makes AdSense serve test ads only (`data-adtest`).
+- **Which unit:** the server's feature flag `adBannerUnitIdWeb` (`AD_BANNER_UNIT_ID_WEB`, an AdSense slot id). The publisher id is the web app's own setting (`AD_CLIENT_WEB` in `config.js`). Staging has no ads at all: neither `AD_CLIENT_WEB` nor the unit id is set there, so the AdSense script isn't loaded. Production sets `AD_CLIENT_WEB` and the unit id, and leaves `AD_TEST` unset.
 - **Consent:** AdSense's own "Privacy & messaging" (Google's certified banner, EU and UK) replaces the UMP form the Android app uses. The page loads it and it holds the ads until answered; the menu's Privacy options call `googlefc.showRevocationMessage()` where it's required. Its script is pasted into `index.html` once turned on for the site (a placeholder comment marks where).
 - **Ads.txt:** `/ads.txt` is a resource of the web app, served from the root.
 - **Limit:** the banner is an HTML element above the canvas, so a Compose dialog or sheet opened over it isn't kept clear of it by the app. Checked by hand on staging before the site goes to production.
