@@ -85,6 +85,13 @@ import kotlin.math.roundToInt
 val StatsSecondaryText = DeepCarbon.copy(alpha = 0.62f)
 private val StatsCardShape = RoundedCornerShape(16.dp)
 
+/**
+ * A tappable [StatsCard]'s modifier. The ripple is clipped to the card's corners here: `clickable` on the
+ * card alone draws its ripple past the rounded corners, because the card's own clip comes after it.
+ */
+fun Modifier.statsCardClickable(enabled: Boolean = true, onClick: () -> Unit): Modifier =
+    clip(StatsCardShape).clickable(enabled = enabled, onClick = onClick)
+
 @Composable
 fun StatsCard(modifier: Modifier = Modifier, contentPadding: Dp = 14.dp, content: @Composable ColumnScope.() -> Unit) {
     Surface(

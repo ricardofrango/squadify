@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Squadcall</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link type="text/css" rel="stylesheet" href="styles.css">
+</head>
+<body style="text-align: center; align-content: center">
+    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 50 50" role="presentation">
+        <circle cx="25" cy="25" r="20" stroke="#ccc" stroke-width="4" fill="none"/>
+        <circle cx="25" cy="25" r="20" stroke="#333" stroke-width="4" fill="none" stroke-linecap="round"
+                stroke-dasharray="90 125">
+            <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="1s"
+                              repeatCount="indefinite"/>
+        </circle>
+    </svg>
+    <script type="application/javascript" src="config.js"></script>
+    <script type="application/javascript">
+        // Ads (TECHNICAL_DECISIONS, the coach web app). Compose draws the app into one canvas, so each banner is an
+        // AdSense element placed over the rectangle the app gives it (CoachAds.web.kt calls place/remove with that
+        // rectangle, in canvas pixels). Nothing loads unless config.js has the publisher id (AD_CLIENT_WEB).
+        (function () {
+            var cfg = window.SQUADCALL_CONFIG || {};
+            var placed = {};
+            if (cfg.adClient) {
+                var lib = document.createElement('script');
+                lib.async = true;
+                lib.crossOrigin = 'anonymous';
+                lib.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(cfg.adClient);
+                document.head.appendChild(lib);
+                window.adsbygoogle = window.adsbygoogle || [];
+            }
+
+            // The canvas's place in the page, and the device pixels per CSS pixel: the app measures in device pixels.
+            function place(key, x, y, width, height, slot) {
+                if (!cfg.adClient) return;
+                var canvas = document.querySelector('canvas');
+                var at = canvas ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
+                var ratio = window.devicePixelRatio || 1;
+                var el = placed[key];
+                if (!el) {
+                    el = document.createElement('div');
+                    el.style.position = 'absolute';
+                    el.style.overflow = 'hidden';
+                    el.style.zIndex = '1';
+                    el.innerHTML = '<ins class="adsbygoogle" style="display:block;width:100%;height:100%"></ins>';
+                    document.body.appendChild(el);
+                    var ins = el.firstChild;
+                    ins.setAttribute('data-ad-client', cfg.adClient);
+                    ins.setAttribute('data-ad-slot', slot);
+                    ins.setAttribute('data-ad-format', 'horizontal');
+                    ins.setAttribute('data-full-width-responsive', 'true');
+                    if (cfg.adTest) ins.setAttribute('data-adtest', 'on');
+                    placed[key] = el;
+                    (window.adsbygoogle = window.adsbygoogle || []).push({});
+                }
+                el.style.left = (at.left + window.scrollX + x / ratio) + 'px';
+                el.style.top = (at.top + window.scrollY + y / ratio) + 'px';
+                el.style.width = (width / ratio) + 'px';
+                el.style.height = (height / ratio) + 'px';
+                el.style.display = 'block';
+            }
+
+            function remove(key) {
+                var el = placed[key];
+                if (el) {
+                    el.remove();
+                    delete placed[key];
+                }
+            }
+
+            // The consent banner's revocation form (Google's "Privacy & messaging", EU and UK): the menu's Privacy
+            // options. Available only where the Google consent script has loaded and asks for it.
+            function privacyOptionsRequired() {
+                return typeof window.googlefc !== 'undefined' && typeof window.googlefc.showRevocationMessage === 'function';
+            }
+
+            function showPrivacyOptions() {
+                if (privacyOptionsRequired()) window.googlefc.showRevocationMessage();
+            }
+
+            window.squadcallAds = {
+                place: place,
+                remove: remove,
+                privacyOptionsRequired: privacyOptionsRequired,
+                showPrivacyOptions: showPrivacyOptions
+            };
+        })();
+    </script>
+    <!-- Google's consent banner ("Privacy & messaging", AdSense): paste the script AdSense gives for the site here
+         once it's turned on for the web app. It's what makes the consent form appear for EU and UK visitors. -->
+    <script type="application/javascript" src="coachWebApp.js"></script>
+</body>
+</html>

@@ -62,10 +62,14 @@ Each server reads its settings from environment variables (on Railway: the servi
 | `IMPORT_SOURCES_CROSS_ENVIRONMENT` | both | Of those, the ones in another environment (e.g. staging into production): platform admins only. |
 | `CLIENT_CACHE_SECONDS`, `CLIENT_MATCH_CACHE_SECONDS` | both | How long the apps keep a read, and a game's status and results (§83). 0, the default, turns it off. |
 | `MIN_ANDROID_BUILD`, `MIN_IOS_BUILD` | both | The oldest app build each platform may use; older builds get 426 and the update screen (§85). 0, the default, is none. For Android it is the CI run number of the Firebase workflow, which counts separately for each app. |
-| `PLANS_ENABLED` | coach | `true` turns plans and ads on. Off by default: every space is Pro (§84). |
+| `PLANS_ENABLED` | coach | `true` turns plans on: a space on the Free plan shows ads, a paid one doesn't. Off by default: every space is Pro and shows ads (§84). |
+| `AD_BANNER_UNIT_ID_WEB` | coach | The coach web app's banner, an AdSense slot id, served with the feature flags. Unset: no banner on the web (§93). |
+| `WEBAPP_BASE_URL` | coach | The coach web app's exact origin, the one the browser may call the API from (CORS). Locally every localhost origin is allowed too (§93). |
 | `PLATFORM_ADMIN_EMAILS` | coach | Accounts that are platform admins, comma-separated, besides any marked so in the database. |
 | `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `GOOGLE_PLAY_NOTIFICATIONS_TOKEN` | coach | Checking Google Play subscriptions (§72). Without the account, plans change by request or at once locally. |
 | `WEBAPP_BASE_URL` | clubs | The web client's origin, for CORS and the links in emails. |
+| `API_BASE_URL` | coach web | The coach web service's variable (Railway): the coach API address the page calls, e.g. `https://stg-coach-api.squadcallapp.com/v1`. Read at container start (§93). |
+| `AD_CLIENT_WEB`, `AD_TEST` | coach web | The web service's AdSense publisher id (`ca-pub-…`) and `true` for test ads. Both unset on staging, so no ad code loads; production sets the id and leaves `AD_TEST` unset (§93). |
 | `SEED_ADMIN_ENABLED`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | clubs | A platform-admin account created at startup. On by default for local development only, with labelled fallback credentials from the code. On a deployed server (`APP_ENV` `staging` or `production`) it is off unless `SEED_ADMIN_ENABLED=true`, and then the email and password are required. |
 
 ### Running tests

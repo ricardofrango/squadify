@@ -11,6 +11,7 @@ import com.sportssoftw.squadcall.coach.routes.spaceRoutes
 import com.sportssoftw.squadcall.coach.routes.storeRoutes
 import com.sportssoftw.squadcall.coach.routes.staffRoutes
 import com.sportssoftw.squadcall.coach.routes.structureRoutes
+import com.sportssoftw.squadcall.configureCors
 import com.sportssoftw.squadcall.installSquadcallApi
 import com.sportssoftw.squadcall.presentation.routes.accountRoutes
 import com.sportssoftw.squadcall.presentation.routes.fcmTokenRoutes
@@ -39,7 +40,7 @@ fun main() {
     embeddedServer(Netty, port = CoachConfig.port, host = "0.0.0.0", module = Application::module).start(wait = true)
 }
 
-/** The Squadcall for Coaches API (TECHNICAL_DECISIONS §72). Android and iOS only, so no CORS. */
+/** The Squadcall for Coaches API (TECHNICAL_DECISIONS §72). Android, iOS and the coach web app (CORS for its origin only). */
 fun Application.module() {
     // As on the clubs server, the module owns its connection pool and Koin container and closes them
     // when it stops.
@@ -56,6 +57,9 @@ fun Application.module() {
         }
     }
 
+    // Only the coach web app's browser calls need CORS; Android and iOS send no Origin header. Its origin is
+    // WEBAPP_BASE_URL, and locally every localhost origin (as the clubs server).
+    configureCors(CoachConfig.webAppBaseUrl, allowAnyLocalhost = !CoachConfig.deployed)
     installSquadcallApi(CoachTokens, realm = "squadcall-coach", minimums = AppMinimums(android = CoachConfig.minimumAndroidBuild, ios = CoachConfig.minimumIosBuild))
 
     routing {
@@ -75,7 +79,7 @@ fun Application.module() {
             gameRoutes(CoachTokens)
             trainingRoutes()
             ageGroupImportRoutes(ImportSources(CoachConfig.importSources, CoachConfig.crossEnvironmentImportSources, CoachConfig.platformAdminEmails), importEnabled = CoachConfig.featureAgeGroupImport)
-            featureFlagRoutes(FeatureFlags(ageGroupImport = CoachConfig.featureAgeGroupImport, cacheSeconds = CoachConfig.clientCacheSeconds, matchCacheSeconds = CoachConfig.clientMatchCacheSeconds, plansEnabled = CoachConfig.plansEnabled, adBannerUnitIdAndroid = CoachConfig.adBannerUnitIdAndroid), AppMinimums(android = CoachConfig.minimumAndroidBuild, ios = CoachConfig.minimumIosBuild))
+            featureFlagRoutes(FeatureFlags(ageGroupImport = CoachConfig.featureAgeGroupImport, cacheSeconds = CoachConfig.clientCacheSeconds, matchCacheSeconds = CoachConfig.clientMatchCacheSeconds, plansEnabled = CoachConfig.plansEnabled, adBannerUnitIdAndroid = CoachConfig.adBannerUnitIdAndroid, adBannerUnitIdWeb = CoachConfig.adBannerUnitIdWeb), AppMinimums(android = CoachConfig.minimumAndroidBuild, ios = CoachConfig.minimumIosBuild))
         }
     }
 }
