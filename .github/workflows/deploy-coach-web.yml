@@ -1,16 +1,18 @@
 name: Deploy coach web
 
 # The coach app in the browser (app/coachWebApp), built here and uploaded to its own Railway service, as the
-# clubs web app (deploy-web.yml, TECHNICAL_DECISIONS §13/§17). Staging only for now: production waits until the
-# site is approved for AdSense (TECHNICAL_DECISIONS, the coach web app).
+# clubs web app (deploy-web.yml, TECHNICAL_DECISIONS §13/§17).
 #
 # - Staging: on every push to develop that touches what the coach web client is built from.
-# - By hand: "Run workflow" (staging).
+# - Production: by hand only, "Run workflow" with environment = production (as deploy-web.yml). It deploys the
+#   production build, from whatever branch you pick.
 #
-# Needs RAILWAY_STAGING_TOKEN (the repo secret deploy-web.yml uses) and the repository variable
-# RAILWAY_COACH_WEB_SERVICE_STAGING (the coach web service's Railway ID). The service's environment needs
-# API_BASE_URL (https://stg-coach-api.squadcallapp.com/v1), AD_CLIENT_WEB and AD_TEST=true, and the staging coach
-# server needs WEBAPP_BASE_URL (https://stg-coach.squadcallapp.com) and AD_BANNER_UNIT_ID_WEB.
+# Staging needs RAILWAY_STAGING_TOKEN and the repository variable RAILWAY_COACH_WEB_SERVICE_STAGING (the staging
+# web service's Railway ID). Its environment needs API_BASE_URL (https://stg-coach-api.squadcallapp.com/v1) and no ad
+# settings; the staging coach server needs WEBAPP_BASE_URL (https://stg-coach.squadcallapp.com) and no unit id.
+# Production needs RAILWAY_TOKEN and RAILWAY_COACH_WEB_SERVICE_PRODUCTION, with API_BASE_URL
+# (https://coach-api.squadcallapp.com/v1); the production coach server needs WEBAPP_BASE_URL
+# (https://coach.squadcallapp.com). AdSense (AD_CLIENT_WEB, AD_BANNER_UNIT_ID_WEB) waits for the site's approval.
 
 on:
   push:
@@ -28,14 +30,20 @@ on:
       - "gradle.properties"
       - ".github/workflows/deploy-coach-web.yml"
   workflow_dispatch:
+    inputs:
+      environment:
+        description: "Railway environment to deploy to"
+        type: choice
+        options: [staging, production]
+        default: staging
 
-# A newer push replaces a staging deploy still building.
+# A newer push replaces a staging deploy still building; a production deploy is never cancelled.
 concurrency:
-  group: deploy-coach-web-staging
-  cancel-in-progress: true
+  group: deploy-coach-web-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: ${{ (inputs.environment || 'staging') == 'staging' }}
 
 env:
-  SQUADCALL_ENV: staging
+  SQUADCALL_ENV: ${{ inputs.environment || 'staging' }}
 
 jobs:
   build:
@@ -92,8 +100,8 @@ jobs:
     timeout-minutes: 20
     container: ghcr.io/railwayapp/cli:latest
     env:
-      RAILWAY_TOKEN: ${{ secrets.RAILWAY_STAGING_TOKEN }}
-      RAILWAY_COACH_WEB_SERVICE: ${{ vars.RAILWAY_COACH_WEB_SERVICE_STAGING }}
+      RAILWAY_TOKEN: ${{ (inputs.environment || 'staging') == 'production' && secrets.RAILWAY_TOKEN || secrets.RAILWAY_STAGING_TOKEN }}
+      RAILWAY_COACH_WEB_SERVICE: ${{ (inputs.environment || 'staging') == 'production' && vars.RAILWAY_COACH_WEB_SERVICE_PRODUCTION || vars.RAILWAY_COACH_WEB_SERVICE_STAGING }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -102,11 +110,11 @@ jobs:
       - name: Check the token and service
         run: |
           if [ -z "$RAILWAY_TOKEN" ]; then
-            echo "::error::The Railway token for staging isn't set (RAILWAY_STAGING_TOKEN)"
+            echo "::error::The Railway token for $SQUADCALL_ENV isn't set (RAILWAY_STAGING_TOKEN / RAILWAY_TOKEN)"
             exit 1
           fi
           if [ -z "$RAILWAY_COACH_WEB_SERVICE" ]; then
-            echo "::error::The coach web service's Railway ID isn't set (variable RAILWAY_COACH_WEB_SERVICE_STAGING)"
+            echo "::error::The coach web service's Railway ID for $SQUADCALL_ENV isn't set (variable RAILWAY_COACH_WEB_SERVICE_STAGING / RAILWAY_COACH_WEB_SERVICE_PRODUCTION)"
             exit 1
           fi
       - run: railway up web-deploy --path-as-root --service "$RAILWAY_COACH_WEB_SERVICE" --ci
