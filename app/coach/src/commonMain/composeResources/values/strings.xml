@@ -142,13 +142,6 @@
     <string name="space_settings_age_groups">This space's age groups</string>
     <string name="space_settings_import">Import from the clubs app</string>
     <string name="space_details_owned_by">by %1$s</string>
-    <string name="space_details_born">Born in %1$s</string>
-    <plurals name="space_details_teams">
-        <item quantity="one">%1$d team · %2$s</item>
-        <item quantity="other">%1$d teams · %2$s</item>
-    </plurals>
-    <string name="space_details_no_teams">No teams yet</string>
-    <string name="space_details_next_game">Next game · %1$s · vs %2$s</string>
     <string name="space_details_new_opponent">New opponent</string>
     <string name="space_details_empty_title">No age groups yet</string>
     <string name="msg_space_details_failed">Couldn't load this space.</string>
@@ -237,7 +230,6 @@
     <string name="wizard_problem_crest_too_big">That image is too big (5 MB at most).</string>
     <string name="wizard_problem_failed">Couldn't create the age groups. Try again.</string>
     <string name="msg_wizard_failed_to_load">Couldn't load your space.</string>
-    <string name="space_details_new">New</string>
     <string name="home_created">%1$s and %2$s created</string>
     <string name="home_created_no_crest">%1$s and %2$s created, but the crest wasn't saved on all of them</string>
     <string name="space_details_import_training_skipped">Imported. Training isn't on this space's plan, so the training wasn't imported.</string>

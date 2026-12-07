@@ -224,13 +224,17 @@ data class SpaceDetails(
     val showsAds: Boolean = false
 )
 
-/** An age group on the space's details: its teams' names, its next game, and whether the plan locks it. */
+/**
+ * An age group on the space's details: its teams' names, its next game, whether the plan locks it, and
+ * how many of its open items (the age group Home's, `GetAgeGroupOpenItemsUseCase`) the coach can act on.
+ */
 @Serializable
 data class SpaceAgeGroup(
     val ageGroup: AgeGroup,
     val teams: List<String>,
     val nextMatch: SpaceNextMatch? = null,
-    val locked: Boolean = false
+    val locked: Boolean = false,
+    val openItems: Int = 0
 )
 
 /**

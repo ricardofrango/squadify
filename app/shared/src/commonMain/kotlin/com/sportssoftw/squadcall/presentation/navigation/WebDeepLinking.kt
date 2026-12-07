@@ -5,7 +5,7 @@ package com.sportssoftw.squadcall.presentation.navigation
  * own address ([toRoute], after a `#`), and the browser's Back and Forward move through the app instead
  * of leaving it. A no-op on every other platform, which has no address bar or history to sync.
  */
-expect suspend fun AppNavigator.bindToBrowserHistoryIfWeb()
+expect suspend fun AppNavigator.bindToBrowserHistoryIfWeb(accepts: (Screen) -> Boolean = { true })
 
 /**
  * The route the app was opened with, if any: the URL's `#...` fragment, still URI-encoded (as

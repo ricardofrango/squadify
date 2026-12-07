@@ -18,6 +18,8 @@ data class FeatureFlags(
     val plansEnabled: Boolean = false,
     /** The coach app's Free-plan banner ad unit on Android (AD_BANNER_UNIT_ID_ANDROID), so it changes without a release. Null: the app's build value. The AdMob app id stays in the APK. */
     val adBannerUnitIdAndroid: String? = null,
+    /** The coach web app's Free-plan banner, an AdSense slot id (AD_BANNER_UNIT_ID_WEB; the publisher id is the web app's config). Null: no banner. */
+    val adBannerUnitIdWeb: String? = null,
     /** Whether the asking app's build is below its platform's minimum (MIN_ANDROID_BUILD, MIN_IOS_BUILD; §85): it must update. */
     val updateRequired: Boolean = false
 )

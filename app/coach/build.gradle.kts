@@ -1,9 +1,11 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Squadcall for Coaches (TECHNICAL_DECISIONS §72): the coach app on top of :app:shared. Its own top-level
 // navigation (CoachNavigation), Koin assembly (initCoachKoin), strings, and the screens only the coach
-// app has: the space's first setup and its home. Android and iOS only; the Android app is
-// :app:coachAndroidApp, the iOS app app/coachIosApp.
+// app has: the space's first setup and its home. Android, iOS and the browser (js and wasmJs, webMain: the
+// web actuals of the platform pieces); the Android app is :app:coachAndroidApp, the iOS app app/coachIosApp,
+// the web app :app:coachWebApp.
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
@@ -22,6 +24,15 @@ kotlin {
             baseName = "Coach"
             isStatic = true
         }
+    }
+
+    js {
+        browser()
+    }
+
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser()
     }
 
     android {

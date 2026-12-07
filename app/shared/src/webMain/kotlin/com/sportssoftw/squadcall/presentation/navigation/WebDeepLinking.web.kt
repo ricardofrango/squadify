@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 // doesn't have yet), for the app's own back stack. Each browser history entry holds the whole back
 // stack as its state, one route per line, so Back and Forward restore exactly what was showing.
 
-actual suspend fun AppNavigator.bindToBrowserHistoryIfWeb() {
+actual suspend fun AppNavigator.bindToBrowserHistoryIfWeb(accepts: (Screen) -> Boolean) {
     val window = browserWindow()
     val appAddress = window.location.origin + window.location.pathname
     coroutineScope {
@@ -20,10 +20,11 @@ actual suspend fun AppNavigator.bindToBrowserHistoryIfWeb() {
                 val state = event.state
                 if (state == null) {
                     // An address typed or pasted while the app is open: open that screen on top.
-                    screenFromRoute(window.location.hash)?.let { navigate(it) }
+                    screenFromRoute(window.location.hash)?.takeIf(accepts)?.let { navigate(it) }
                     return@collect
                 }
-                val screens = state.lines().mapNotNull(::screenFromRoute)
+                // Only the screens this app has (an address from another app's history is skipped).
+                val screens = state.lines().mapNotNull(::screenFromRoute).filter(accepts)
                 restoreBackStack(screens)
             }
         }

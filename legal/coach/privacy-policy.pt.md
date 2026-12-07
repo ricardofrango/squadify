@@ -62,7 +62,9 @@ que registaste. Usamo-lo só para corrigir a app.
 ### 2.7 Anúncios (só no plano Free)
 
 No plano Free a app mostra um banner de anúncios em alguns ecrãs (nunca durante um jogo ao vivo), através do
-**Google AdMob**. Para mostrar anúncios, o Google AdMob recolhe o **ID de publicidade** do teu dispositivo, a
+**Google AdMob**. Na app web (no navegador), os anúncios vêm do **Google AdSense**, que usa cookies e recolhe os
+mesmos tipos de dados. No Espaço Económico Europeu e no Reino Unido, o banner de consentimento da Google pergunta
+primeiro; podes mudar a tua escolha em **Opções de privacidade**, no menu da app. Para mostrar anúncios, o Google AdMob recolhe o **ID de publicidade** do teu dispositivo, a
 tua **localização aproximada** (a partir do endereço IP) e a forma como interages com os anúncios.
 
 - No **Espaço Económico Europeu, no Reino Unido e na Suíça**, a app pede primeiro o teu consentimento (o

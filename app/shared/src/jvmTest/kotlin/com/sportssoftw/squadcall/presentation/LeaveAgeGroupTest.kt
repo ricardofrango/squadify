@@ -9,6 +9,7 @@ import com.sportssoftw.squadcall.domain.repository.TrainingPlanRepository
 import com.sportssoftw.squadcall.domain.repository.TrainingSessionRepository
 import com.sportssoftw.squadcall.domain.repository.UiPreferencesRepository
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupDetailsUseCase
+import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupHomeUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupSeasonRecordUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetFullStatsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetTrainingPlansUseCase
@@ -70,6 +71,7 @@ class LeaveAgeGroupTest {
             // The coach server's answer to a wrong current password (CurrentPasswordGuard).
             if (currentPassword != "right") throw ApiException(400, "AUTH_003", "Wrong password")
         }
+        override suspend fun getAgeGroupHome(ageGroupId: String) = com.sportssoftw.squadcall.model.AgeGroupHome(emptyList())
         override suspend fun getAgeGroups(clubId: String): List<AgeGroup> = emptyList()
         override suspend fun getAgeGroupSeasonRecord(ageGroupId: String): AgeGroupSeasonRecord = error("not used")
         override suspend fun getAgeGroupFullStats(ageGroupId: String): FullStatsData = error("not used")
@@ -94,6 +96,7 @@ class LeaveAgeGroupTest {
 
     private fun viewModel(repo: AgeGroupRepository) = AgeGroupDetailsViewModel(
         GetAgeGroupDetailsUseCase(repo),
+        GetAgeGroupHomeUseCase(repo),
         GetAgeGroupSeasonRecordUseCase(repo),
         GetTrainingPlansUseCase(unused<TrainingPlanRepository>()),
         GetTrainingSessionsUseCase(unused<TrainingSessionRepository>()),

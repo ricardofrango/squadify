@@ -1720,4 +1720,18 @@
     <string name="label_half_length_min">Duração da parte (min)</string>
     <string name="label_game_length_min">Duração do jogo (min)</string>
     <string name="hint_half_length_locked">O jogo já começou: não pode ser alterada.</string>
+    <!-- The age group Home tab's open items and the age groups lists' count of them. -->
+    <string name="label_open_items">Por resolver</string>
+    <string name="msg_nothing_open">Nada por resolver</string>
+    <string name="msg_nothing_open_body">Quando houver alguma coisa, aparece aqui.</string>
+    <string name="label_open_items_count">%1$d por resolver</string>
+    <string name="cd_open_team">Abrir %1$s</string>
+    <!-- An age group's card in the age groups lists (both apps). -->
+    <string name="ag_card_born">Nascidos em %1$s</string>
+    <string name="ag_card_no_teams">Ainda sem equipas</string>
+    <string name="ag_card_next_game">Próximo jogo · %1$s · vs %2$s</string>
+    <plurals name="ag_card_teams">
+        <item quantity="one">%1$d equipa · %2$s</item>
+        <item quantity="other">%1$d equipas · %2$s</item>
+    </plurals>
 </resources>

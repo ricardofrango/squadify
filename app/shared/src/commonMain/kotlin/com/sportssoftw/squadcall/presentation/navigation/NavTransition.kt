@@ -35,6 +35,9 @@ class ScreenRegistry @PublishedApi internal constructor() {
         contents[T::class] = content
     }
 
+    /** Whether this registry has content for [screen]'s type (a link to any other screen is not opened). */
+    fun handles(screen: Screen): Boolean = screen::class in contents
+
     /** The NavEntry for [entry]: its own content key (its id) and [LocalNavTransitionSettled]. */
     fun entryFor(entry: AppBackStackEntry): NavEntry<AppBackStackEntry> {
         val content = contents[entry.screen::class] ?: error("No screen registered for ${entry.screen::class.simpleName}")

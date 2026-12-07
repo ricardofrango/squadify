@@ -67,6 +67,10 @@ AdMob**. To show ads, Google AdMob collects your device's **advertising ID**, yo
   (Google's consent form). Without your consent, only non-personalised ads are shown. You can change your
   choice at any time in the app's menu, **Privacy options**.
 - Ads are limited to content suitable for a general audience.
+- In the **web app** (in a browser), ads come from **Google AdSense** instead. AdSense sets cookies and collects
+  the same kinds of data (a cookie identifier, approximate location, how you interact with the ads). In the
+  European Economic Area and the UK, Google's consent banner asks you first; you can change your choice in the
+  app's menu, **Privacy options**.
 - You can reset or delete your advertising ID in your device's settings (Settings → Privacy → Ads).
 - Paid plans have no ads.
 

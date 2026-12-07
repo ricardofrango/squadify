@@ -202,6 +202,7 @@ val domainModule = module {
     factory { GetSeasonsUseCase(get()) }
     factory { GetAgeGroupsUseCase(get()) }
     factory { GetAgeGroupDetailsUseCase(get()) }
+    factory { GetAgeGroupHomeUseCase(get()) }
     factory { GetAgeGroupSeasonRecordUseCase(get()) }
     factory { GetFullStatsUseCase(get(), get()) }
     factory { CreateSeasonUseCase(get()) }

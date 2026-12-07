@@ -7,6 +7,7 @@ import com.sportssoftw.squadcall.domain.usecase.RemovePlayerFromAgeGroupUseCase
 import com.sportssoftw.squadcall.domain.usecase.AddStaffToAgeGroupUseCase
 import com.sportssoftw.squadcall.domain.usecase.CreateAgeGroupsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupDetailsUseCase
+import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupOpenItemsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupStaffUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetEligiblePlayersForAgeGroupUseCase
@@ -42,6 +43,7 @@ fun Route.ageGroupRoutes() {
     val removeStaffFromAgeGroupUseCase by inject<RemoveStaffFromAgeGroupUseCase>()
     val getAgeGroupStaffUseCase by inject<GetAgeGroupStaffUseCase>()
     val getAgeGroupDetailsUseCase by inject<GetAgeGroupDetailsUseCase>()
+    val getAgeGroupOpenItemsUseCase by inject<GetAgeGroupOpenItemsUseCase>()
     val deleteAgeGroupUseCase by inject<DeleteAgeGroupUseCase>()
 
     authenticate("auth-jwt") {
@@ -100,6 +102,15 @@ fun Route.ageGroupRoutes() {
                 val currentUserId =
                     call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
                 call.respond(getAgeGroupDetailsUseCase(currentUserId, ageGroupId))
+            }
+
+            // The age group Home tab's open items, for what the caller may act on.
+            get("/{ageGroupId}/home") {
+                val ageGroupId = call.parameters["ageGroupId"]
+                    ?: return@get call.respond(HttpStatusCode.BadRequest)
+                val currentUserId =
+                    call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
+                call.respond(getAgeGroupOpenItemsUseCase(currentUserId, ageGroupId))
             }
 
             route("/{ageGroupId}/players") {

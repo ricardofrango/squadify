@@ -4,6 +4,7 @@ import com.sportssoftw.squadcall.domain.repository.AgeGroupImportRepository
 import com.sportssoftw.squadcall.domain.repository.FeatureFlagsRepository
 import com.sportssoftw.squadcall.data.remote.FeatureFlagsRepositoryImpl
 import com.sportssoftw.squadcall.domain.config.FeatureFlagsStore
+import com.sportssoftw.squadcall.model.FeatureFlags
 import com.sportssoftw.squadcall.data.remote.AgeGroupImportRepositoryImpl
 import com.sportssoftw.squadcall.coach.domain.CoachAds
 import com.sportssoftw.squadcall.coach.data.AccountDeletionRepositoryImpl
@@ -45,8 +46,11 @@ import org.koin.compose.viewmodel.dsl.viewModelOf
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
 
-/** The coach app's own pieces: the spaces, the home, joining with a code, invites, and where sign-in leads. */
-val coachModule = module {
+/**
+ * The coach app's own pieces: the spaces, the home, joining with a code, invites, and where sign-in leads.
+ * [bannerUnitIdOf]: the Free plan's banner unit from the feature flags, per platform (Android's, the web's).
+ */
+fun coachModule(bannerUnitIdOf: (FeatureFlags) -> String? = { it.adBannerUnitIdAndroid }) = module {
     single<SpaceRepository> { SpaceRepositoryImpl(get(), get()) }
     single<AgeGroupImportRepository> { AgeGroupImportRepositoryImpl(get(), get()) }
     single<FeatureFlagsRepository> { FeatureFlagsRepositoryImpl(get(), get()) }
@@ -56,7 +60,7 @@ val coachModule = module {
     factory { GetAccountDeletionSummaryUseCase(get()) }
     factory { DeleteAccountUseCase(get()) }
     single { OwnSpacePlan() }
-    single { CoachAds(remoteBannerUnitId = { get<FeatureFlagsStore>().flags.value.adBannerUnitIdAndroid }) }
+    single { CoachAds(remoteBannerUnitId = { bannerUnitIdOf(get<FeatureFlagsStore>().flags.value) }) }
     factory { GetSpacesUseCase(get(), get(), get(), get(), plansEnabled = { get<FeatureFlagsStore>().flags.value.plansEnabled }) }
     factory { DeleteSpaceUseCase(get()) }
     factory { GetSpaceDetailsUseCase(get()) }
@@ -92,5 +96,6 @@ val coachModule = module {
 fun initCoachKoin(
     appConfig: AppConfig,
     pushTokenProvider: PushTokenProvider = NoOpPushTokenProvider,
+    bannerUnitIdOf: (FeatureFlags) -> String? = { it.adBannerUnitIdAndroid },
     appDeclaration: KoinAppDeclaration = {}
-) = startSquadcallKoin(appConfig, pushTokenProvider, listOf(coachModule), appDeclaration)
+) = startSquadcallKoin(appConfig, pushTokenProvider, listOf(coachModule(bannerUnitIdOf)), appDeclaration)

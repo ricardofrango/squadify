@@ -1529,7 +1529,8 @@ enum class ClubHomeAlertType {
 data class ClubHomeAlert(
     val type: ClubHomeAlertType,
     val count: Int,
-    // AGE_GROUP_NEEDS_COACH and the *_PLAN_MISSING alerts:
+    // AGE_GROUP_NEEDS_COACH, the *_PLAN_MISSING alerts and TRAINING_RATINGS_PENDING; MATCH_REPORT_PENDING and
+    // MATCH_NOT_PLAYED too, their team's (CALLUPS_UNSENT has one per match, in [matches]).
     val ageGroupId: String? = null,
     val ageGroupName: String? = null,
     // CALLUPS_UNSENT: the day those matches fall on. MATCH_REPORT_PENDING: the day the match was played.
@@ -1552,7 +1553,9 @@ data class ClubHomeAlert(
 data class ClubHomeAlertMatch(
     val matchId: String,
     val teamName: String,
-    val opponentName: String
+    val opponentName: String,
+    // Its team's age group: the clubs app's age groups list counts the club Home's items per age group.
+    val ageGroupId: String? = null
 )
 
 /**
@@ -1570,8 +1573,18 @@ data class ClubHome(
     val coachCount: Int,
     val matchesThisWeek: Int,
     val nextUp: List<ClubHomeNextUp>,
-    val alerts: List<ClubHomeAlert>
+    val alerts: List<ClubHomeAlert>,
+    // Each season team's last results (up to FORM_LENGTH finished games, newest first), by team id: the
+    // squares on the clubs app's Teams tab. A team with none isn't in it.
+    val recentResults: Map<String, List<TeamSeasonMatch>> = emptyMap()
 )
+
+/**
+ * The open items of one age group (`GET /age-groups/{id}/home`), for its Home tab: the same rows as the
+ * club Home's [ClubHome.alerts], scoped to that age group and to what the caller may act on.
+ */
+@Serializable
+data class AgeGroupHome(val alerts: List<ClubHomeAlert>)
 
 // ---- Club members (Club settings → Members, Member details: designs 34, 35) ----
 

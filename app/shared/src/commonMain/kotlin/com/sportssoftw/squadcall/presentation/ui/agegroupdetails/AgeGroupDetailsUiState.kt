@@ -3,6 +3,7 @@ package com.sportssoftw.squadcall.presentation.ui.agegroupdetails
 import com.sportssoftw.squadcall.domain.config.AppFeatures
 import com.sportssoftw.squadcall.model.AgeGroupDetails
 import com.sportssoftw.squadcall.model.AgeGroupSeasonRecord
+import com.sportssoftw.squadcall.model.ClubHomeAlert
 import com.sportssoftw.squadcall.model.StatsFilter
 import com.sportssoftw.squadcall.model.TrainingPlans
 import com.sportssoftw.squadcall.model.TrainingSessions
@@ -51,8 +52,18 @@ sealed class PlayerRemovalResult {
     data class Failed(val message: String) : PlayerRemovalResult()
 }
 
-/** Age Group Details' tabs (design 33, Training from design 40). It always opens on Stats. */
-enum class AgeGroupTab { STATS, TEAMS, MATCHES, TRAINING, MEMBERS }
+/**
+ * Age Group Details' tabs (design 33, Training from design 40). It always opens on Home: the teams and
+ * what's still open there (it replaced the Teams tab).
+ */
+enum class AgeGroupTab { HOME, STATS, MATCHES, TRAINING, MEMBERS }
+
+/** The Home tab's open items; loads on its own, so a failure only hides that card. */
+sealed class AgeGroupOpenItemsUiState {
+    data object Loading : AgeGroupOpenItemsUiState()
+    data object Error : AgeGroupOpenItemsUiState()
+    data class Loaded(val items: List<ClubHomeAlert>) : AgeGroupOpenItemsUiState()
+}
 
 /**
  * The Training tab's plans (design 40a). [Hidden] when the viewer can't read them (players and

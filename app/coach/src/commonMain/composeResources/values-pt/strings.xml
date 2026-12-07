@@ -142,13 +142,6 @@
     <string name="space_settings_age_groups">Escalões deste espaço</string>
     <string name="space_settings_import">Importar da app de clubes</string>
     <string name="space_details_owned_by">de %1$s</string>
-    <string name="space_details_born">Nascidos em %1$s</string>
-    <plurals name="space_details_teams">
-        <item quantity="one">%1$d equipa · %2$s</item>
-        <item quantity="other">%1$d equipas · %2$s</item>
-    </plurals>
-    <string name="space_details_no_teams">Ainda sem equipas</string>
-    <string name="space_details_next_game">Próximo jogo · %1$s · vs %2$s</string>
     <string name="space_details_new_opponent">Novo adversário</string>
     <string name="space_details_empty_title">Ainda não há escalões</string>
     <string name="msg_space_details_failed">Não foi possível carregar este espaço.</string>
@@ -237,7 +230,6 @@
     <string name="wizard_problem_crest_too_big">Essa imagem é demasiado grande (5 MB no máximo).</string>
     <string name="wizard_problem_failed">Não foi possível criar os escalões. Tenta outra vez.</string>
     <string name="msg_wizard_failed_to_load">Não foi possível carregar o teu espaço.</string>
-    <string name="space_details_new">Novo</string>
     <string name="home_created">%1$s e %2$s criados</string>
     <string name="home_created_no_crest">%1$s e %2$s criados, mas o emblema não ficou em todos</string>
     <string name="space_details_import_training_skipped">Importado. O treino não está no plano deste espaço, por isso o treino não foi importado.</string>
