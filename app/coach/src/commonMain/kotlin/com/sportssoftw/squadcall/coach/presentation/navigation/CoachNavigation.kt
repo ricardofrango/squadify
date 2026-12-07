@@ -42,6 +42,9 @@ import com.sportssoftw.squadcall.presentation.ui.components.LocalSeePlans
 import com.sportssoftw.squadcall.coach.presentation.ui.agegroups.AddAgeGroupsScreen
 import com.sportssoftw.squadcall.domain.service.SessionEventBus
 import com.sportssoftw.squadcall.presentation.navigation.AppNavigator
+import com.sportssoftw.squadcall.presentation.navigation.bindToBrowserHistoryIfWeb
+import com.sportssoftw.squadcall.presentation.navigation.initialDeepLinkRouteOrNull
+import com.sportssoftw.squadcall.presentation.navigation.screenFromRoute
 import com.sportssoftw.squadcall.presentation.navigation.KEY_CLUB_STRUCTURE_CHANGED
 import com.sportssoftw.squadcall.presentation.navigation.KEY_PASSWORD_RESET_EMAIL
 import com.sportssoftw.squadcall.presentation.navigation.accountScreens
@@ -79,6 +82,14 @@ private const val KEY_CREST_SAVED = "crestSaved"
  */
 @Composable
 fun CoachNavigation(navigator: AppNavigator = rememberAppNavigator()) {
+    // On web, the address the app was opened with (read once, before the history is bound below), and the
+    // browser history bound to the back stack, so the address follows the screens and Back stays in the app.
+    val deepLinkRoute = remember { initialDeepLinkRouteOrNull() }
+    val registry = remember(navigator, deepLinkRoute) { coachScreens(navigator, deepLinkRoute) }
+    LaunchedEffect(navigator, registry) {
+        navigator.bindToBrowserHistoryIfWeb(accepts = registry::handles)
+    }
+
     // The authenticated client gave up on a request after its own refresh-and-retry: the session is
     // over, from wherever the user is.
     val sessionEventBus = koinInject<SessionEventBus>()
@@ -167,23 +178,34 @@ fun CoachNavigation(navigator: AppNavigator = rememberAppNavigator()) {
             transitionSpec = { if (initialState.entries.lastOrNull()?.metadata?.containsKey(SPLASH_ENTRY) == true) fade else push },
             popTransitionSpec = { pop },
             predictivePopTransitionSpec = { pop },
-            entryProvider = remember(navigator) { coachScreens(navigator) }::entryFor
+            entryProvider = registry::entryFor
         )
     }
 }
 
 /** Every coach screen's content, and where each one navigates to. */
-private fun coachScreens(navigator: AppNavigator): ScreenRegistry = screens {
+private fun coachScreens(navigator: AppNavigator, deepLinkRoute: String?): ScreenRegistry = screens {
     // Each home is the root of the back stack: back from it leaves the app.
     fun openAsRoot(screen: Screen) = navigator.navigate(screen) { popUpToRoot() }
 
+    // A shared web link opens its screen over the coach's home, so Back from it goes home. A link to Home, or
+    // to a screen this app doesn't have, opens Home.
+    fun openDeepLink(route: String) {
+        val screen = screenFromRoute(route)
+        if (screen == null || screen == Screen.CoachHome || !handles(screen)) {
+            openAsRoot(Screen.CoachHome)
+        } else {
+            navigator.openBackStack(listOf(Screen.CoachHome, screen))
+        }
+    }
+
     screen<Screen.Splash> {
         SplashScreen(
-            // No web app, so no shared links. A tapped notification's back stack comes from CoachSignedInHome.
-            deepLinkRoute = null,
+            // A web link (web only). A tapped notification's back stack comes from CoachSignedInHome.
+            deepLinkRoute = deepLinkRoute,
             onNavigateToLogin = { openAsRoot(Screen.Login) },
             onNavigateToHome = ::openAsRoot,
-            onNavigateToDeepLink = { openAsRoot(Screen.CoachHome) },
+            onNavigateToDeepLink = ::openDeepLink,
             onNavigateToBackStack = { navigator.openBackStack(it) }
         )
     }
