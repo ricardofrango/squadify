@@ -3965,6 +3965,8 @@ Everything else is shared with the clubs web app (fetch, localStorage tokens, hi
 
 **How Railway bills** (docs.railway.com/reference/pricing, /pricing/understanding-your-bill). Memory costs about $10 per GB-month and CPU about $20 per vCPU-month, billed for the time a service runs, idle or not. Egress costs $0.05 per GB. Object storage costs $0.015 per GB-month with free egress. A Hobby plan includes $5 of usage, which is subtracted from the bill. Serverless (App Sleeping) puts a service to sleep after 5–10 minutes with no outbound traffic. An open database pool or a WebSocket ping counts as traffic and keeps it awake, and the first request after sleeping may return 502.
 
+**Baseline before phase 1** (Railway, workspace Usage, period Nov 16 to Dec 16, read 2026-12-08, still running). Hobby plan, $5 included. Total current usage $10.13, estimated bill $14.72. Project Squadify: current cost $9.36. Its graphs: CPU about 0.1 vCPU, flat; RAM mostly about 2 GB with spikes to 4.14 GB; network egress rising to about 1 GB; volume about 0.5 to 1 GB. RAM is the largest cost. The project FireBook ($0.71) is not part of Squadcall and isn't counted here. The per-service split isn't on this page; it comes from each service's Metrics tab.
+
 **What was done (phase 1, no API change).**
 - **Logging at INFO.** The root logger was at TRACE, which logged every SQL statement. Exposed is at WARN (`EXPOSED_LOG_LEVEL`); `LOG_LEVEL` turns the root level back up on one service.
 - **Errors are logged once.** Expected answers (403 for a plan, 404, a refused value) are not logged; only 5xx responses log their stack trace. Before, each one printed a stack trace.
