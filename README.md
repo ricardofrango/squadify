@@ -61,6 +61,9 @@ Each server reads its settings from environment variables (on Railway: the servi
 | `IMPORT_SOURCES` | both | The other server's address (origin only, no `/v1`, no port on `https`) that an age group may be imported from. Comma-separated. |
 | `IMPORT_SOURCES_CROSS_ENVIRONMENT` | both | Of those, the ones in another environment (e.g. staging into production): platform admins only. |
 | `CLIENT_CACHE_SECONDS`, `CLIENT_MATCH_CACHE_SECONDS` | both | How long the apps keep a read, and a game's status and results (§83). 0, the default, turns it off. |
+| `JAVA_OPTS` | both | JVM memory options in the Dockerfile (`-Xmx384m`, serial GC). Set it on a Railway service to change them (§94). |
+| `DB_POOL_SIZE`, `DB_MIN_IDLE` | both | Database connections: the most at once (5 deployed, 3 locally) and how many stay open while idle. Staging sets `DB_MIN_IDLE=0` so it can sleep (§94). |
+| `LOG_LEVEL`, `EXPOSED_LOG_LEVEL` | both | Log level, INFO by default; `EXPOSED_LOG_LEVEL=DEBUG` shows every SQL statement again (§94). |
 | `MIN_ANDROID_BUILD`, `MIN_IOS_BUILD` | both | The oldest app build each platform may use; older builds get 426 and the update screen (§85). 0, the default, is none. For Android it is the CI run number of the Firebase workflow, which counts separately for each app. |
 | `PLANS_ENABLED` | coach | `true` turns plans on: a space on the Free plan shows ads, a paid one doesn't. Off by default: every space is Pro and shows ads (§84). |
 | `AD_BANNER_UNIT_ID_WEB` | coach | The coach web app's banner, an AdSense slot id, served with the feature flags. Unset: no banner on the web (§93). |

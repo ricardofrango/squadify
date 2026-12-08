@@ -1,6 +1,7 @@
 package com.sportssoftw.squadcall.coach.data
 
 import com.sportssoftw.squadcall.coach.config.CoachConfig
+import com.sportssoftw.squadcall.data.database.PoolSettings
 import com.sportssoftw.squadcall.domain.service.TransactionManager
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -27,7 +28,10 @@ object CoachDatabase : TransactionManager {
                 jdbcUrl = "$server/${CoachConfig.databaseName}"
                 username = CoachConfig.databaseUser
                 password = CoachConfig.databasePassword
-                maximumPoolSize = if (CoachConfig.deployed) 10 else 3
+                val pool = PoolSettings.from(CoachConfig.deployed)
+                maximumPoolSize = pool.maxSize
+                minimumIdle = pool.minIdle
+                idleTimeout = pool.idleTimeoutMs
                 isAutoCommit = false
                 transactionIsolation = "TRANSACTION_REPEATABLE_READ"
                 validate()

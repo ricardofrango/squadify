@@ -21,6 +21,8 @@ dependencies {
     implementation(libs.ktor.server.serialization.kotlinx.json)
     implementation(libs.ktor.server.status.pages)
     implementation(libs.ktor.server.cors)
+    // gzip for JSON responses (TECHNICAL_DECISIONS §94).
+    implementation(libs.ktor.server.compression)
     // The shared game routes take their use cases from each server's Koin container.
     implementation(libs.koin.ktor)
     // ResendSender calls Resend's API.

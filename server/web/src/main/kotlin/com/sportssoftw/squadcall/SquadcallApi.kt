@@ -14,6 +14,7 @@ import com.sportssoftw.squadcall.exception.WrongPasswordException
 import com.sportssoftw.squadcall.model.ErrorResponse
 import com.sportssoftw.squadcall.model.SERVER_TIME_HEADER
 import com.sportssoftw.squadcall.security.JwtTokens
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -22,10 +23,15 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
+import io.ktor.server.application.log
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.compression.Compression
+import io.ktor.server.plugins.compression.excludeContentType
+import io.ktor.server.plugins.compression.gzip
+import io.ktor.server.plugins.compression.minimumSize
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.statuspages.StatusPages
@@ -48,6 +54,7 @@ import kotlin.time.Duration.Companion.seconds
  */
 fun Application.installSquadcallApi(tokens: JwtTokens, realm: String, minimums: AppMinimums = AppMinimums()) {
     configureServerTime()
+    configureCompression()
     install(AppVersionGate) { this.minimums = minimums }
 
     install(Authentication) {
@@ -70,7 +77,8 @@ fun Application.installSquadcallApi(tokens: JwtTokens, realm: String, minimums: 
     install(ContentNegotiation) {
         json(
             Json {
-                prettyPrint = true
+                // Compact: indentation only made every response bigger (TECHNICAL_DECISIONS §94).
+                prettyPrint = false
                 isLenient = true
                 ignoreUnknownKeys = true
             }
@@ -91,8 +99,9 @@ fun Application.installSquadcallApi(tokens: JwtTokens, realm: String, minimums: 
     }
 
     install(StatusPages) {
+        // Expected answers (403 for a plan, 404, a refused value...) are part of normal use and aren't logged;
+        // only real failures are, with their stack trace (TECHNICAL_DECISIONS §94).
         exception<SquadcallException> { call, cause ->
-            cause.printStackTrace()
             val status = when (cause) {
                 is UnauthorizedException -> HttpStatusCode.Unauthorized
                 is ForbiddenException -> HttpStatusCode.Forbidden
@@ -106,28 +115,39 @@ fun Application.installSquadcallApi(tokens: JwtTokens, realm: String, minimums: 
                 is DatabaseException -> HttpStatusCode.InternalServerError
                 else -> HttpStatusCode.BadRequest
             }
+            if (status == HttpStatusCode.InternalServerError) call.application.log.error("Request failed", cause)
             call.respond(status, ErrorResponse(cause.message, cause.code, (cause as? ConflictException)?.rows))
         }
-        exception<BadRequestException> { call, cause ->
-            cause.printStackTrace()
+        exception<BadRequestException> { call, _ ->
             call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid request body or parameters", "VAL_000"))
         }
-        exception<ContentTransformationException> { call, cause ->
-            cause.printStackTrace()
+        exception<ContentTransformationException> { call, _ ->
             call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid request body content", "VAL_000"))
         }
-        exception<SerializationException> { call, cause ->
-            cause.printStackTrace()
+        exception<SerializationException> { call, _ ->
             call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid field values in request body", "VAL_000"))
         }
         exception<Throwable> { call, cause ->
-            // Log the actual cause for the developer (optional, usually handled by Ktor logging)
-            cause.printStackTrace()
+            call.application.log.error("Unhandled error", cause)
             // Mask internal details for any other unhandled exceptions
             call.respond(
                 HttpStatusCode.InternalServerError,
                 ErrorResponse("An internal server error occurred", "-1")
             )
+        }
+    }
+}
+
+/**
+ * gzip for responses of 1 KB and more, which the apps' HTTP clients (OkHttp, NSURLSession, the browser)
+ * ask for and unpack by themselves: JSON shrinks to a fraction, so less data leaves Railway and less
+ * goes over the phone's network (TECHNICAL_DECISIONS §94). Images are already compressed and skipped.
+ */
+fun Application.configureCompression() {
+    install(Compression) {
+        gzip {
+            minimumSize(1024)
+            excludeContentType(ContentType.Image.Any)
         }
     }
 }

@@ -3959,3 +3959,21 @@ Everything else is shared with the clubs web app (fetch, localStorage tokens, hi
 
 **Hosting.** The web app's container (`app/coachWebApp/prebuilt`) writes `config.js` at start from `API_BASE_URL`, `AD_CLIENT_WEB` and `AD_TEST`, refusing values that would break the script. One image for every environment, as the clubs web app.
 
+## 94. Server Cost on Railway
+
+**Why** (the developer, 2026-12-08). The staging bill comes from the two JVM servers, not from users. Their memory is billed every minute whether anyone uses them or not, and their CPU stayed busy with nobody on the app.
+
+**How Railway bills** (docs.railway.com/reference/pricing, /pricing/understanding-your-bill). Memory costs about $10 per GB-month and CPU about $20 per vCPU-month, billed for the time a service runs, idle or not. Egress costs $0.05 per GB. Object storage costs $0.015 per GB-month with free egress. A Hobby plan includes $5 of usage, which is subtracted from the bill. Serverless (App Sleeping) puts a service to sleep after 5–10 minutes with no outbound traffic. An open database pool or a WebSocket ping counts as traffic and keeps it awake, and the first request after sleeping may return 502.
+
+**What was done (phase 1, no API change).**
+- **Logging at INFO.** The root logger was at TRACE, which logged every SQL statement. Exposed is at WARN (`EXPOSED_LOG_LEVEL`); `LOG_LEVEL` turns the root level back up on one service.
+- **Errors are logged once.** Expected answers (403 for a plan, 404, a refused value) are not logged; only 5xx responses log their stack trace. Before, each one printed a stack trace.
+- **JVM memory.** Both Dockerfiles start the JVM with `-Xmx384m -Xss512k -XX:MaxMetaspaceSize=160m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError`, set through `JAVA_OPTS`. Without these the heap could grow to a quarter of the plan's memory limit.
+- **Smaller database pool.** `DB_POOL_SIZE` (5 deployed, 3 locally) and `DB_MIN_IDLE` (1 by default). Staging sets `DB_MIN_IDLE=0` and a 60-second idle timeout, so it can sleep. `PoolSettings` reads them.
+- **gzip and compact JSON.** Responses of 1 KB and more are gzipped when the client asks, which the app's HTTP clients do by themselves. Images are not compressed again. JSON is no longer pretty-printed.
+- **Indexes for the lookups every request makes.** Migrations `coach/V17__lookup_indexes.sql` and `clubs/V41__lookup_indexes.sql` add indexes on `match_events(match_id)`, the team and club columns of `matches`, `teams`, `age_groups`, `opponents` and `players`, the staff and membership lookups, and the token and player columns. Before, only primary keys and unique constraints were indexed, so a game's score and a coach's staff role were found by scanning whole tables.
+
+**Staging sleep.** Turn on Serverless for the staging coach and clubs services in Railway, after the phase 1 deploy. The staging web apps (nginx) also sleep unless something calls them on a timer; find that caller first.
+
+**Not yet** (phases 2–4 of the cost plan): batching the per-match score queries and the `/spaces` loop, merged endpoints for the age group and team screens, the image proxy through the bucket, and a persistent client cache. These cut work per user and grow with the number of users, so they matter more than phase 1 once the app has users.
+
