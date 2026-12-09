@@ -54,13 +54,18 @@
                     ins.setAttribute('data-full-width-responsive', 'true');
                     if (cfg.adTest) ins.setAttribute('data-adtest', 'on');
                     placed[key] = el;
-                    (window.adsbygoogle = window.adsbygoogle || []).push({});
                 }
                 el.style.left = (at.left + window.scrollX + x / ratio) + 'px';
                 el.style.top = (at.top + window.scrollY + y / ratio) + 'px';
                 el.style.width = (width / ratio) + 'px';
                 el.style.height = (height / ratio) + 'px';
                 el.style.display = 'block';
+                // AdSense sizes the ad from its container, so it's asked only once the container has a width
+                // (pushing earlier fails with "No slot size for availableWidth=0").
+                if (!el.getAttribute('data-pushed') && el.offsetWidth > 0) {
+                    el.setAttribute('data-pushed', 'true');
+                    (window.adsbygoogle = window.adsbygoogle || []).push({});
+                }
             }
 
             function remove(key) {
