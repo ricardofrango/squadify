@@ -1,6 +1,5 @@
 package com.sportssoftw.squadcall.data.database
 
-import com.sportssoftw.squadcall.config.AppEnvironment
 import com.sportssoftw.squadcall.config.ServerConfig
 import com.sportssoftw.squadcall.domain.service.TransactionManager
 import com.zaxxer.hikari.HikariConfig
@@ -82,7 +81,10 @@ object DatabaseFactory : TransactionManager {
                 jdbcUrl = url
                 username = ServerConfig.databaseUser
                 password = ServerConfig.databasePassword
-                maximumPoolSize = if (ServerConfig.environment == AppEnvironment.PRODUCTION) 10 else 3
+                val pool = PoolSettings.from(ServerConfig.deployed)
+                maximumPoolSize = pool.maxSize
+                minimumIdle = pool.minIdle
+                idleTimeout = pool.idleTimeoutMs
                 isAutoCommit = false
                 transactionIsolation = "TRANSACTION_REPEATABLE_READ"
                 validate()

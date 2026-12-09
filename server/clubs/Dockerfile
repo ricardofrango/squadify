@@ -38,4 +38,9 @@ WORKDIR /app
 COPY --from=build /app/server/clubs/build/libs/clubs-all.jar app.jar
 
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Memory: Railway bills a service for the memory it holds, every minute, used or not. With no flags the JVM
+# lets its heap grow to a share of the container's limit (the plan's maximum, several GB); these keep it
+# small, and the serial collector hands unused memory back between bursts (TECHNICAL_DECISIONS §94). Set
+# JAVA_OPTS on the Railway service to change them; a crash for lack of memory restarts the service.
+ENV JAVA_OPTS="-Xmx384m -Xss512k -XX:MaxMetaspaceSize=160m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
