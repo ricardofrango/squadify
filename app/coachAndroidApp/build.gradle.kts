@@ -57,9 +57,11 @@ dependencies {
     implementation(libs.koin.android)
 
     // Firebase: Crashlytics, and Cloud Messaging for the device's push token (the BoM pins versions).
+    // Analytics is what AdMob's Firebase link reads (the AdMob app ↔ Firebase app link shows its data).
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.crashlytics)
     implementation(libs.firebase.messaging)
+    implementation(libs.firebase.analytics)
 
     // Installs the Baseline Profile on devices whose store doesn't (sideloads, older Android).
     implementation(libs.androidx.profileinstaller)
