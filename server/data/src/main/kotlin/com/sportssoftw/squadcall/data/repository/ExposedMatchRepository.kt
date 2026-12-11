@@ -50,6 +50,13 @@ class ExposedMatchRepository : MatchRepository {
             .orderBy(MatchesTable.dateTime)
             .map(::toMatch)
 
+    override suspend fun getMatchesByTeams(teamIds: Collection<String>): List<Match> {
+        if (teamIds.isEmpty()) return emptyList()
+        return MatchesTable.selectAll().where { MatchesTable.teamId inList teamIds.map { it.toUuid() } }
+            .orderBy(MatchesTable.dateTime)
+            .map(::toMatch)
+    }
+
     override suspend fun getMatchesByOpponent(opponentId: String): List<Match> =
         MatchesTable.selectAll().where { MatchesTable.opponentId eq opponentId.toUuid() }
             .orderBy(MatchesTable.dateTime, SortOrder.DESC)

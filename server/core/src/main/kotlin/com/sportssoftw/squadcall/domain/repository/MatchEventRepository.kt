@@ -23,3 +23,7 @@ interface MatchEventRepository {
     // first few also doubling as the "recent events" list on their profile.
     suspend fun getAllEventsByPlayer(playerId: String): List<MatchEvent>
 }
+
+// getScoresByMatches, with no query when there's no match to score.
+suspend fun MatchEventRepository.scoresOf(matchIds: List<String>): Map<String, MatchScore> =
+    if (matchIds.isEmpty()) emptyMap() else getScoresByMatches(matchIds)

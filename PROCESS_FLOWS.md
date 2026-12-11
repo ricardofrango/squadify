@@ -520,7 +520,7 @@ graph TD
     C -- allowed --> D{"checksCoach (clubs server) and requireManageStaff and no COACH on its staff?"}
     D -- Yes --> E["AGE_GROUP_NEEDS_COACH"]
     D -- No --> G
-    E --> G["Its teams' matches → OpenItems.matchItems: call-ups (teams passing requireManageCallUps), missing results (requireManageLiveMatch), reports (requireManageMatch)"]
+    E --> G["Its teams' matches (one query, getMatchesByTeams) → OpenItems.matchItems: call-ups (teams passing requireManageCallUps), missing results (requireManageLiveMatch), reports (requireManageMatch)"]
     G --> H{"requireTrainingInPlan (coach: the space's plan has training) and requireRateTraining?"}
     H -- Yes --> I["OpenItems.ratingItems: sessions with players still unrated"]
     H -- No --> Z
@@ -529,7 +529,7 @@ graph TD
 
 - **No coach:** the coach server doesn't check it (`checksCoach = false`): a space's owner coaches every age group in it without a staff row, so the item could never be right.
 - **Plans:** missing training plans stay on the club Home only.
-- **Coach list count:** `GET /v1/spaces` and `GET /v1/spaces/{id}` carry each unlocked age group's count (`SpaceAgeGroup.openItems`, 0 when locked), from `GetAgeGroupOpenItemsUseCase.items` in the same transaction.
+- **Coach list count:** `GET /v1/spaces` and `GET /v1/spaces/{id}` carry each unlocked age group's count (`SpaceAgeGroup.openItems`, 0 when locked), from `GetAgeGroupOpenItemsUseCase.items` in the same transaction. The list reads the space's teams, opponents and those teams' matches once (`GetAgeGroupOpenItemsUseCase.games`, `AgeGroupGames`) and passes them to `items` for every age group, instead of each age group reading them again (`TECHNICAL_DECISIONS.md` §94).
 
 ### 3.4 Update Club (`UpdateClubUseCase`)
 
@@ -892,10 +892,10 @@ graph TD
     E --> G["notPlayedMatches = each team's matches still SCHEDULED 2 hours or more past kickoff (Match.isNotPlayed), newest first; upcomingMatches = the other SCHEDULED ones, or currently LIVE/HALF_TIME, sorted by dateTime"]
     G --> GL{"accessPolicy.requireLiveInPlan(clubId)? (coach server: Pro; clubs server: always)"}
     GL -- No --> GN["upcomingMatchScores = empty; LIVE/HALF_TIME entries sent as before kickoff (Match.asNotStarted)"]
-    GL -- Yes --> G2["upcomingMatchScores = getScoreByMatch for each LIVE/HALF_TIME entry above, keyed by Match.id"]
+    GL -- Yes --> G2["upcomingMatchScores = the score of each LIVE/HALF_TIME entry above, keyed by Match.id"]
     GN -.-> G3
     GN --> H
-    G2 -.-> G3["recentResults = each team's FINISHED matches, newest first, with scores (Matches tab)"]
+    G2 -.-> G3["recentResults = each team's FINISHED matches, newest first, with scores (Matches tab); every score, finished and live, from one getScoresByMatches query"]
     G2 --> H["canAddStaff = non-throwing probe: minClubRole=COORDINATOR only (no team-role path)"]
     H --> H1["canCreateTeam = non-throwing probe of configurablePermission=CREATE_TEAM on ageGroupId"]
     H1 --> H2["canManageMatch = non-throwing probe of configurablePermission=MANAGE_MATCH on ageGroupId -- schedule match"]
@@ -1063,8 +1063,8 @@ graph TD
     H --> I["notPlayedMatches = SCHEDULED 2 hours or more past kickoff (Match.isNotPlayed), newest first; upcomingMatches = the other SCHEDULED ones, OR currently LIVE/HALF_TIME, sorted ascending"]
     I --> IL{"accessPolicy.requireLiveInPlan(clubId)? (coach server: Pro; clubs server: always)"}
     IL -- No --> IN["upcomingMatchScores = empty; LIVE/HALF_TIME entries sent as before kickoff (Match.asNotStarted)"]
-    IL -- Yes --> I2["upcomingMatchScores = getScoreByMatch for each LIVE/HALF_TIME entry above, keyed by Match.id"]
-    H --> J["recentResults = FINISHED, newest first, each paired with its scoreline from matchEventRepository.getScoreByMatch → WIN/DRAW/LOSS"]
+    IL -- Yes --> I2["upcomingMatchScores = the score of each LIVE/HALF_TIME entry above, keyed by Match.id"]
+    H --> J["recentResults = FINISHED, newest first, each paired with its scoreline → WIN/DRAW/LOSS; every score, finished and live, from one matchEventRepository.getScoresByMatches query"]
     I2 --> K[siblingTeamNames = other teams in the same age group]
     IN --> K
     J --> K
@@ -1084,7 +1084,7 @@ graph TD
     B -- found --> C[CheckUserPermissionUseCase — same gate as §4.6b: MEMBER, minAgeGroupRole=STAFF, teamId, allowPlayerOrParentAccess]
     C -- denied --> F(["Throw ForbiddenException"])
     C -- allowed --> R["canSeeRatings = non-throwing probe of the report's read gate: minClubRole=COORDINATOR, minAgeGroupRole=STAFF, teamId"]
-    R --> M["matches = the team's FINISHED matches, newest first, each with its score (getScoreByMatch) and type"]
+    R --> M["matches = the team's FINISHED matches, newest first, each with its score (one getScoresByMatches query) and type"]
     M --> L["playerLines = match_player_stats of those matches (getByMatches): minutes, goals, assists, rating"]
     L --> K{"canSeeRatings AND the match's report is completed?"}
     L -.-> L4["each line also carries started; players carry shirtNumber + position (for the Members tab)"]
@@ -3154,6 +3154,8 @@ graph TD
 ```
 
 Creating age groups asks `requireRoomForAgeGroups(clubId, seasonId, count)`: refused when the season's age groups plus the new ones go over the limit. A platform admin (`is_platform_admin`, or an email in `PLATFORM_ADMIN_EMAILS`) lists the spaces (`GET /v1/admin/spaces`) and sets a plan (`PUT /v1/admin/spaces/{id}/plan`); nothing is deleted when it goes down. The clubs server's `ClubAccessPolicy` keeps `AccessPolicy`'s do-nothing defaults for the plan checks.
+
+In a read-only request (a GET that isn't a WebSocket), the checks share their lookups: the caller's account and role in the space, a team's age group, an age group's space, the caller's staff row there, and `CoachPlans`' plan and locked age groups and staff are each read once per request (`RequestMemo`, `TECHNICAL_DECISIONS.md` §94). A write reads them every time.
 
 ### 13.2 First setup (`SetUpSpaceUseCase`, `POST /v1/space`)
 

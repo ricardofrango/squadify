@@ -32,6 +32,7 @@ import com.sportssoftw.squadcall.model.TrainingSession
 import com.sportssoftw.squadcall.model.User
 import com.sportssoftw.squadcall.model.UserStatus
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -96,7 +97,7 @@ class GetFullStatsUseCaseTest {
             Season("s-1", clubId, "2026/27", SeasonType.EUROPEAN_YEAR, LocalDate(2026, 9, 1), LocalDate(2027, 6, 30), active = true)
         coEvery { matchRepository.getMatchesByTeam(teamA.id) } returns listOf(match("m1", teamA), match("m9", teamA, MatchStatus.SCHEDULED))
         coEvery { matchRepository.getMatchesByTeam(teamB.id) } returns listOf(match("m2", teamB))
-        coEvery { eventRepository.getScoreByMatch(any()) } answers { MatchScore(firstArg(), 2, 1) }
+        coEvery { eventRepository.getScoresByMatches(any()) } answers { firstArg<List<String>>().associateWith { MatchScore(it, 2, 1) } }
         coEvery { statsRepository.getByMatches(any()) } answers {
             val ids = firstArg<List<String>>()
             listOf(
@@ -130,6 +131,9 @@ class GetFullStatsUseCaseTest {
         assertEquals("Sub-13", data.title)
         assertEquals(listOf("Sub-13 A", "Sub-13 B"), data.teams.map { it.name })
         assertEquals(setOf("m1", "m2"), data.matches.map { it.matchId }.toSet())
+        assertEquals(2, data.matches.first().ourScore)
+        // Both teams' scores in one query, not one per match.
+        coVerify(exactly = 1) { eventRepository.getScoresByMatches(any()) }
         assertEquals(listOf("p1", "p2", "p3"), data.players.map { it.id })
         // "gone" left the pool.
         assertEquals(setOf("p1", "p2"), data.lines.map { it.playerId }.toSet())
