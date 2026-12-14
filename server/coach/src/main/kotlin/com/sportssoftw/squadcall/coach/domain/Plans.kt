@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.coach.domain
 
+import com.sportssoftw.squadcall.domain.access.memoized
 import com.sportssoftw.squadcall.coach.data.SpacePlanRepository
 import com.sportssoftw.squadcall.exception.PlanLimitException
 import com.sportssoftw.squadcall.model.BillingPeriod
@@ -106,7 +107,7 @@ object PlanLimits {
  */
 class CoachPlans(private val plans: SpacePlanRepository, private val plansEnabled: Boolean = true) {
     /** The space's plan, as it counts now: its stored plan when plans are on, Pro while they're off (PLANS_ENABLED). */
-    suspend fun planOf(clubId: String): SpacePlan = if (plansEnabled) plans.planOf(clubId) else PlanLimits.PRO
+    suspend fun planOf(clubId: String): SpacePlan = if (plansEnabled) memoized("plan", clubId) { plans.planOf(clubId) } else PlanLimits.PRO
 
     /**
      * Whether a space on [plan] shows ads. While plans are off (PLANS_ENABLED) every space shows them, so the
@@ -120,16 +121,18 @@ class CoachPlans(private val plans: SpacePlanRepository, private val plansEnable
     /** The space's age groups over the plan's limit. */
     suspend fun lockedAgeGroups(clubId: String, plan: SpacePlan): Set<String> {
         val limit = PlanLimits.ageGroups(plan) ?: return emptySet()
-        return plans.ageGroupsInCreationOrder(clubId)
-            .groupBy({ (_, seasonId) -> seasonId }, { (id, _) -> id })
-            .values.flatMap { it.drop(limit) }
-            .toSet()
+        return memoized("lockedAgeGroups", clubId, limit) {
+            plans.ageGroupsInCreationOrder(clubId)
+                .groupBy({ (_, seasonId) -> seasonId }, { (id, _) -> id })
+                .values.flatMap { it.drop(limit) }
+                .toSet()
+        }
     }
 
     /** [ageGroupId]'s staff over the plan's limit; the owner takes one of its places. */
     suspend fun lockedStaff(ageGroupId: String, plan: SpacePlan): Set<String> {
         val limit = PlanLimits.peoplePerAgeGroup(plan) ?: return emptySet()
-        return plans.staffInJoinOrder(ageGroupId).drop(limit - 1).toSet()
+        return memoized("lockedStaff", ageGroupId, limit) { plans.staffInJoinOrder(ageGroupId).drop(limit - 1).toSet() }
     }
 
     /** Room for one more staff member on [ageGroupId]: for a new code, and when one is used. */

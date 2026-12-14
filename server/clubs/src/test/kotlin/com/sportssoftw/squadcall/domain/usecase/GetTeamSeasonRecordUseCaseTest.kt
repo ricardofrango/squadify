@@ -84,8 +84,8 @@ class GetTeamSeasonRecordUseCaseTest {
             match("m2", 20, MatchStatus.FINISHED, MatchType.FRIENDLY),
             match("m3", 30, MatchStatus.SCHEDULED, MatchType.CHAMPIONSHIP)
         )
-        coEvery { eventRepository.getScoreByMatch("m1") } returns MatchScore("m1", 3, 1)
-        coEvery { eventRepository.getScoreByMatch("m2") } returns MatchScore("m2", 1, 1)
+        val scores = mapOf("m1" to MatchScore("m1", 3, 1), "m2" to MatchScore("m2", 1, 1))
+        coEvery { eventRepository.getScoresByMatches(any()) } answers { scores.filterKeys { it in firstArg<List<String>>() } }
         coEvery { eventRepository.getTalliesByMatches(any()) } answers {
             firstArg<List<String>>().associateWith { MatchTallies(SideTallies(0, 0, 0, 0), SideTallies(null, null, 0, 0), recorded = false) } +
                 ("m1" to MatchTallies(SideTallies(6, 3, 5, 7), SideTallies(null, null, 2, 9), recorded = true))

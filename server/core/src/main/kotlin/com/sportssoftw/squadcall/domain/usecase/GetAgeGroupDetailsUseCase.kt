@@ -6,6 +6,7 @@ import com.sportssoftw.squadcall.domain.access.allowed
 import com.sportssoftw.squadcall.domain.repository.AgeGroupRepository
 import com.sportssoftw.squadcall.domain.repository.ClubRepository
 import com.sportssoftw.squadcall.domain.repository.MatchEventRepository
+import com.sportssoftw.squadcall.domain.repository.scoresOf
 import com.sportssoftw.squadcall.domain.repository.MatchRepository
 import com.sportssoftw.squadcall.domain.repository.OpponentRepository
 import com.sportssoftw.squadcall.domain.repository.PlayerRepository
@@ -17,8 +18,6 @@ import com.sportssoftw.squadcall.model.AgeGroupDetails
 import com.sportssoftw.squadcall.model.MatchStatus
 import com.sportssoftw.squadcall.model.asNotStarted
 import com.sportssoftw.squadcall.model.isNotPlayed
-import com.sportssoftw.squadcall.model.MatchOutcome
-import com.sportssoftw.squadcall.model.TeamMatchResult
 import kotlin.time.Clock
 
 /**
@@ -63,28 +62,18 @@ class GetAgeGroupDetailsUseCase(
                     it.status == MatchStatus.LIVE || it.status == MatchStatus.HALF_TIME
             }
             .sortedBy { it.dateTime }
-        val recentResults = teams
-            .flatMap { matchRepository.getMatchesByTeam(it.id) }
+        val finishedMatches = teamMatches
             .filter { it.status == MatchStatus.FINISHED }
             .sortedByDescending { it.dateTime }
-            .map { match ->
-                val score = matchEventRepository.getScoreByMatch(match.id)
-                TeamMatchResult(
-                    match = match,
-                    ourScore = score.ourScore,
-                    opponentScore = score.opponentScore,
-                    outcome = when {
-                        score.ourScore > score.opponentScore -> MatchOutcome.WIN
-                        score.ourScore < score.opponentScore -> MatchOutcome.LOSS
-                        else -> MatchOutcome.DRAW
-                    }
-                )
-            }
         // Without live scores on the plan, a live game is listed as not started, with no score.
         val liveScores = allowed { accessPolicy.requireLiveInPlan(ageGroup.clubId) }
-        val upcomingMatchScores = if (!liveScores) emptyMap() else upcomingMatches
+        val liveMatchIds = if (!liveScores) emptyList() else upcomingMatches
             .filter { it.status == MatchStatus.LIVE || it.status == MatchStatus.HALF_TIME }
-            .associate { it.id to matchEventRepository.getScoreByMatch(it.id) }
+            .map { it.id }
+        // Every score in one query: the finished results and the live games.
+        val scores = matchEventRepository.scoresOf(finishedMatches.map { it.id } + liveMatchIds)
+        val recentResults = finishedMatches.map { teamMatchResult(it, scores.getValue(it.id)) }
+        val upcomingMatchScores = liveMatchIds.associateWith { scores.getValue(it) }
 
 
         AgeGroupDetails(

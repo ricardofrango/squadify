@@ -21,7 +21,9 @@ import com.sportssoftw.squadcall.model.ClubHomeAlert
 import com.sportssoftw.squadcall.model.ClubHomeAlertMatch
 import com.sportssoftw.squadcall.model.ClubHomeAlertType
 import com.sportssoftw.squadcall.model.Match
+import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.model.MatchStatus
+import com.sportssoftw.squadcall.model.Team
 import com.sportssoftw.squadcall.model.isNotPlayed
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -167,6 +169,13 @@ class OpenItems(
 }
 
 /**
+ * What [GetAgeGroupOpenItemsUseCase.items] reads about some age groups of a club: their teams (active or
+ * not), the club's opponents and those teams' matches. Read once for a list of age groups (the coach
+ * server's spaces), instead of again for each (TECHNICAL_DECISIONS §94).
+ */
+class AgeGroupGames(val teams: List<Team>, val opponents: Map<String, Opponent>, val matches: List<Match>)
+
+/**
  * The open items of one age group (`GET /age-groups/{id}/home`, the age group Home tab), on both servers,
  * for what the caller may act on, asked of the server's [AccessPolicy]: call-ups (manage call-ups),
  * missing results (manage the live game), reports (manage the match), ratings (rate training, and the
@@ -191,15 +200,27 @@ class GetAgeGroupOpenItemsUseCase(
         AgeGroupHome(items(userId, ageGroup))
     }
 
+    /** [ageGroupIds]' teams and matches, and [clubId]'s opponents, in three queries (AgeGroupGames). */
+    suspend fun games(clubId: String, ageGroupIds: Set<String>): AgeGroupGames {
+        val teams = teamRepository.getTeamsByClub(clubId).filter { it.ageGroupId in ageGroupIds }
+        return AgeGroupGames(
+            teams = teams,
+            opponents = opponentRepository.getOpponentsByClub(clubId).associateBy { it.id },
+            matches = matchRepository.getMatchesByTeams(teams.map { it.id })
+        )
+    }
+
     /**
      * The items for [ageGroup], once the caller may see it; runs inside the caller's transaction. The
-     * coach server's age groups list counts them per age group with this.
+     * coach server's age groups list counts them per age group with this, passing the [games] it read
+     * once for all of them; without, they're read for this age group.
      */
-    suspend fun items(userId: String, ageGroup: AgeGroup): List<ClubHomeAlert> {
+    suspend fun items(userId: String, ageGroup: AgeGroup, games: AgeGroupGames? = null): List<ClubHomeAlert> {
         val tz = TimeZone.currentSystemDefault()
         val now = clock.now()
         val scope = GameScope(ageGroup.clubId, ageGroupId = ageGroup.id)
-        val teams = teamRepository.getTeamsByClub(ageGroup.clubId).filter { it.ageGroupId == ageGroup.id }
+        val read = games ?: games(ageGroup.clubId, setOf(ageGroup.id))
+        val teams = read.teams.filter { it.ageGroupId == ageGroup.id }
 
         suspend fun teamsWhere(check: suspend AccessPolicy.(GameScope) -> Unit): Set<String> =
             teams.filter { team -> allowed { accessPolicy.check(team.scope) } }.map { it.id }.toSet()
@@ -217,9 +238,10 @@ class GetAgeGroupOpenItemsUseCase(
         }
 
         if (teams.isNotEmpty()) {
-            val opponents = opponentRepository.getOpponentsByClub(ageGroup.clubId).associateBy { it.id }
+            val opponents = read.opponents
+            val teamIds = teams.map { it.id }.toSet()
             items += openItems.matchItems(
-                matches = teams.flatMap { matchRepository.getMatchesByTeam(it.id) },
+                matches = read.matches.filter { it.teamId in teamIds },
                 callUpTeamIds = teamsWhere { requireManageCallUps(userId, it) },
                 resultTeamIds = teamsWhere { requireManageLiveMatch(userId, it) },
                 reportTeamIds = teamsWhere { requireManageMatch(userId, it) },

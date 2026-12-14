@@ -280,8 +280,8 @@ val coachModule = module {
     factory<AccessPolicy> { CoachAccessPolicy(get(), get(), get(), get(), get()) }
     factory { CoachSeasons(get()) }
     factory { SetUpSpaceUseCase(get(), get(), get(), get(), get()) }
-    factory { GetSpacesUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-    factory { GetSpaceDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { GetSpacesUseCase(get(), get(), get(), get(), get(), get(), get()) }
+    factory { GetSpaceDetailsUseCase(get(), get(), get(), get(), get(), get(), get()) }
     factory { AddAgeGroupsUseCase(get(), get(), get(), get(), get(), get()) }
     // How plans change: at once locally; deployed, in the store once it can check purchases, else by request.
     single<GooglePlayApi> { GooglePlayDeveloperApi(CoachConfig.googlePlayPackageName, CoachConfig.googlePlayServiceAccountJson) }

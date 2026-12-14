@@ -5,6 +5,8 @@ import com.sportssoftw.squadcall.model.*
 interface MatchRepository {
     suspend fun getMatchById(id: String): Match?
     suspend fun getMatchesByTeam(teamId: String): List<Match>
+    // The same for several teams, in one query: by date, earliest first.
+    suspend fun getMatchesByTeams(teamIds: Collection<String>): List<Match>
     suspend fun getMatchesByClub(clubId: String): List<Match>
     // One page of [teamIds]' matches: UPCOMING is every match neither finished nor cancelled, soonest
     // first; FINISHED the finished ones, newest first.

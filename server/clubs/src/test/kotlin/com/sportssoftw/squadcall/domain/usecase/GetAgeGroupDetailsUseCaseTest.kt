@@ -16,6 +16,10 @@ import com.sportssoftw.squadcall.exception.ForbiddenException
 import com.sportssoftw.squadcall.exception.NotFoundException
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.ClubRole
+import com.sportssoftw.squadcall.model.Match
+import com.sportssoftw.squadcall.model.MatchOutcome
+import com.sportssoftw.squadcall.model.MatchScore
+import com.sportssoftw.squadcall.model.MatchStatus
 import com.sportssoftw.squadcall.model.Player
 import com.sportssoftw.squadcall.model.Season
 import com.sportssoftw.squadcall.model.SeasonType
@@ -24,6 +28,7 @@ import com.sportssoftw.squadcall.model.AgeGroupRole
 import com.sportssoftw.squadcall.model.User
 import com.sportssoftw.squadcall.model.UserStatus
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -162,5 +167,32 @@ class GetAgeGroupDetailsUseCaseTest {
         coEvery { ageGroupRepository.getAgeGroupById("nope") } returns null
         assertFailsWith<NotFoundException> { useCase("anyone", "nope") }
         Unit
+    }
+
+    @Test
+    fun recentResultsOfEveryTeamComeNewestFirstWithTheirScoresFromOneQuery() = runBlocking {
+        val coord = user("p3-coordinator")
+        coEvery { userRepository.findById(coord.id) } returns coord
+        coEvery { userRepository.getUserRoleInClub(coord.id, clubIdA) } returns ClubRole.COORDINATOR
+        stubReads()
+        val teamB = Team(id = "t3", clubId = clubIdA, ageGroupId = ageGroupId, seasonId = "s1", name = "Sub 2015 B", code = null, active = true)
+        coEvery { teamRepository.getTeamsByClub(clubIdA) } returns listOf(teamInAg, teamB, teamOtherAg)
+        fun match(id: String, teamId: String, day: Long) = Match(
+            id = id, clubId = clubIdA, teamId = teamId, opponentId = "opp",
+            dateTime = Instant.fromEpochMilliseconds(day * 86_400_000), status = MatchStatus.FINISHED
+        )
+        coEvery { matchRepository.getMatchesByTeam("t1") } returns listOf(match("m-old", "t1", 1))
+        coEvery { matchRepository.getMatchesByTeam("t3") } returns listOf(match("m-new", "t3", 2))
+        coEvery { matchEventRepository.getScoresByMatches(any()) } answers {
+            firstArg<List<String>>().associateWith { if (it == "m-new") MatchScore(it, 0, 1) else MatchScore(it, 2, 0) }
+        }
+
+        val result = useCase(coord.id, ageGroupId)
+
+        assertEquals(listOf("m-new", "m-old"), result.recentResults.map { it.match.id })
+        assertEquals(listOf(MatchOutcome.LOSS, MatchOutcome.WIN), result.recentResults.map { it.outcome })
+        // One query for every score, and each team's matches read once.
+        coVerify(exactly = 1) { matchEventRepository.getScoresByMatches(any()) }
+        coVerify(exactly = 1) { matchRepository.getMatchesByTeam("t1") }
     }
 }

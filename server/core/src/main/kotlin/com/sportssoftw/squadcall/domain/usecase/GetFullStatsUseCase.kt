@@ -6,6 +6,7 @@ import com.sportssoftw.squadcall.domain.access.GameScope
 import com.sportssoftw.squadcall.domain.access.AccessPolicy
 import com.sportssoftw.squadcall.domain.repository.AgeGroupRepository
 import com.sportssoftw.squadcall.domain.repository.MatchEventRepository
+import com.sportssoftw.squadcall.domain.repository.scoresOf
 import com.sportssoftw.squadcall.domain.repository.MatchPlayerStatsRepository
 import com.sportssoftw.squadcall.domain.repository.MatchReportRepository
 import com.sportssoftw.squadcall.domain.repository.MatchRepository
@@ -79,8 +80,9 @@ class GetFullStatsUseCase(
         val teams = teamRepository.getTeamsByClub(ageGroup.clubId).filter { it.ageGroupId == ageGroup.id }.sortedBy { it.name }
         val season = seasonRepository.getSeasonById(ageGroup.seasonId) ?: throw NotFoundException("Season not found")
         val finished = teams.flatMap { team -> matchRepository.getMatchesByTeam(team.id).filter { it.status == MatchStatus.FINISHED } }
+        val scores = matchEventRepository.scoresOf(finished.map { it.id })
         val matches = finished.map { match ->
-            val score = matchEventRepository.getScoreByMatch(match.id)
+            val score = scores.getValue(match.id)
             FullStatsMatch(match.id, match.teamId, match.dateTime, match.type, score.ourScore, score.opponentScore)
         }
         val matchIds = finished.map { it.id }

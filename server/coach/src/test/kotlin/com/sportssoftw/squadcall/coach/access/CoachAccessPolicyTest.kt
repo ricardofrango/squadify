@@ -4,6 +4,7 @@ import com.sportssoftw.squadcall.coach.domain.PlanLimits
 import com.sportssoftw.squadcall.coach.data.SpacePlanRepository
 import com.sportssoftw.squadcall.coach.domain.CoachPlans
 import com.sportssoftw.squadcall.domain.access.GameScope
+import com.sportssoftw.squadcall.domain.access.RequestMemo
 import com.sportssoftw.squadcall.domain.access.allowed
 import com.sportssoftw.squadcall.domain.repository.AgeGroupRepository
 import com.sportssoftw.squadcall.domain.repository.TeamRepository
@@ -16,8 +17,10 @@ import com.sportssoftw.squadcall.model.Team
 import com.sportssoftw.squadcall.model.User
 import com.sportssoftw.squadcall.model.UserStatus
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -119,6 +122,34 @@ class CoachAccessPolicyTest {
     fun anUnknownTeamIsRefused() = runBlocking {
         coEvery { teams.getTeamById("gone") } returns null
         assertFalse(allowed { policy.requireManageMatch("staff", GameScope(space, teamId = "gone")) })
+    }
+
+    @Test
+    fun theChecksOfOneRequestShareTheirLookups() = runBlocking {
+        val theirs = GameScope(space, teamId = "sub-14-a")
+        withContext(RequestMemo()) {
+            repeat(3) { assertTrue(allowed { policy.requireManageMatch("staff", theirs) }) }
+        }
+        coVerify(exactly = 1) { users.findById("staff") }
+        coVerify(exactly = 1) { users.getUserRoleInClub("staff", space) }
+        coVerify(exactly = 1) { teams.getTeamById("sub-14-a") }
+        coVerify(exactly = 1) { ageGroups.getAgeGroupById(sub14.id) }
+        coVerify(exactly = 1) { ageGroups.getUserRoleInAgeGroup("staff", sub14.id) }
+        coVerify(exactly = 1) { plans.planOf(space) }
+    }
+
+    @Test
+    fun withoutARequestMemoEachCheckReadsAgain() = runBlocking {
+        repeat(2) { policy.requireManageMatch("staff", GameScope(space, ageGroupId = sub14.id)) }
+        coVerify(exactly = 2) { users.getUserRoleInClub("staff", space) }
+    }
+
+    @Test
+    fun aRequestMemoKeepsRefusingAnOutsider() = runBlocking {
+        withContext(RequestMemo()) {
+            repeat(2) { assertFalse(allowed { policy.requireViewGames("outsider", GameScope(space, ageGroupId = sub12.id)) }) }
+        }
+        coVerify(exactly = 1) { users.getUserRoleInClub("outsider", space) }
     }
 
     private fun ageGroup(id: String, clubId: String) =

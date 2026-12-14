@@ -3,6 +3,7 @@ package com.sportssoftw.squadcall.domain.usecase
 import com.sportssoftw.squadcall.domain.access.AccessPolicy
 import com.sportssoftw.squadcall.domain.access.GameScope
 import com.sportssoftw.squadcall.domain.repository.MatchEventRepository
+import com.sportssoftw.squadcall.domain.repository.scoresOf
 import com.sportssoftw.squadcall.domain.repository.MatchPlayerStatsRepository
 import com.sportssoftw.squadcall.domain.repository.MatchReportRepository
 import com.sportssoftw.squadcall.domain.repository.MatchRepository
@@ -92,8 +93,9 @@ internal suspend fun buildTeamSeasonRecord(
         .filter { it.status == MatchStatus.FINISHED }
         .sortedByDescending { it.dateTime }
     val tallies = matchEventRepository.getTalliesByMatches(finished.map { it.id })
+    val scores = matchEventRepository.scoresOf(finished.map { it.id })
     val matches = finished.map { match ->
-        val score = matchEventRepository.getScoreByMatch(match.id)
+        val score = scores.getValue(match.id)
         val tally = tallies[match.id]
         TeamSeasonMatch(
             matchId = match.id,

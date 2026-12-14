@@ -31,6 +31,7 @@ import com.sportssoftw.squadcall.model.AgeGroupRole
 import com.sportssoftw.squadcall.model.User
 import com.sportssoftw.squadcall.model.UserStatus
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -259,8 +260,8 @@ class GetTeamDetailsUseCaseTest {
 
         stubResolvedTeamWithNoData()
         coEvery { matchRepository.getMatchesByTeam(teamId) } returns listOf(lost, future, won, missedLastWeek, late, missedYesterday)
-        coEvery { matchEventRepository.getScoreByMatch("m-won") } returns MatchScore("m-won", 3, 1)
-        coEvery { matchEventRepository.getScoreByMatch("m-lost") } returns MatchScore("m-lost", 0, 2)
+        val scores = mapOf("m-won" to MatchScore("m-won", 3, 1), "m-lost" to MatchScore("m-lost", 0, 2))
+        coEvery { matchEventRepository.getScoresByMatches(any()) } answers { scores.filterKeys { it in firstArg<List<String>>() } }
         coEvery { userRepository.findById(admin.id) } returns admin
         coEvery { userRepository.getUserRoleInClub(admin.id, clubIdA) } returns ClubRole.CLUB_ADMIN
 
@@ -274,5 +275,7 @@ class GetTeamDetailsUseCaseTest {
         assertEquals(MatchOutcome.LOSS, result.recentResults.last().outcome)
         // Every match, played or not: what deleting the team would remove.
         assertEquals(6, result.matchCount)
+        // Every score in one query, not one per match.
+        coVerify(exactly = 1) { matchEventRepository.getScoresByMatches(any()) }
     }
 }

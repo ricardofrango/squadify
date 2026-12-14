@@ -24,6 +24,13 @@ import com.sportssoftw.squadcall.model.FeatureFlags
 import com.sportssoftw.squadcall.presentation.routes.ImportSources
 import com.sportssoftw.squadcall.presentation.routes.imageRoutes
 import com.sportssoftw.squadcall.presentation.routes.publicImageRoutes
+import com.sportssoftw.squadcall.domain.access.RequestMemo
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
+import io.ktor.server.request.httpMethod
+import kotlinx.coroutines.withContext
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.engine.embeddedServer
@@ -61,6 +68,14 @@ fun Application.module() {
     // WEBAPP_BASE_URL, and locally every localhost origin (as the clubs server).
     configureCors(CoachConfig.webAppBaseUrl, allowAnyLocalhost = !CoachConfig.deployed)
     installSquadcallApi(CoachTokens, realm = "squadcall-coach", minimums = AppMinimums(android = CoachConfig.minimumAndroidBuild, ios = CoachConfig.minimumIosBuild))
+
+    // A read-only request's access checks share their lookups (RequestMemo, TECHNICAL_DECISIONS §94). Not a
+    // write, which may change what a later check in it reads, nor a WebSocket, which stays open for hours.
+    intercept(ApplicationCallPipeline.Call) {
+        if (call.request.httpMethod == HttpMethod.Get && call.request.headers[HttpHeaders.Upgrade] == null) {
+            withContext(RequestMemo()) { proceed() }
+        }
+    }
 
     routing {
         get("/") { call.respondText("Squadcall for Coaches API is running") }

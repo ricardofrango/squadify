@@ -5,6 +5,7 @@ import com.sportssoftw.squadcall.coach.domain.CoachPlans
 import com.sportssoftw.squadcall.coach.domain.PlanLimits
 import com.sportssoftw.squadcall.domain.access.AccessPolicy
 import com.sportssoftw.squadcall.domain.access.GameScope
+import com.sportssoftw.squadcall.domain.access.memoized
 import com.sportssoftw.squadcall.domain.repository.AgeGroupRepository
 import com.sportssoftw.squadcall.domain.repository.TeamRepository
 import com.sportssoftw.squadcall.domain.repository.UserRepository
@@ -140,11 +141,14 @@ class CoachAccessPolicy(
     override fun shareBirthYears(name: String, otherName: String): Boolean =
         ageGroupClubName(name)?.lowercase() == ageGroupClubName(otherName)?.lowercase()
 
-    /** The caller's role in the space: refused unless their account is active and they belong to it. */
+    /**
+     * The caller's role in the space: refused unless their account is active and they belong to it. Its
+     * lookups, like the ones below, are read once per read-only request (RequestMemo).
+     */
     private suspend fun member(userId: String, clubId: String, errorMessage: String): ClubRole = transactionManager.runInTransaction {
-        val user = userRepository.findById(userId) ?: throw ForbiddenException("User not found")
+        val user = memoized("user", userId) { userRepository.findById(userId) } ?: throw ForbiddenException("User not found")
         if (user.status != UserStatus.ACTIVE) throw ForbiddenException("User account is not active")
-        userRepository.getUserRoleInClub(userId, clubId) ?: throw ForbiddenException(errorMessage)
+        memoized("clubRole", userId, clubId) { userRepository.getUserRoleInClub(userId, clubId) } ?: throw ForbiddenException(errorMessage)
     }
 
     private suspend fun owner(userId: String, clubId: String, errorMessage: String) {
@@ -158,12 +162,17 @@ class CoachAccessPolicy(
     private suspend fun inAgeGroup(userId: String, scope: GameScope, errorMessage: String) = transactionManager.runInTransaction {
         val owner = member(userId, scope.clubId, errorMessage) == OWNER
         val ageGroupId = scope.ageGroupId
-            ?: scope.teamId?.let { teamRepository.getTeamById(it)?.ageGroupId ?: if (owner) null else throw ForbiddenException(errorMessage) }
+            ?: scope.teamId?.let { teamId ->
+                memoized("teamAgeGroup", teamId) { teamRepository.getTeamById(teamId)?.ageGroupId }
+                    ?: if (owner) null else throw ForbiddenException(errorMessage)
+            }
             ?: return@runInTransaction
         if (!owner) {
             // Staff rows are only trusted for an age group of this space.
-            val ageGroup = ageGroupRepository.getAgeGroupById(ageGroupId)
-            if (ageGroup?.clubId != scope.clubId || ageGroupRepository.getUserRoleInAgeGroup(userId, ageGroupId) == null) {
+            val ageGroupClub = memoized("ageGroupClub", ageGroupId) { ageGroupRepository.getAgeGroupById(ageGroupId)?.clubId }
+            if (ageGroupClub != scope.clubId ||
+                memoized("ageGroupRole", userId, ageGroupId) { ageGroupRepository.getUserRoleInAgeGroup(userId, ageGroupId) } == null
+            ) {
                 throw ForbiddenException(errorMessage)
             }
         }
