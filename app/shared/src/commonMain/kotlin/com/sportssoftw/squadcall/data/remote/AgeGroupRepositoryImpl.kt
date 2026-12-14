@@ -30,6 +30,9 @@ class AgeGroupRepositoryImpl(
             parameter("clubId", clubId)
         }
 
+    override suspend fun storedAgeGroups(clubId: String): List<AgeGroup>? =
+        httpClient.storedGet("${appConfig.baseUrl}/age-groups") { parameter("clubId", clubId) }
+
     override suspend fun createAgeGroups(request: CreateAgeGroupsRequest): List<AgeGroup> =
         httpClient.post("${appConfig.baseUrl}/age-groups") {
             contentType(ContentType.Application.Json)

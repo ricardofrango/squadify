@@ -1,6 +1,7 @@
 package com.sportssoftw.squadcall.data.remote
 
 import com.sportssoftw.squadcall.data.cache.cachedGet
+import com.sportssoftw.squadcall.data.cache.storedGet
 import com.sportssoftw.squadcall.domain.config.AppConfig
 import com.sportssoftw.squadcall.domain.repository.SeasonRepository
 import com.sportssoftw.squadcall.model.CreateSeasonRequest
@@ -18,6 +19,9 @@ class SeasonRepositoryImpl(
         httpClient.cachedGet("${appConfig.baseUrl}/seasons") {
             parameter("clubId", clubId)
         }
+
+    override suspend fun storedSeasons(clubId: String): List<Season>? =
+        httpClient.storedGet("${appConfig.baseUrl}/seasons") { parameter("clubId", clubId) }
 
     override suspend fun createSeason(request: CreateSeasonRequest): Season =
         httpClient.post("${appConfig.baseUrl}/seasons") {

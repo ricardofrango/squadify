@@ -25,6 +25,9 @@ class TeamRepositoryImpl(
             parameter("clubId", clubId)
         }
 
+    override suspend fun storedTeams(clubId: String): List<Team>? =
+        httpClient.storedGet("${appConfig.baseUrl}/teams") { parameter("clubId", clubId) }
+
     override suspend fun getTeamDetails(teamId: String): TeamDetails =
         httpClient.cachedGet("${appConfig.baseUrl}/teams/$teamId/details", CacheKind.MATCH)
 

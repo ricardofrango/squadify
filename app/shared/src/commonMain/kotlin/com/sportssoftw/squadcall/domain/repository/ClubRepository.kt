@@ -14,6 +14,10 @@ import com.sportssoftw.squadcall.model.UpdateClubRequest
 
 interface ClubRepository {
     suspend fun getClubs(): List<Club>
+    // The last copy the app kept of the reads above and below (TECHNICAL_DECISIONS §95); null when there is none.
+    suspend fun storedClubs(): List<Club>? = null
+    suspend fun storedClubById(clubId: String): ClubDetailsResponse? = null
+    suspend fun storedClubHome(clubId: String): ClubHome? = null
     suspend fun getClubById(clubId: String): ClubDetailsResponse
     suspend fun getClubHome(clubId: String): ClubHome
     suspend fun getClubMembers(clubId: String): List<ClubMemberSummary>

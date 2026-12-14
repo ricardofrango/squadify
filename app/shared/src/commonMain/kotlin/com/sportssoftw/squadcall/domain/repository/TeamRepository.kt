@@ -8,6 +8,7 @@ import com.sportssoftw.squadcall.model.TeamSeasonRecord
 
 interface TeamRepository {
     suspend fun getTeams(clubId: String): List<Team>
+    suspend fun storedTeams(clubId: String): List<Team>? = null
     suspend fun getTeamDetails(teamId: String): TeamDetails
     /** The team screen's parts in one read (`/overview`): details, season record and Full stats; a part the plan doesn't give comes back missing, with why. */
     suspend fun getTeamOverview(teamId: String): TeamOverview

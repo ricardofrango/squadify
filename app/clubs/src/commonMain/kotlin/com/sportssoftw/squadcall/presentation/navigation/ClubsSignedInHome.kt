@@ -17,7 +17,8 @@ class ClubsSignedInHome(
         val clubs = try {
             getClubsUseCase().also(clubThemeStore::remember)
         } catch (e: Exception) {
-            null
+            // No answer (offline): the list the app kept opens the same home (TECHNICAL_DECISIONS §95).
+            try { getClubsUseCase.stored()?.also(clubThemeStore::remember) } catch (e: Exception) { null }
         }
         return clubsHome(clubs)
     }

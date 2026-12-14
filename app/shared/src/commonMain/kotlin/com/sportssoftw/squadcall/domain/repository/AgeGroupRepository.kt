@@ -20,6 +20,7 @@ interface AgeGroupRepository {
      */
     suspend fun getAgeGroupOverview(ageGroupId: String, withTraining: Boolean): AgeGroupOverview
     /** The last copy of that read the app kept, of any age, to show at once while the fresh one is read; null when there is none (TECHNICAL_DECISIONS §95). */
+    suspend fun storedAgeGroups(clubId: String): List<AgeGroup>? = null
     suspend fun storedAgeGroupOverview(ageGroupId: String, withTraining: Boolean): AgeGroupOverview? = null
     /** The age group Home tab's open items, for what the signed-in user may act on (both servers). */
     suspend fun getAgeGroupHome(ageGroupId: String): com.sportssoftw.squadcall.model.AgeGroupHome

@@ -9,4 +9,6 @@ class GetClubHomeUseCase(
     suspend operator fun invoke(clubId: String): ClubHome {
         return clubRepository.getClubHome(clubId)
     }
+
+    suspend fun stored(clubId: String): ClubHome? = clubRepository.storedClubHome(clubId)
 }

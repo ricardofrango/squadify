@@ -9,4 +9,6 @@ class GetOpponentsUseCase(
     suspend operator fun invoke(clubId: String, ageGroupId: String? = null): List<Opponent> {
         return opponentRepository.getOpponents(clubId, ageGroupId)
     }
+
+    suspend fun stored(clubId: String): List<Opponent>? = opponentRepository.storedOpponents(clubId)
 }
