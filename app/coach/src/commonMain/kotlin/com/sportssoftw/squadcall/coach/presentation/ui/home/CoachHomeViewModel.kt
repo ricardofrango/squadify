@@ -75,7 +75,23 @@ class CoachHomeViewModel(
     }
 
     private suspend fun reload(showLoading: Boolean) {
-        if (showLoading) _state.value = CoachHomeUiState.Loading
+        var showedStored = false
+        if (showLoading) {
+            _state.value = CoachHomeUiState.Loading
+            // The last Home the app kept shows at once (TECHNICAL_DECISIONS §95); the fresh read replaces it below.
+            val stored = try {
+                getSpacesUseCase.stored()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (stored != null) {
+                spaces = stored
+                showedStored = true
+                _state.value = CoachHomeUiState.Loaded(homeSections(stored, newAgeGroupIds), stored.firstOrNull { it.isOwner }, null)
+            }
+        }
         val loaded = try {
             val fetched = getSpacesUseCase().also { spaces = it }
             // The coach themselves, for the welcome and the menu; best effort.
@@ -93,7 +109,7 @@ class CoachHomeViewModel(
             null
         }
         // A failed pull-to-refresh keeps the content on screen.
-        _state.value = homeStateAfterReload(_state.value, loaded, keepContent = !showLoading)
+        _state.value = homeStateAfterReload(_state.value, loaded, keepContent = !showLoading || showedStored)
     }
 
     fun onLeaveAgeGroupOpened(ageGroupId: String) {

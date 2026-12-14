@@ -8,4 +8,7 @@ class GetTeamOverviewUseCase(
     private val teamRepository: TeamRepository
 ) {
     suspend operator fun invoke(teamId: String): TeamOverview = teamRepository.getTeamOverview(teamId)
+
+    /** The last overview the app kept for the team, to show while [invoke] reads the fresh one; null when there is none. */
+    suspend fun stored(teamId: String): TeamOverview? = teamRepository.storedTeamOverview(teamId)
 }

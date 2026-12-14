@@ -243,6 +243,8 @@ graph TD
     B2 --> Z2(["Return success -- always, even if zero rows matched"])
 ```
 
+The apps' reads are kept between runs (`TECHNICAL_DECISIONS.md` §95): Home and the two overviews show the last stored copy at once while the fresh read runs, a read past its period sends `If-None-Match` and a 304 keeps the stored body, and the push-token write, like the token refresh, clears nothing.
+
 The apps post the token from the splash only when the user or token changed since the last call that worked (`RegisterCurrentFcmTokenUseCase`, `fcm_registered` in the preferences); a login always posts it. The splash also skips `POST /v1/auth/refresh` while the access token has more than an hour left (`CheckAndRefreshSessionUseCase`, reading `exp`).
 
 `POST /v1/fcm-tokens` registers the caller's device; `DELETE /v1/fcm-tokens` (token in the body, not the

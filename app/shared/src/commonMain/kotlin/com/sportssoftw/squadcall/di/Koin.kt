@@ -56,6 +56,7 @@ import com.sportssoftw.squadcall.presentation.ui.register.RegisterViewModel
 import com.sportssoftw.squadcall.presentation.navigation.PushLinkInbox
 import com.sportssoftw.squadcall.presentation.ui.splash.SplashViewModel
 import com.russhwolf.settings.Settings
+import com.sportssoftw.squadcall.data.local.SettingsCacheStorage
 import com.sportssoftw.squadcall.data.remote.trackServerClock
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -145,7 +146,7 @@ val dataModule = module {
         )
     }
     // The reads kept for the signed-in user, for the periods the server's feature flags give (§83).
-    single { ResponseCache(get(), flags = { get<FeatureFlagsStore>().flags.value }) }
+    single { ResponseCache(get(), flags = { get<FeatureFlagsStore>().flags.value }, storage = SettingsCacheStorage(get())) }
 
     single<Settings> { Settings() }
     single { SessionEventBus() }

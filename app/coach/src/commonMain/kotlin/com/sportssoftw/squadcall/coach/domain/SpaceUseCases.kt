@@ -23,11 +23,18 @@ class GetSpacesUseCase(
     // Whether the plans are on (FeatureFlags.plansEnabled): off, they aren't loaded.
     private val plansEnabled: () -> Boolean = { true }
 ) {
+    /** The last spaces the app kept, to show Home at once while [invoke] reads the fresh ones; null when there are none. */
+    suspend fun stored(): List<SpaceAgeGroups>? = spaceRepository.storedSpaces()?.also(::remember)
+
+    private fun remember(spaces: List<SpaceAgeGroups>) {
+        ownSpacePlan.space.value = spaces.firstOrNull { it.isOwner }
+            ?.let { OwnSpace(it.space.id, it.plan, it.ageGroupsThisSeason, it.ageGroupsLeft, it.canAddAgeGroups) }
+        coachAds.remember(spaces)
+    }
+
     suspend operator fun invoke(): List<SpaceAgeGroups> =
         spaceRepository.getSpaces().also { spaces ->
-            ownSpacePlan.space.value = spaces.firstOrNull { it.isOwner }
-                ?.let { OwnSpace(it.space.id, it.plan, it.ageGroupsThisSeason, it.ageGroupsLeft, it.canAddAgeGroups) }
-            coachAds.remember(spaces)
+            remember(spaces)
             // Best effort: the last plans loaded stay when they can't be fetched now. Not loaded while plans are off.
             try {
                 if (plansEnabled()) loadPlansUseCase()
