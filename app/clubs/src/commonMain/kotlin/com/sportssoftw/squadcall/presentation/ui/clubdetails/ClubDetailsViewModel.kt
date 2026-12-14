@@ -134,12 +134,14 @@ class ClubDetailsViewModel(
             _state.update { ClubDetailsUiState.Loading }
             // What the app kept of the club shows at once (TECHNICAL_DECISIONS §95); the fresh read replaces it, and a
             // failed one leaves it on screen.
+            var storedHome: ClubHome? = null
+            var storedOpponents: List<Opponent>? = null
             val stored = try {
                 getClubDetailsUseCase.stored(clubId)?.also {
                     clubThemeStore.remember(it.club)
-                    val storedHome = getClubHomeUseCase.stored(clubId)
-                    val storedOpponents = getOpponentsUseCase.stored(clubId) ?: emptyList()
-                    _state.update { _ -> idleFor(it, storedHome, storedOpponents, currentTab) }
+                    storedHome = getClubHomeUseCase.stored(clubId)
+                    storedOpponents = getOpponentsUseCase.stored(clubId)
+                    _state.update { _ -> idleFor(it, storedHome, storedOpponents.orEmpty(), currentTab) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -151,17 +153,22 @@ class ClubDetailsViewModel(
                 clubThemeStore.remember(details.club)
                 // Best-effort: the Home tab is nice-to-have, so a failure here shouldn't block the
                 // rest of the club screen -- the Home tab renders its own light empty state.
+                // When the read fails (no connection) what the app kept stays, so Home's to-dos and the teams' form show.
                 val home = try {
                     getClubHomeUseCase(clubId)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    null
+                    storedHome
                 }
                 // The Matches tab's own pages load when it opens (see refreshMatches); its opponent
                 // names get the same best-effort treatment as Home.
                 val opponents = try {
                     getOpponentsUseCase(clubId)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    emptyList()
+                    storedOpponents.orEmpty()
                 }
                 _state.update { idleFor(details, home, opponents, currentTab) }
             } catch (e: CancellationException) {

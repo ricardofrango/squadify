@@ -222,7 +222,8 @@ class AgeGroupDetailsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (!loaded) _openItems.value = AgeGroupOpenItemsUiState.Error
+                // Checked again now: the overview's stored copy may have filled it while this read was failing.
+                if (!loaded && _openItems.value !is AgeGroupOpenItemsUiState.Loaded) _openItems.value = AgeGroupOpenItemsUiState.Error
             }
         }
     }
