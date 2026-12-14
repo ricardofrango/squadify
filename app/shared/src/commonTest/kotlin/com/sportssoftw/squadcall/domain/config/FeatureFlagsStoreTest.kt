@@ -92,4 +92,71 @@ class FeatureFlagsStoreTest {
         store.retryIfFailed()
         assertEquals(FeatureFlagsStatus.UPDATE_REQUIRED, store.status.value)
     }
+
+    private class Keeper(var kept: FeatureFlags? = null) : FeatureFlagsKeeper {
+        override fun read() = kept
+        override fun write(flags: FeatureFlags?) { kept = flags }
+    }
+
+    /** Answers in order: flags, or a failure of the given kind. */
+    private class Scripted(vararg val steps: Any) : FeatureFlagsRepository {
+        private var i = 0
+        override suspend fun load(): FeatureFlags = when (val step = steps[i++]) {
+            is FeatureFlags -> step
+            is Throwable -> throw step
+            else -> error("bad step")
+        }
+    }
+
+    private val offline = NoConnectionException(RuntimeException("offline"))
+
+    @Test
+    fun aSuccessfulReadIsKeptForTheNextStart() = runTest {
+        val keeper = Keeper()
+        FeatureFlagsStore(Scripted(FeatureFlags(cacheSeconds = 60)), keeper).load()
+        assertEquals(FeatureFlags(cacheSeconds = 60), keeper.kept)
+    }
+
+    @Test
+    fun noConnectionOpensTheAppOnTheKeptFlagsAndAReadWhenOnlineReplacesThem() = runTest {
+        val keeper = Keeper(FeatureFlags(cacheSeconds = 60))
+        val store = FeatureFlagsStore(Scripted(offline, offline, FeatureFlags(cacheSeconds = 5)), keeper)
+        store.load()
+        assertEquals(FeatureFlagsStatus.LOADED, store.status.value)
+        assertEquals(FeatureFlags(cacheSeconds = 60), store.flags.value)
+        // Still offline: the app stays open on the kept flags.
+        store.retryIfFailed()
+        assertEquals(FeatureFlagsStatus.LOADED, store.status.value)
+        // Online: the server's flags take over.
+        store.retryIfFailed()
+        assertEquals(FeatureFlags(cacheSeconds = 5), store.flags.value)
+        // And it stops reading once it has them.
+        store.retryIfFailed()
+    }
+
+    @Test
+    fun noConnectionWithNothingKeptStaysOnTheWaitingScreen() = runTest {
+        val store = FeatureFlagsStore(Scripted(offline), Keeper())
+        store.load()
+        assertEquals(FeatureFlagsStatus.FAILED, store.status.value)
+    }
+
+    @Test
+    fun anyOtherFailureStaysOnTheWaitingScreenEvenWithFlagsKept() = runTest {
+        val keeper = Keeper(FeatureFlags(cacheSeconds = 60))
+        val store = FeatureFlagsStore(Scripted(kotlinx.serialization.SerializationException("bad json")), keeper)
+        store.load()
+        assertEquals(FeatureFlagsStatus.FAILED, store.status.value)
+    }
+
+    @Test
+    fun flagsThatSaidUpdateAreNeverKeptAndClearWhatWasKept() = runTest {
+        val keeper = Keeper(FeatureFlags(cacheSeconds = 60))
+        val store = FeatureFlagsStore(Scripted(FeatureFlags(updateRequired = true), offline), keeper)
+        store.load()
+        assertEquals(FeatureFlagsStatus.UPDATE_REQUIRED, store.status.value)
+        assertEquals(null, keeper.kept)
+        store.load()
+        assertEquals(FeatureFlagsStatus.UPDATE_REQUIRED, store.status.value)
+    }
 }

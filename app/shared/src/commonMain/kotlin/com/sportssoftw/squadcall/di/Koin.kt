@@ -4,6 +4,8 @@ import com.sportssoftw.squadcall.domain.repository.AgeGroupImportRepository
 import com.sportssoftw.squadcall.domain.repository.FeatureFlagsRepository
 import com.sportssoftw.squadcall.data.remote.FeatureFlagsRepositoryImpl
 import com.sportssoftw.squadcall.domain.config.FeatureFlagsStore
+import com.sportssoftw.squadcall.domain.config.FeatureFlagsKeeper
+import com.sportssoftw.squadcall.data.local.SettingsFeatureFlagsKeeper
 import com.sportssoftw.squadcall.data.cache.ResponseCache
 import com.sportssoftw.squadcall.data.remote.AgeGroupImportRepositoryImpl
 import io.ktor.http.HttpHeaders
@@ -156,7 +158,8 @@ val dataModule = module {
     single<ClubRepository> { ClubRepositoryImpl(get(), get()) }
     single<AgeGroupImportRepository> { AgeGroupImportRepositoryImpl(get(), get()) }
     single<FeatureFlagsRepository> { FeatureFlagsRepositoryImpl(get(), get()) }
-    single { FeatureFlagsStore(get()) }
+    single<FeatureFlagsKeeper> { SettingsFeatureFlagsKeeper(get()) }
+    single { FeatureFlagsStore(get(), get()) }
     single<TeamRepository> { TeamRepositoryImpl(get(), get()) }
     single<PlayerRepository> { PlayerRepositoryImpl(get(), get()) }
     single<AgeGroupPlayerRepository> { AgeGroupPlayerRepositoryImpl(get(), get()) }
