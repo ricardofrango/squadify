@@ -23,6 +23,7 @@ import io.ktor.client.statement.readRawBytes
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.isSuccess
 import com.sportssoftw.squadcall.model.StaffInvite
+import com.sportssoftw.squadcall.model.StaffInvitesSummary
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -95,8 +96,8 @@ class StaffInviteRepositoryImpl(
     private val appConfig: AppConfig
 ) : StaffInviteRepository {
 
-    override suspend fun getInvites(ageGroupId: String): List<StaffInvite> =
-        httpClient.get("${appConfig.baseUrl}/age-groups/$ageGroupId/invites").handleResponse()
+    override suspend fun getInvitesSummary(ageGroupId: String): StaffInvitesSummary =
+        httpClient.get("${appConfig.baseUrl}/age-groups/$ageGroupId/invites/summary").handleResponse()
 
     override suspend fun createInvite(ageGroupId: String, request: CreateStaffInviteRequest): StaffInvite =
         httpClient.post("${appConfig.baseUrl}/age-groups/$ageGroupId/invites") {

@@ -8,6 +8,7 @@ import com.sportssoftw.squadcall.domain.usecase.AddStaffToAgeGroupUseCase
 import com.sportssoftw.squadcall.domain.usecase.CreateAgeGroupsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupDetailsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupOpenItemsUseCase
+import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupOverviewUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupStaffUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetEligiblePlayersForAgeGroupUseCase
@@ -44,6 +45,7 @@ fun Route.ageGroupRoutes() {
     val getAgeGroupStaffUseCase by inject<GetAgeGroupStaffUseCase>()
     val getAgeGroupDetailsUseCase by inject<GetAgeGroupDetailsUseCase>()
     val getAgeGroupOpenItemsUseCase by inject<GetAgeGroupOpenItemsUseCase>()
+    val getAgeGroupOverviewUseCase by inject<GetAgeGroupOverviewUseCase>()
     val deleteAgeGroupUseCase by inject<DeleteAgeGroupUseCase>()
 
     authenticate("auth-jwt") {
@@ -111,6 +113,16 @@ fun Route.ageGroupRoutes() {
                 val currentUserId =
                     call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
                 call.respond(getAgeGroupOpenItemsUseCase(currentUserId, ageGroupId))
+            }
+
+            // The age group screen's parts in one read (TECHNICAL_DECISIONS §94); `?training=false` leaves training out.
+            get("/{ageGroupId}/overview") {
+                val ageGroupId = call.parameters["ageGroupId"]
+                    ?: return@get call.respond(HttpStatusCode.BadRequest)
+                val currentUserId =
+                    call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
+                val details = getAgeGroupDetailsUseCase(currentUserId, ageGroupId)
+                call.respond(getAgeGroupOverviewUseCase(currentUserId, ageGroupId, details, withTraining = call.request.queryParameters["training"] != "false"))
             }
 
             route("/{ageGroupId}/players") {

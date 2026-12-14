@@ -6,6 +6,7 @@ import com.sportssoftw.squadcall.model.*
 import com.sportssoftw.squadcall.security.JwtTokens
 import com.sportssoftw.squadcall.security.userId
 import io.ktor.http.*
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
@@ -45,6 +46,7 @@ fun Route.gameRoutes(tokens: JwtTokens) {
     val saveMatchReportUseCase by inject<SaveMatchReportUseCase>()
     val getClubMatchesUpdatesUseCase by inject<GetClubMatchesUpdatesUseCase>()
     val getTeamSeasonRecordUseCase by inject<GetTeamSeasonRecordUseCase>()
+    val getTeamOverviewUseCase by inject<GetTeamOverviewUseCase>()
     val getAgeGroupSeasonRecordUseCase by inject<GetAgeGroupSeasonRecordUseCase>()
     val getFullStatsUseCase by inject<GetFullStatsUseCase>()
     val getPlayerSeasonStatsUseCase by inject<GetPlayerSeasonStatsUseCase>()
@@ -244,7 +246,15 @@ fun Route.gameRoutes(tokens: JwtTokens) {
                         val request = call.receive<CreateMatchEventRequest>()
 
                         val event = addMatchEventUseCase(currentUserId, matchId, request)
-                        call.respond(HttpStatusCode.Created, event)
+                        if (call.wantsState()) {
+                            // The events and score after it, so the app doesn't read them again.
+                            call.respond(
+                                HttpStatusCode.Created,
+                                MatchEventAdded(event, getMatchEventsUseCase(currentUserId, matchId), getMatchScoreUseCase(currentUserId, matchId))
+                            )
+                        } else {
+                            call.respond(HttpStatusCode.Created, event)
+                        }
                     }
 
                     delete("/{eventId}") {
@@ -253,7 +263,9 @@ fun Route.gameRoutes(tokens: JwtTokens) {
                         val eventId = call.parameters["eventId"] ?: return@delete call.respond(HttpStatusCode.BadRequest)
 
                         val success = deleteMatchEventUseCase(currentUserId, matchId, eventId)
-                        if (success) {
+                        if (success && call.wantsState()) {
+                            call.respond(MatchEventsState(getMatchEventsUseCase(currentUserId, matchId), getMatchScoreUseCase(currentUserId, matchId)))
+                        } else if (success) {
                             call.respond(HttpStatusCode.NoContent)
                         } else {
                             call.respond(HttpStatusCode.InternalServerError, ErrorResponse("Failed to delete match event"))
@@ -283,6 +295,13 @@ fun Route.gameRoutes(tokens: JwtTokens) {
             val teamId = call.parameters["teamId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
             val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
             call.respond(getTeamSeasonRecordUseCase(currentUserId, teamId))
+        }
+
+        // The team screen's parts in one read: its details, season record and Full stats (TECHNICAL_DECISIONS §94).
+        get("/teams/{teamId}/overview") {
+            val teamId = call.parameters["teamId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
+            val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
+            call.respond(getTeamOverviewUseCase(currentUserId, teamId))
         }
 
         // Every player's stats for the Full stats table: only those who played for this team.
@@ -364,3 +383,6 @@ fun Route.gameRoutes(tokens: JwtTokens) {
         }
     }
 }
+
+/** Whether the app asked for the match's events and score in the answer to a change (`?include=state`). */
+private fun ApplicationCall.wantsState(): Boolean = request.queryParameters["include"] == "state"

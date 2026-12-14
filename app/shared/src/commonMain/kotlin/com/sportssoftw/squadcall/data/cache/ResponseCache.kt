@@ -133,12 +133,17 @@ suspend fun HttpClient.fetchText(url: String, block: HttpRequestBuilder.() -> Un
 }
 
 /** The user id: the `sub` claim of the access token (a JWT). Null for anything that isn't one. */
-internal fun userIdOf(token: String): String? {
+internal fun userIdOf(token: String): String? = claimOf(token, "sub")
+
+/** When the access token (a JWT) expires, in epoch milliseconds: its `exp` claim. Null for anything that isn't one. */
+internal fun expiryMillisOf(token: String): Long? = claimOf(token, "exp")?.toLongOrNull()?.times(1000)
+
+private fun claimOf(token: String, name: String): String? {
     val parts = token.split('.')
     if (parts.size != 3) return null
     return try {
         val payload = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(parts[1]).decodeToString()
-        cacheJson.parseToJsonElement(payload).jsonObject["sub"]?.jsonPrimitive?.content
+        cacheJson.parseToJsonElement(payload).jsonObject[name]?.jsonPrimitive?.content
     } catch (e: IllegalArgumentException) {
         null
     }

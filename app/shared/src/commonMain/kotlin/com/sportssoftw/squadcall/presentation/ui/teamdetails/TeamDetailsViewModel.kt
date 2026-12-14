@@ -5,8 +5,6 @@ import com.sportssoftw.squadcall.data.remote.isNotInPlan
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import com.sportssoftw.squadcall.domain.config.AppFeatures
 
@@ -14,10 +12,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.domain.usecase.GetFullStatsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetTeamDetailsUseCase
+import com.sportssoftw.squadcall.domain.usecase.GetTeamOverviewUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetTeamSeasonRecordUseCase
 import com.sportssoftw.squadcall.domain.repository.UiPreferencesRepository
 import com.sportssoftw.squadcall.model.SquadSort
 import com.sportssoftw.squadcall.model.StatsFilter
+import com.sportssoftw.squadcall.model.TeamOverview
 import com.sportssoftw.squadcall.presentation.errorMessage
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.msg_failed_to_load_team
@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class TeamDetailsViewModel(
+    private val getTeamOverviewUseCase: GetTeamOverviewUseCase,
     private val getTeamDetailsUseCase: GetTeamDetailsUseCase,
     private val getTeamSeasonRecordUseCase: GetTeamSeasonRecordUseCase,
     private val getFullStatsUseCase: GetFullStatsUseCase,
@@ -66,22 +67,35 @@ class TeamDetailsViewModel(
     private val _record = MutableStateFlow<TeamRecordUiState>(TeamRecordUiState.Loading)
     val record: StateFlow<TeamRecordUiState> = _record.asStateFlow()
 
+    /**
+     * Opens the screen: one read of the details, the season record and Full stats (TECHNICAL_DECISIONS §94), instead
+     * of three. A record the plan doesn't have shows its box, as before.
+     */
     fun load(teamId: String, forceReload: Boolean = false) {
         if (!forceReload && _state.value is TeamDetailsUiState.Idle) return
-        loadRecord(teamId)
+        // What's loaded stays (the stats filter with it) until the fresh answer replaces it.
+        if (_record.value !is TeamRecordUiState.Loaded) _record.value = TeamRecordUiState.Loading
 
         viewModelScope.launch {
             _state.update { TeamDetailsUiState.Loading }
             try {
-                val details = getTeamDetailsUseCase(teamId)
-                // Without club members (the coach app), a staff chip opens no member's page.
-                _state.update { TeamDetailsUiState.Idle(if (features.clubMembers) details else details.copy(canViewMembers = false)) }
+                show(getTeamOverviewUseCase(teamId), refreshing = false)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Per AI_GUIDELINES "No Raw Exception Messages in UI" -- never surface e.message.
                 val message = errorMessage(e, Res.string.msg_failed_to_load_team)
                 _state.update { TeamDetailsUiState.Error(message) }
             }
         }
+    }
+
+    /** Puts what the overview brought on the screen. [refreshing]: a pull-to-refresh, where a part that failed keeps what it showed. */
+    private fun show(overview: TeamOverview, refreshing: Boolean) {
+        val details = overview.details
+        // Without club members (the coach app), a staff chip opens no member's page.
+        _state.update { if (refreshing && it !is TeamDetailsUiState.Idle) it else TeamDetailsUiState.Idle(if (features.clubMembers) details else details.copy(canViewMembers = false)) }
+        _record.update { teamRecordState(overview.seasonRecord, overview.fullStats.value, it, refreshing) }
     }
 
     /**
@@ -93,18 +107,7 @@ class TeamDetailsViewModel(
         viewModelScope.launch(ForceRefresh) {
             _isRefreshing.value = true
             try {
-                coroutineScope {
-                    val record = async { runCatching { getTeamSeasonRecordUseCase(teamId) }.getOrNull() }
-                    val fullStats = async { runCatching { getFullStatsUseCase.team(teamId) }.getOrNull() }
-                    val fresh = getTeamDetailsUseCase(teamId)
-                    _state.update {
-                        if (it is TeamDetailsUiState.Idle) TeamDetailsUiState.Idle(if (features.clubMembers) fresh else fresh.copy(canViewMembers = false)) else it
-                    }
-                    record.await()?.let { r ->
-                        val previous = _record.value as? TeamRecordUiState.Loaded
-                        _record.update { TeamRecordUiState.Loaded(r, previous?.filter ?: StatsFilter.ALL, fullStats = fullStats.await() ?: previous?.fullStats) }
-                    }
-                }
+                show(getTeamOverviewUseCase(teamId), refreshing = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

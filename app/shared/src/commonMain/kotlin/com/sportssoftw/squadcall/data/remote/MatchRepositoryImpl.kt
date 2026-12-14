@@ -16,6 +16,8 @@ import com.sportssoftw.squadcall.model.MatchDetails
 import com.sportssoftw.squadcall.model.MatchListStatus
 import com.sportssoftw.squadcall.model.MatchesPage
 import com.sportssoftw.squadcall.model.MatchEvent
+import com.sportssoftw.squadcall.model.MatchEventAdded
+import com.sportssoftw.squadcall.model.MatchEventsState
 import com.sportssoftw.squadcall.model.MatchReport
 import com.sportssoftw.squadcall.model.MatchReportDetails
 import com.sportssoftw.squadcall.model.SaveMatchReportRequest
@@ -149,9 +151,13 @@ class MatchRepositoryImpl(
             contentType(ContentType.Application.Json); setBody(request)
         }.handleResponse()
 
-    override suspend fun deleteMatchEvent(matchId: String, eventId: String) {
-        httpClient.delete("${appConfig.baseUrl}/matches/$matchId/events/$eventId").handleResponse<Unit>()
-    }
+    override suspend fun addMatchEventWithState(matchId: String, request: CreateMatchEventRequest): MatchEventAdded =
+        httpClient.post("${appConfig.baseUrl}/matches/$matchId/events?include=state") {
+            contentType(ContentType.Application.Json); setBody(request)
+        }.handleResponse()
+
+    override suspend fun deleteMatchEvent(matchId: String, eventId: String): MatchEventsState =
+        httpClient.delete("${appConfig.baseUrl}/matches/$matchId/events/$eventId?include=state").handleResponse()
 
     override fun observeLiveMatch(matchId: String): Flow<SocketEvent<LiveMatchUpdate>> = channelFlow {
         // Browser WebSockets can't send an Authorization header, so the token travels as a query

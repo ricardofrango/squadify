@@ -453,10 +453,8 @@ class LiveMatchViewModel(
     /** One of our players scored; [assistPlayerId] is optional. The server saves the goal and its assist
      * together, so the event list is refetched to pick up the assist alongside the goal. */
     override fun onLogPlayerGoal(scorerId: String, assistPlayerId: String?, minute: Int) = runSubmitting { _ ->
-        addMatchEventUseCase(matchId, CreateMatchEventRequest(EventType.GOAL, minute, playerId = scorerId, assistPlayerId = assistPlayerId))
-        val events = getMatchEventsUseCase(matchId)
-        val score = getMatchScoreUseCase(matchId)
-        ({ it.copy(events = events.sortedBy { e -> e.minute }, score = score) })
+        val added = addMatchEventUseCase.withState(matchId, CreateMatchEventRequest(EventType.GOAL, minute, playerId = scorerId, assistPlayerId = assistPlayerId))
+        ({ it.copy(events = added.events.sortedBy { e -> e.minute }, score = added.score) })
     }
 
     override fun onSubstitute(outPlayerId: String, inPlayerId: String, minute: Int) = runSubmitting { _ ->
@@ -472,10 +470,9 @@ class LiveMatchViewModel(
     }
 
     override fun onDeleteEvent(eventId: String) = runSubmitting { _ ->
-        deleteMatchEventUseCase(matchId, eventId)
-        val score = getMatchScoreUseCase(matchId)
+        val after = deleteMatchEventUseCase(matchId, eventId)
         // Deleting a goal also removes its linked assist on the server -- drop both here.
-        ({ it.copy(events = it.events.filterNot { e -> e.id == eventId || e.relatedEventId == eventId }, score = score) })
+        ({ it.copy(events = it.events.filterNot { e -> e.id == eventId || e.relatedEventId == eventId }, score = after.score) })
     }
 
     /** Deletes both halves of a logged substitution together -- see LiveMatchScreen's paired row. */
@@ -486,9 +483,8 @@ class LiveMatchViewModel(
     }
 
     private fun addEvent(request: CreateMatchEventRequest) = runSubmitting { _ ->
-        val event = addMatchEventUseCase(matchId, request)
-        val score = getMatchScoreUseCase(matchId)
-        ({ it.copy(events = it.events.with(event), score = score) })
+        val added = addMatchEventUseCase.withState(matchId, request)
+        ({ it.copy(events = it.events.with(added.event), score = added.score) })
     }
 
     /** [added] in the event list once each (the socket may have brought them in already), by minute. */

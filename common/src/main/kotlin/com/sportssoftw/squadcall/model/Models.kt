@@ -226,6 +226,24 @@ data class MatchScore(
     val opponentScore: Int
 )
 
+/**
+ * A match's events (soonest first) and score after a change: what `POST` and `DELETE /matches/{id}/events` answer with
+ * `?include=state`, so the live screen doesn't read them again (TECHNICAL_DECISIONS §94). Without it they answer as before.
+ */
+@Serializable
+data class MatchEventsState(
+    val events: List<MatchEvent>,
+    val score: MatchScore
+)
+
+/** [event] as logged (a goal's assist comes with it), and the match's [events] and [score] after it (`?include=state`). */
+@Serializable
+data class MatchEventAdded(
+    val event: MatchEvent,
+    val events: List<MatchEvent>,
+    val score: MatchScore
+)
+
 @Serializable
 data class LiveMatchUpdate(
     val event: MatchEvent? = null,

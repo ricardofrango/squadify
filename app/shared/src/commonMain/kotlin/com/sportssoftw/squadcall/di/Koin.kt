@@ -186,7 +186,7 @@ val domainModule = module {
     factory { ChangePasswordUseCase(get()) }
     factory { RegisterFcmTokenUseCase(get()) }
     factory { RemoveFcmTokenUseCase(get(), get()) }
-    factory { RegisterCurrentFcmTokenUseCase(get(), get()) }
+    factory { RegisterCurrentFcmTokenUseCase(get(), get(), get(), get()) }
     factory { GetClubDetailsUseCase(get(), get(), get(), get()) }
     factory { GetClubUseCase(get()) }
     factory { UpdateClubUseCase(get()) }
@@ -196,6 +196,7 @@ val domainModule = module {
     factory { UpdateClubPermissionsUseCase(get()) }
     factory { GetClubHomeUseCase(get()) }
     factory { GetTeamDetailsUseCase(get()) }
+    factory { GetTeamOverviewUseCase(get()) }
     factory { GetTeamSeasonRecordUseCase(get()) }
     factory { GetPlayerDetailsUseCase(get()) }
     factory { GetPlayerSeasonStatsUseCase(get()) }
@@ -203,6 +204,7 @@ val domainModule = module {
     factory { GetAgeGroupsUseCase(get()) }
     factory { GetAgeGroupDetailsUseCase(get()) }
     factory { GetAgeGroupHomeUseCase(get()) }
+    factory { GetAgeGroupOverviewUseCase(get()) }
     factory { GetAgeGroupSeasonRecordUseCase(get()) }
     factory { GetFullStatsUseCase(get(), get()) }
     factory { CreateSeasonUseCase(get()) }

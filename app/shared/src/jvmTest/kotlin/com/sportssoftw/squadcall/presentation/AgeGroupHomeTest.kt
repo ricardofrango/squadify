@@ -9,6 +9,7 @@ import com.sportssoftw.squadcall.domain.repository.TrainingSessionRepository
 import com.sportssoftw.squadcall.domain.repository.UiPreferencesRepository
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupDetailsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupHomeUseCase
+import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupOverviewUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupSeasonRecordUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetFullStatsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetTrainingPlansUseCase
@@ -19,6 +20,9 @@ import com.sportssoftw.squadcall.domain.usecase.RemoveStaffFromAgeGroupUseCase
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.AgeGroupDetails
 import com.sportssoftw.squadcall.model.AgeGroupHome
+import com.sportssoftw.squadcall.model.AgeGroupOverview
+import com.sportssoftw.squadcall.model.Section
+import com.sportssoftw.squadcall.model.SectionIssue
 import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.ClubHomeAlert
 import com.sportssoftw.squadcall.model.ClubHomeAlertMatch
@@ -69,6 +73,15 @@ class AgeGroupHomeTest {
             canAddStaff = false, canCreateTeam = false, canManageMatch = false, canAssignPlayersToAgeGroup = false
         )
         override suspend fun getAgeGroupHome(ageGroupId: String) = home
+        // The screen reads everything in one: the open items, and what the plan doesn't give (stats, training) missing.
+        override suspend fun getAgeGroupOverview(ageGroupId: String, withTraining: Boolean) = AgeGroupOverview(
+            details = getAgeGroupDetails(ageGroupId),
+            home = Section(home),
+            seasonRecord = Section(issue = SectionIssue.NOT_IN_PLAN),
+            fullStats = Section(issue = SectionIssue.NOT_IN_PLAN),
+            trainingPlans = if (withTraining) Section(issue = SectionIssue.NOT_IN_PLAN) else null,
+            trainingSessions = if (withTraining) Section(issue = SectionIssue.NOT_IN_PLAN) else null
+        )
 
         companion object {
             fun unusedRepository(): AgeGroupRepository =
@@ -84,6 +97,7 @@ class AgeGroupHomeTest {
     }
 
     private fun viewModel(repo: AgeGroupRepository) = AgeGroupDetailsViewModel(
+        GetAgeGroupOverviewUseCase(repo),
         GetAgeGroupDetailsUseCase(repo),
         GetAgeGroupHomeUseCase(repo),
         GetAgeGroupSeasonRecordUseCase(repo),

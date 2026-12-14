@@ -62,6 +62,7 @@ class EditAgeGroupCrestTest {
             canAddStaff = true, canCreateTeam = true, canManageMatch = true, canAssignPlayersToAgeGroup = true, canEditAgeGroup = true
         )
         override suspend fun getAgeGroupHome(ageGroupId: String) = com.sportssoftw.squadcall.model.AgeGroupHome(emptyList())
+        override suspend fun getAgeGroupOverview(ageGroupId: String, withTraining: Boolean): com.sportssoftw.squadcall.model.AgeGroupOverview = error("not used")
         override suspend fun getAgeGroups(clubId: String): List<AgeGroup> = emptyList()
         override suspend fun updateAgeGroup(ageGroupId: String, request: UpdateAgeGroupRequest) { updates += request }
         override suspend fun uploadAgeGroupLogo(ageGroupId: String, bytes: ByteArray): String {

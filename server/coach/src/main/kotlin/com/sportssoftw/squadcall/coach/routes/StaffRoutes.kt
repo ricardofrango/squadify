@@ -3,6 +3,7 @@ package com.sportssoftw.squadcall.coach.routes
 import com.sportssoftw.squadcall.presentation.routes.appLanguage
 import com.sportssoftw.squadcall.coach.domain.AcceptStaffInviteUseCase
 import com.sportssoftw.squadcall.coach.domain.CreateStaffInviteUseCase
+import com.sportssoftw.squadcall.coach.domain.GetStaffInvitesSummaryUseCase
 import com.sportssoftw.squadcall.coach.domain.GetStaffInvitesUseCase
 import com.sportssoftw.squadcall.coach.domain.RemoveStaffUseCase
 import com.sportssoftw.squadcall.coach.domain.RevokeStaffInviteUseCase
@@ -26,6 +27,7 @@ import org.koin.ktor.ext.inject
 fun Route.staffRoutes() {
     val createInvite by inject<CreateStaffInviteUseCase>()
     val getInvites by inject<GetStaffInvitesUseCase>()
+    val getInvitesSummary by inject<GetStaffInvitesSummaryUseCase>()
     val revokeInvite by inject<RevokeStaffInviteUseCase>()
     val acceptInvite by inject<AcceptStaffInviteUseCase>()
     val removeStaff by inject<RemoveStaffUseCase>()
@@ -37,6 +39,12 @@ fun Route.staffRoutes() {
                     val ageGroupId = call.parameters["ageGroupId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                     val userId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
                     call.respond(getInvites(userId, ageGroupId))
+                }
+                // The codes and whether the plan has room for more staff, in one read (the Invite staff screen).
+                get("/summary") {
+                    val ageGroupId = call.parameters["ageGroupId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
+                    val userId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
+                    call.respond(getInvitesSummary(userId, ageGroupId))
                 }
                 post {
                     val ageGroupId = call.parameters["ageGroupId"] ?: return@post call.respond(HttpStatusCode.BadRequest)

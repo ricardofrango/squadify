@@ -18,6 +18,7 @@ import com.sportssoftw.squadcall.model.ClubRole
 import com.sportssoftw.squadcall.model.CoachSpace
 import com.sportssoftw.squadcall.model.CreateStaffInviteRequest
 import com.sportssoftw.squadcall.model.StaffInvite
+import com.sportssoftw.squadcall.model.StaffInvitesSummary
 import com.sportssoftw.squadcall.domain.repository.FcmTokenRepository
 import com.sportssoftw.squadcall.domain.repository.UserRepository
 import com.sportssoftw.squadcall.domain.service.PushNotificationService
@@ -145,6 +146,24 @@ class GetStaffInvitesUseCase(
         val ageGroup = ageGroupRepository.ageGroupOrNotFound(ageGroupId)
         accessPolicy.requireManageStaff(userId, GameScope(ageGroup.clubId, ageGroupId = ageGroupId))
         invites.pending(ageGroupId, clock.now()).map { it.toModel(ageGroup) }
+    }
+}
+
+/**
+ * The Invite staff screen in one read: the owner's waiting codes ([GetStaffInvitesUseCase], which checks the caller
+ * may manage staff) and whether the age group is full of staff on the space's plan, instead of the app reading the
+ * whole age group details for that one field.
+ */
+class GetStaffInvitesSummaryUseCase(
+    private val getInvites: GetStaffInvitesUseCase,
+    private val ageGroupRepository: AgeGroupRepository,
+    private val plans: CoachPlans,
+    private val transactionManager: TransactionManager
+) {
+    suspend operator fun invoke(userId: String, ageGroupId: String): StaffInvitesSummary {
+        val invites = getInvites(userId, ageGroupId)
+        val fullOn = transactionManager.runInTransaction { plans.staffFullOn(ageGroupRepository.ageGroupOrNotFound(ageGroupId).clubId, ageGroupId) }
+        return StaffInvitesSummary(invites, fullOn)
     }
 }
 
