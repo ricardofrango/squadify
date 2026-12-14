@@ -68,6 +68,7 @@ import com.sportssoftw.squadcall.domain.usecase.RemoveFcmTokenUseCase
 import com.sportssoftw.squadcall.coach.domain.AcceptStaffInviteUseCase
 import com.sportssoftw.squadcall.coach.domain.CoachSeasons
 import com.sportssoftw.squadcall.coach.domain.CreateStaffInviteUseCase
+import com.sportssoftw.squadcall.coach.domain.GetStaffInvitesSummaryUseCase
 import com.sportssoftw.squadcall.coach.domain.GetStaffInvitesUseCase
 import com.sportssoftw.squadcall.coach.domain.RemoveStaffUseCase
 import com.sportssoftw.squadcall.coach.domain.RevokeStaffInviteUseCase
@@ -304,6 +305,7 @@ val coachModule = module {
     single<StaffInviteRepository> { ExposedStaffInviteRepository() }
     factory { CreateStaffInviteUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { GetStaffInvitesUseCase(get(), get(), get(), get()) }
+    factory { GetStaffInvitesSummaryUseCase(get(), get(), get(), get()) }
     factory { RevokeStaffInviteUseCase(get(), get(), get(), get()) }
     factory { AcceptStaffInviteUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { RemoveStaffUseCase(get(), get(), get(), get()) }
@@ -322,6 +324,7 @@ val coachModule = module {
     factory { OpenItems(get(), get(), get(), get(), get()) }
     // A space's owner coaches every age group in it without a staff row: no "needs a coach" item.
     factory { GetAgeGroupOpenItemsUseCase(get(), get(), get(), get(), get(), get(), get(), checksCoach = false) }
+    factory { GetAgeGroupOverviewUseCase(get(), get(), get(), get(), get()) }
     factory { GetPlayerUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { GetPlayersUseCase(get(), get(), get(), get(), get()) }
     factory { GetAgeGroupPlayersByClubUseCase(get(), get(), get()) }
@@ -340,6 +343,7 @@ val coachModule = module {
     // Matches, call-ups, the live game, the record and report, and stats: the shared use cases.
     factory { GetAgeGroupSeasonRecordUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { GetTeamSeasonRecordUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { GetTeamOverviewUseCase(get(), get(), get()) }
     factory { GetFullStatsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { GetPlayerSeasonStatsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { CreateMatchUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }

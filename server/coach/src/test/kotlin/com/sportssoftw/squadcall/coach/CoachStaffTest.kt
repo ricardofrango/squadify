@@ -12,6 +12,7 @@ import com.sportssoftw.squadcall.model.SpaceAgeGroups
 import com.sportssoftw.squadcall.model.SpaceSetup
 import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.model.StaffInvite
+import com.sportssoftw.squadcall.model.StaffInvitesSummary
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
@@ -79,6 +80,32 @@ class CoachStaffTest {
         assertEquals(listOf(spaceId), api.get("/v1/spaces") { bearerAuth(joao) }.body<List<SpaceAgeGroups>>().map { it.space.id })
         assertEquals(HttpStatusCode.NoContent, api.delete("/v1/age-groups/${setup.ageGroup.id}/staff/$joaoId") { bearerAuth(owner) }.status)
         assertTrue(api.get("/v1/spaces") { bearerAuth(joao) }.body<List<SpaceAgeGroups>>().isEmpty())
+    }
+
+    @Test
+    fun theInvitesSummaryGivesTheCodesAndWhetherThePlanIsFullInOneRead() = testApplication {
+        application { module() }
+        val api = jsonClient()
+        val owner = api.signUp()
+        val setup = api.post("/v1/space") {
+            json(owner, SetUpSpaceRequest("Ana's team", SportType.FOOTBALL, AgeGroupItemRequest("Sub-12", 2015, 2015), "Sub-12 A"))
+        }.body<SpaceSetup>()
+        val summary = "/v1/age-groups/${setup.ageGroup.id}/invites/summary"
+
+        // Free: the owner alone fills the age group, so the plan is full and no code can be made.
+        val free = api.get(summary) { bearerAuth(owner) }.body<StaffInvitesSummary>()
+        assertEquals(PlanLimits.FREE, free.staffFullOnPlan)
+        assertTrue(free.invites.isEmpty())
+
+        // Pro: room, and the waiting code is in the same answer as in the list.
+        api.setPlan(setup.space.id, PlanLimits.PRO)
+        val invite = api.post("/v1/age-groups/${setup.ageGroup.id}/invites") { bearerAuth(owner) }.body<StaffInvite>()
+        val pro = api.get(summary) { bearerAuth(owner) }.body<StaffInvitesSummary>()
+        assertEquals(null, pro.staffFullOnPlan)
+        assertEquals(listOf(invite.code), pro.invites.map { it.code })
+
+        // Only who may manage staff reads it, as for the list.
+        assertEquals(HttpStatusCode.Forbidden, api.get(summary) { bearerAuth(api.signUp()) }.status)
     }
 
     @Test

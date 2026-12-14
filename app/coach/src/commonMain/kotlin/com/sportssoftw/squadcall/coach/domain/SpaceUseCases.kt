@@ -12,6 +12,7 @@ import com.sportssoftw.squadcall.domain.config.OwnSpace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.sportssoftw.squadcall.model.StaffInvite
+import com.sportssoftw.squadcall.model.StaffInvitesSummary
 
 /** Every space the coach is in; each load also keeps [OwnSpacePlan] up to date, the plans included. */
 class GetSpacesUseCase(
@@ -158,8 +159,9 @@ class JoinWithCodeUseCase(private val spaceRepository: SpaceRepository) {
     suspend operator fun invoke(code: String): CoachSpace = spaceRepository.acceptInvite(JoinCode.normalize(code))
 }
 
+/** The waiting codes and whether the age group is full of staff on the plan, in one read. */
 class GetStaffInvitesUseCase(private val staffInviteRepository: StaffInviteRepository) {
-    suspend operator fun invoke(ageGroupId: String): List<StaffInvite> = staffInviteRepository.getInvites(ageGroupId)
+    suspend operator fun invoke(ageGroupId: String): StaffInvitesSummary = staffInviteRepository.getInvitesSummary(ageGroupId)
 }
 
 /** A code to share by hand, or with an [email] also sent there, in [language] (the app's, "en" or "pt"). */

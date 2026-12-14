@@ -12,6 +12,7 @@ import com.sportssoftw.squadcall.model.RegisterRequest
 import com.sportssoftw.squadcall.model.TokenResponse
 import com.sportssoftw.squadcall.model.User
 import kotlinx.coroutines.test.runTest
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -92,6 +93,55 @@ class CheckAndRefreshSessionUseCaseTest {
     fun noStoredRefreshTokenMeansSignedOutWithoutCallingTheServer() = runTest {
         val session = FakeSessionRepository(access = null, refresh = null)
         val useCase = CheckAndRefreshSessionUseCase(FakeAuthRepository { error("must not be called") }, session)
+
+        assertFalse(useCase())
+    }
+
+    // ---- An access token with more than an hour left is not refreshed again (TECHNICAL_DECISIONS §94) ----
+
+    private val nowMillis = 1_800_000_000_000L
+
+    /** An access token (a JWT, unsigned here: only its claims are read) that ends [secondsLeft] after [nowMillis]. */
+    private fun accessTokenEndingIn(secondsLeft: Long): String {
+        val encode = { json: String -> Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(json.encodeToByteArray()) }
+        val exp = nowMillis / 1000 + secondsLeft
+        return "${encode("{\"alg\":\"HS256\"}")}.${encode("{\"sub\":\"u1\",\"exp\":$exp}")}.signature"
+    }
+
+    @Test
+    fun aTokenWithMoreThanAnHourLeftStaysSignedInWithoutCallingTheServer() = runTest {
+        val session = FakeSessionRepository(access = accessTokenEndingIn(2 * 3600))
+        val useCase = CheckAndRefreshSessionUseCase(FakeAuthRepository { error("must not be called") }, session, now = { nowMillis })
+
+        assertTrue(useCase())
+        assertEquals("old-refresh", session.refresh)
+    }
+
+    @Test
+    fun aTokenWithLessThanAnHourLeftIsRefreshed() = runTest {
+        val session = FakeSessionRepository(access = accessTokenEndingIn(30 * 60))
+        val useCase = CheckAndRefreshSessionUseCase(FakeAuthRepository { TokenResponse("new-access", "new-refresh") }, session, now = { nowMillis })
+
+        assertTrue(useCase())
+        assertEquals("new-access", session.access)
+        assertEquals("new-refresh", session.refresh)
+    }
+
+    @Test
+    fun anExpiredTokenIsRefreshedAndARefusedRefreshEndsTheSession() = runTest {
+        val session = FakeSessionRepository(access = accessTokenEndingIn(-60))
+        val useCase = CheckAndRefreshSessionUseCase(
+            FakeAuthRepository { throw ApiException(401, "AUTH_001", "Invalid refresh token") }, session, now = { nowMillis }
+        )
+
+        assertFalse(useCase())
+        assertNull(session.refresh)
+    }
+
+    @Test
+    fun noStoredRefreshTokenMeansSignedOutEvenWithAFreshAccessToken() = runTest {
+        val session = FakeSessionRepository(access = accessTokenEndingIn(2 * 3600), refresh = null)
+        val useCase = CheckAndRefreshSessionUseCase(FakeAuthRepository { error("must not be called") }, session, now = { nowMillis })
 
         assertFalse(useCase())
     }

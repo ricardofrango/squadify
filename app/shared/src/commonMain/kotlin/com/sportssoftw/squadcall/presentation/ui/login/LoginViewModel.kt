@@ -27,7 +27,7 @@ class LoginViewModel(
             _state.update { LoginUiState.Loading }
             try {
                 loginUseCase(email, password)
-                registerCurrentFcmTokenUseCase()
+                registerCurrentFcmTokenUseCase(force = true)
                 // The app's own home: in the clubs app a single-club user goes straight to their club
                 // instead of the club list (see SplashViewModel).
                 _navigationEvent.emit(LoginNavigationEvent.NavigateToHome(signedInHome.screen()))

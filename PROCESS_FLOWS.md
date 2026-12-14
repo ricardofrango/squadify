@@ -243,6 +243,8 @@ graph TD
     B2 --> Z2(["Return success -- always, even if zero rows matched"])
 ```
 
+The apps post the token from the splash only when the user or token changed since the last call that worked (`RegisterCurrentFcmTokenUseCase`, `fcm_registered` in the preferences); a login always posts it. The splash also skips `POST /v1/auth/refresh` while the access token has more than an hour left (`CheckAndRefreshSessionUseCase`, reading `exp`).
+
 `POST /v1/fcm-tokens` registers the caller's device; `DELETE /v1/fcm-tokens` (token in the body, not the
 path -- FCM tokens are opaque strings up to ~4096 chars, not idiomatic as a URL segment) removes it,
 called by the client as part of its own logout flow. There is no server-side "logout" concept otherwise
@@ -929,6 +931,24 @@ Everything on screen is derived on the client by shared code (`SeasonStats.kt`):
 - **`memberSeasons()`:** each player's apps, minutes and the teams he played for (Members tab).
 - **`averageRating()` / `playersUsed()`:** per team, for the Teams tab cards.
 
+### 4.4e Get Age Group Overview (`GetAgeGroupOverviewUseCase`, both servers)
+
+`GET /age-groups/{ageGroupId}/overview[?training=false]`: the age group screen's parts in one read (`TECHNICAL_DECISIONS.md` §94), in place of the six calls of §4.4b, §3.3c, §4.4c, §4.6d and the two training lists. The route reads the details like `/details` does (the coach server adds `staffFullOnPlan` and `canLeaveAgeGroup`); a refused or missing age group fails here, with the details' status, before anything else is read.
+
+```mermaid
+graph TD
+    A[Start: userId, ageGroupId, details, withTraining] --> H["home = section(GetAgeGroupOpenItemsUseCase §3.3c)"]
+    H --> R["seasonRecord = section(GetAgeGroupSeasonRecordUseCase §4.4c)"]
+    R --> F["fullStats = section(GetFullStatsUseCase.ageGroup §4.6d)"]
+    F --> T{withTraining?}
+    T -- Yes --> P["trainingPlans = section(GetTrainingPlansUseCase), trainingSessions = section(GetTrainingSessionsUseCase)"]
+    T -- No --> N["both null"]
+    P --> Z(["Return AgeGroupOverview"])
+    N --> Z
+```
+
+`section(read)` runs the use case behind that part's own route, so its access check and plan rule apply. It returns `Section(value)` on success; `Section(issue = NOT_IN_PLAN)` on `PlanLimitException`, `HIDDEN` on `ForbiddenException`, and `FAILED` (logged as a warning) on any other exception. Cancellation is rethrown. The parts are read one after the other.
+
 ### 4.4d Age Group Crest (`UploadAgeGroupLogoUseCase` / `DeleteAgeGroupLogoUseCase` / `GetAgeGroupLogoUseCase`)
 
 The crest of the club an age group plays for (the coach app's "Povoense - Sub 11"; `TECHNICAL_DECISIONS.md` §57, §72). `PUT /age-groups/{ageGroupId}/logo` (raw PNG or JPEG body) → the new `logoUrl`; `DELETE /age-groups/{ageGroupId}/logo`; `GET /age-groups/{ageGroupId}/logo/{imageId}.png`. It works like an opponent's logo (§6.5): checked and resized to a PNG, a new image id on every upload, the old file deleted first, and only the current one served.
@@ -1104,6 +1124,10 @@ The W/D/L record, form, goals and team leaders are all derived on the client fro
   - Ties share a rank (1, 1, 1, 4), ordered by name.
   - The rating board needs at least two rated matches per player.
   - **The ranking shown** in Team leaders isn't this games-only board but the team's Full stats final ranking (§4.6d: games and trainings, Absent counting as 0, at least two ratings), from `GET /teams/{teamId}/full-stats` loaded after the record (`TeamRecordUiState.Loaded.leaders()`). Until it loads, or if it fails, the ranking is left out. The age group's leaders card ranks the same way.
+
+### 4.6e Get Team Overview (`GetTeamOverviewUseCase`, both servers)
+
+`GET /teams/{teamId}/overview` (shared game routes): the team screen's three reads in one. `details` comes from `GetTeamDetailsUseCase` (§4.6b), which refuses the whole answer to someone who may not see the team. `seasonRecord` (§4.6c) and `fullStats` (§4.6d) are each a `Section`, read as in §4.4e: a part the plan lacks comes back as `NOT_IN_PLAN`, not as a 403.
 
 ### 4.6d Get Full Stats (`GetFullStatsUseCase`)
 
@@ -1898,6 +1922,8 @@ Before kickoff, positions can be left empty (the coach is still placing players)
 Every arrangement saved during the game is also kept (`match_lineup_changes`, V26), with the one at kickoff (§8.0), so a finished match can be replayed on its Timeline tab (§7.1b). `matchTimeline` replays them with the substitutions and red cards in the order they were logged; arrangements saved at the same minute with nothing in between are one entry.
 
 ### 8.1 Add Match Event (`AddMatchEventUseCase`)
+
+> **Answer with the state (phase 3).** `POST /matches/{id}/events?include=state` answers 201 with `MatchEventAdded` (the event, the match's events and score), and `DELETE .../events/{eventId}?include=state` (§8.1b) answers 200 with `MatchEventsState`, so the live match screen needs no read after a write. Without `include=state` the answers are the 201 event and the 204 of older apps.
 
 ```mermaid
 graph TD
@@ -3262,6 +3288,8 @@ graph TD
     K -- lost a race --> C3(["Throw ConflictException: rolls back"])
     K -- marked --> Z(["Return CoachSpace, isOwner = false"])
 ```
+
+`GET /age-groups/{id}/invites/summary` (`GetStaffInvitesSummaryUseCase`, phase 3) gives the same list with `staffFullOnPlan` (`CoachPlans.staffFullOn`), the one read behind the Invite staff screen.
 
 The owner sees the codes still waiting (`GET /age-groups/{id}/invites`, `GetStaffInvitesUseCase`: `requireManageStaff`, then the age group's unused, unexpired codes) and withdraws one (`DELETE /age-groups/{id}/invites/{code}`, `RevokeStaffInviteUseCase`: the same gate, `NotFoundException` when the code isn't one of the age group's unused codes).
 

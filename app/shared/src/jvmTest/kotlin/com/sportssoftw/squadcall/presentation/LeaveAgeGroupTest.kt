@@ -10,6 +10,7 @@ import com.sportssoftw.squadcall.domain.repository.TrainingSessionRepository
 import com.sportssoftw.squadcall.domain.repository.UiPreferencesRepository
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupDetailsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupHomeUseCase
+import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupOverviewUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupSeasonRecordUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetFullStatsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetTrainingPlansUseCase
@@ -72,6 +73,15 @@ class LeaveAgeGroupTest {
             if (currentPassword != "right") throw ApiException(400, "AUTH_003", "Wrong password")
         }
         override suspend fun getAgeGroupHome(ageGroupId: String) = com.sportssoftw.squadcall.model.AgeGroupHome(emptyList())
+        // The screen reads everything in one; only the details matter here, the rest is missing for the plan.
+        override suspend fun getAgeGroupOverview(ageGroupId: String, withTraining: Boolean) = com.sportssoftw.squadcall.model.AgeGroupOverview(
+            details = getAgeGroupDetails(ageGroupId),
+            home = com.sportssoftw.squadcall.model.Section(com.sportssoftw.squadcall.model.AgeGroupHome(emptyList())),
+            seasonRecord = com.sportssoftw.squadcall.model.Section(issue = com.sportssoftw.squadcall.model.SectionIssue.NOT_IN_PLAN),
+            fullStats = com.sportssoftw.squadcall.model.Section(issue = com.sportssoftw.squadcall.model.SectionIssue.NOT_IN_PLAN),
+            trainingPlans = if (withTraining) com.sportssoftw.squadcall.model.Section(issue = com.sportssoftw.squadcall.model.SectionIssue.NOT_IN_PLAN) else null,
+            trainingSessions = if (withTraining) com.sportssoftw.squadcall.model.Section(issue = com.sportssoftw.squadcall.model.SectionIssue.NOT_IN_PLAN) else null
+        )
         override suspend fun getAgeGroups(clubId: String): List<AgeGroup> = emptyList()
         override suspend fun getAgeGroupSeasonRecord(ageGroupId: String): AgeGroupSeasonRecord = error("not used")
         override suspend fun getAgeGroupFullStats(ageGroupId: String): FullStatsData = error("not used")
@@ -95,6 +105,7 @@ class LeaveAgeGroupTest {
         Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, _, _ -> error("not used") } as T
 
     private fun viewModel(repo: AgeGroupRepository) = AgeGroupDetailsViewModel(
+        GetAgeGroupOverviewUseCase(repo),
         GetAgeGroupDetailsUseCase(repo),
         GetAgeGroupHomeUseCase(repo),
         GetAgeGroupSeasonRecordUseCase(repo),

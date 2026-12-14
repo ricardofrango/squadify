@@ -3,6 +3,7 @@ package com.sportssoftw.squadcall.domain.repository
 import com.sportssoftw.squadcall.model.AddStaffToAgeGroupRequest
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.AgeGroupDetails
+import com.sportssoftw.squadcall.model.AgeGroupOverview
 import com.sportssoftw.squadcall.model.AgeGroupStaffMember
 import com.sportssoftw.squadcall.model.CreateAgeGroupsRequest
 
@@ -13,6 +14,11 @@ interface AgeGroupRepository {
     /** Deletes the age group for good, with its teams, games and training (and on the coach server its lone players). */
     suspend fun deleteAgeGroup(ageGroupId: String)
     suspend fun getAgeGroupDetails(ageGroupId: String): AgeGroupDetails
+    /**
+     * The age group screen's parts in one read (`/overview`): details, Home's open items, season record, Full stats and,
+     * with [withTraining], the training plans and sessions. A part the plan or role doesn't give comes back missing, with why.
+     */
+    suspend fun getAgeGroupOverview(ageGroupId: String, withTraining: Boolean): AgeGroupOverview
     /** The age group Home tab's open items, for what the signed-in user may act on (both servers). */
     suspend fun getAgeGroupHome(ageGroupId: String): com.sportssoftw.squadcall.model.AgeGroupHome
     suspend fun getAgeGroupSeasonRecord(ageGroupId: String): com.sportssoftw.squadcall.model.AgeGroupSeasonRecord

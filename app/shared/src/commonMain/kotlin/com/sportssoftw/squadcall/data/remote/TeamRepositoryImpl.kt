@@ -7,6 +7,7 @@ import com.sportssoftw.squadcall.domain.repository.TeamRepository
 import com.sportssoftw.squadcall.model.CreateTeamsRequest
 import com.sportssoftw.squadcall.model.Team
 import com.sportssoftw.squadcall.model.TeamDetails
+import com.sportssoftw.squadcall.model.TeamOverview
 import com.sportssoftw.squadcall.model.TeamSeasonRecord
 import com.sportssoftw.squadcall.model.UpdateTeamRequest
 import io.ktor.client.*
@@ -25,6 +26,9 @@ class TeamRepositoryImpl(
 
     override suspend fun getTeamDetails(teamId: String): TeamDetails =
         httpClient.cachedGet("${appConfig.baseUrl}/teams/$teamId/details", CacheKind.MATCH)
+
+    override suspend fun getTeamOverview(teamId: String): TeamOverview =
+        httpClient.cachedGet("${appConfig.baseUrl}/teams/$teamId/overview", CacheKind.MATCH)
 
     override suspend fun getTeamSeasonRecord(teamId: String): TeamSeasonRecord =
         httpClient.cachedGet("${appConfig.baseUrl}/teams/$teamId/season-record", CacheKind.MATCH)

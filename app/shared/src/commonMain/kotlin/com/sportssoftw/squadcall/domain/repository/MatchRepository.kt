@@ -8,6 +8,8 @@ import com.sportssoftw.squadcall.model.LiveMatchUpdate
 import com.sportssoftw.squadcall.model.Match
 import com.sportssoftw.squadcall.model.MatchDetails
 import com.sportssoftw.squadcall.model.MatchEvent
+import com.sportssoftw.squadcall.model.MatchEventAdded
+import com.sportssoftw.squadcall.model.MatchEventsState
 import com.sportssoftw.squadcall.model.MatchReport
 import com.sportssoftw.squadcall.model.MatchReportDetails
 import com.sportssoftw.squadcall.model.SaveMatchReportRequest
@@ -62,7 +64,10 @@ interface MatchRepository {
     suspend fun getMatchEvents(matchId: String): List<MatchEvent>
     suspend fun getMatchScore(matchId: String): MatchScore
     suspend fun addMatchEvent(matchId: String, request: CreateMatchEventRequest): MatchEvent
-    suspend fun deleteMatchEvent(matchId: String, eventId: String)
+    // The same, and the match's events and score after it in the answer (`?include=state`), so they aren't read again.
+    suspend fun addMatchEventWithState(matchId: String, request: CreateMatchEventRequest): MatchEventAdded
+    // Deleting a goal takes its assist with it; the answer has the events and score after it.
+    suspend fun deleteMatchEvent(matchId: String, eventId: String): MatchEventsState
     // Cold: opens a WebSocket to `/matches/{matchId}/live` when collected and closes it when the
     // collector cancels: [SocketEvent.Open] once it's open, then its updates; it ends (or throws) when
     // the socket drops. Reopening is ObserveLiveMatchUseCase's (keepConnected).

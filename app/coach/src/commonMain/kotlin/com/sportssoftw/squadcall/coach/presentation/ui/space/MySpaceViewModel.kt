@@ -5,8 +5,10 @@ import com.sportssoftw.squadcall.presentation.refresh.RefreshFlag
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.coach.domain.DeleteSpaceUseCase
+import com.sportssoftw.squadcall.coach.domain.GetSpaceDetailsUseCase
 import com.sportssoftw.squadcall.coach.domain.GetSpacesUseCase
 import com.sportssoftw.squadcall.model.Club
+import com.sportssoftw.squadcall.model.SpaceDetails
 import com.sportssoftw.squadcall.model.SpacePlan
 import com.sportssoftw.squadcall.presentation.ui.components.isSignedOutForWrongPasswords
 import com.sportssoftw.squadcall.presentation.ui.components.isWrongCurrentPassword
@@ -49,11 +51,25 @@ sealed class MySpaceUiState {
 }
 
 /**
+ * The settings of the space [details] describe: its plan, how many age groups it has this season (the owner's; staff
+ * see 0, as on `/spaces`) and in all. The one `GET /v1/spaces/{id}` answer the screen already reads, so opening the
+ * settings doesn't read every space and the plans again.
+ */
+internal fun mySpaceFrom(details: SpaceDetails): MySpaceUiState.Loaded = MySpaceUiState.Loaded(
+    space = details.space,
+    plan = details.plan,
+    ageGroupsThisSeason = if (details.isOwner) details.seasonId?.let { season -> details.ageGroups.count { it.ageGroup.seasonId == season } } ?: 0 else 0,
+    ageGroupCount = details.ageGroups.size,
+    isOwner = details.isOwner
+)
+
+/**
  * A space's settings ("O meu espaço" › Definições): its name and sport, and for the owner its plan and deleting it.
  * [open] names the space (null: the owner's own).
  */
 class MySpaceViewModel(
     private val getSpacesUseCase: GetSpacesUseCase,
+    private val getSpaceDetailsUseCase: GetSpaceDetailsUseCase,
     private val deleteSpaceUseCase: DeleteSpaceUseCase
 ) : ViewModel() {
     private val _state = MutableStateFlow<MySpaceUiState>(MySpaceUiState.Loading)
@@ -98,9 +114,15 @@ class MySpaceViewModel(
     private suspend fun reload(showLoading: Boolean) {
         if (showLoading) _state.value = MySpaceUiState.Loading
         _state.value = try {
-            val spaces = getSpacesUseCase()
-            val found = requestedSpaceId?.let { id -> spaces.firstOrNull { it.space.id == id } } ?: spaces.firstOrNull { it.isOwner }
-            found?.let { MySpaceUiState.Loaded(it.space, it.plan, it.ageGroupsThisSeason, it.ageGroups.size, it.isOwner) } ?: MySpaceUiState.Failed
+            val id = requestedSpaceId
+            if (id != null) {
+                mySpaceFrom(getSpaceDetailsUseCase(id))
+            } else {
+                // The owner's own space, without its id: found among all the coach's spaces.
+                getSpacesUseCase().firstOrNull { it.isOwner }
+                    ?.let { MySpaceUiState.Loaded(it.space, it.plan, it.ageGroupsThisSeason, it.ageGroups.size, it.isOwner) }
+                    ?: MySpaceUiState.Failed
+            }
         } catch (e: Exception) {
             MySpaceUiState.Failed
         }

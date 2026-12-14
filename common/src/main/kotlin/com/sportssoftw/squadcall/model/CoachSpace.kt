@@ -54,6 +54,17 @@ data class StaffInvite(
 data class CreateStaffInviteRequest(val email: String? = null, val language: String? = null)
 
 /**
+ * The Invite staff screen's one answer (`GET /v1/age-groups/{id}/invites/summary`, the coach server): the codes still
+ * waiting, and the space's plan when the age group has no room for more staff on it ([staffFullOnPlan], as on
+ * [AgeGroupDetails]); null while there's room. It replaces reading the whole age group details for that one field.
+ */
+@Serializable
+data class StaffInvitesSummary(
+    val invites: List<StaffInvite>,
+    val staffFullOnPlan: SpacePlan? = null
+)
+
+/**
  * A space's plan (REQUIREMENTS §5c), for the whole space, by its id ("FREE", "BASIC", "PRO" today; sent
  * as the bare string). Not a fixed list: the coach server decides which plans there are and what each
  * has (`GET /v1/plans`), so a plan can be added or changed without a new app. Going down a plan deletes

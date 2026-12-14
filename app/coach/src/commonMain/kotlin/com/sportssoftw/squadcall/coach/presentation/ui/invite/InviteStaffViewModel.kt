@@ -8,12 +8,9 @@ import com.sportssoftw.squadcall.coach.domain.InviteEmail
 import com.sportssoftw.squadcall.coach.domain.RevokeStaffInviteUseCase
 import com.sportssoftw.squadcall.data.remote.ApiException
 import com.sportssoftw.squadcall.data.remote.isNotInPlan
-import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupDetailsUseCase
 import com.sportssoftw.squadcall.model.SpacePlan
 import com.sportssoftw.squadcall.model.StaffInvite
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -48,7 +45,6 @@ enum class InviteStaffMessage { CREATE_FAILED, NO_ROOM_ON_PLAN, EMAIL_SENT, EMAI
 
 class InviteStaffViewModel(
     private val getStaffInvitesUseCase: GetStaffInvitesUseCase,
-    private val getAgeGroupDetailsUseCase: GetAgeGroupDetailsUseCase,
     private val createStaffInviteUseCase: CreateStaffInviteUseCase,
     private val revokeStaffInviteUseCase: RevokeStaffInviteUseCase
 ) : ViewModel() {
@@ -62,12 +58,9 @@ class InviteStaffViewModel(
         viewModelScope.launch {
             _state.value = InviteStaffUiState.Loading
             _state.value = try {
-                coroutineScope {
-                    // Whether the plan has room, as the server says. If that can't be told, no box:
-                    // creating a code still says so when there's no room.
-                    val fullOnPlan = async { runCatching { getAgeGroupDetailsUseCase(ageGroupId).staffFullOnPlan }.getOrNull() }
-                    InviteStaffUiState.Loaded(getStaffInvitesUseCase(ageGroupId).sortedByDescending { it.createdAt }, fullOnPlan.await())
-                }
+                // One read: the codes and whether the plan has room for more staff, as the server says.
+                val summary = getStaffInvitesUseCase(ageGroupId)
+                InviteStaffUiState.Loaded(summary.invites.sortedByDescending { it.createdAt }, summary.staffFullOnPlan)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -9,6 +9,7 @@ import com.sportssoftw.squadcall.model.SpaceDetails
 import com.sportssoftw.squadcall.model.AddAgeGroupsRequest
 import com.sportssoftw.squadcall.model.AddedAgeGroups
 import com.sportssoftw.squadcall.model.StaffInvite
+import com.sportssoftw.squadcall.model.StaffInvitesSummary
 
 /** The coach's spaces on the coach server (TECHNICAL_DECISIONS §72). */
 interface SpaceRepository {
@@ -55,7 +56,8 @@ interface SpaceRepository {
 
 /** The owner's invite codes for an age group (`/v1/age-groups/{id}/invites`). */
 interface StaffInviteRepository {
-    suspend fun getInvites(ageGroupId: String): List<StaffInvite>
+    /** The waiting codes and whether the plan has room for more staff, in one read. */
+    suspend fun getInvitesSummary(ageGroupId: String): StaffInvitesSummary
     // With an email in the request, the code is also emailed there.
     suspend fun createInvite(ageGroupId: String, request: CreateStaffInviteRequest = CreateStaffInviteRequest()): StaffInvite
     suspend fun revokeInvite(ageGroupId: String, code: String)

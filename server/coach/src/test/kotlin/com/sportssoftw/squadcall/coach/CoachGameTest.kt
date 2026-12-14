@@ -11,6 +11,9 @@ import com.sportssoftw.squadcall.model.CreatePlayersRequest
 import com.sportssoftw.squadcall.model.EventType
 import com.sportssoftw.squadcall.model.FullStatsData
 import com.sportssoftw.squadcall.model.ManageCallUpRequest
+import com.sportssoftw.squadcall.model.MatchEvent
+import com.sportssoftw.squadcall.model.MatchEventAdded
+import com.sportssoftw.squadcall.model.MatchEventsState
 import com.sportssoftw.squadcall.model.Match
 import com.sportssoftw.squadcall.model.MatchScore
 import com.sportssoftw.squadcall.model.MatchStatus
@@ -26,6 +29,7 @@ import com.sportssoftw.squadcall.model.TeamSeasonRecord
 import com.sportssoftw.squadcall.model.UpdateMatchStatusRequest
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
@@ -77,6 +81,35 @@ class CoachGameTest {
             api.post("/v1/matches/${match.id}/events") { json(owner, CreateMatchEventRequest(EventType.GOAL, minute = 3, playerId = ids.first())) }.status
         )
         assertEquals(1, api.get("/v1/matches/${match.id}/events/score") { bearerAuth(owner) }.body<MatchScore>().ourScore)
+
+        // With ?include=state a change answers with the events and the score after it (TECHNICAL_DECISIONS §94), so the
+        // live screen doesn't read them again; without it, as before (an older app).
+        val second = api.post("/v1/matches/${match.id}/events?include=state") {
+            json(owner, CreateMatchEventRequest(EventType.GOAL, minute = 5, playerId = ids[1], assistPlayerId = ids[2]))
+        }
+        assertEquals(HttpStatusCode.Created, second.status)
+        val added = second.body<MatchEventAdded>()
+        assertEquals(2, added.score.ourScore)
+        assertEquals(added.event.id, added.events.first { it.type == EventType.GOAL && it.minute == 5 }.id)
+        // Both goals and the assist set up with the second, as the list gives them.
+        assertEquals(api.get("/v1/matches/${match.id}/events") { bearerAuth(owner) }.body<List<MatchEvent>>().map { it.id }, added.events.map { it.id })
+        assertEquals(3, added.events.size)
+
+        val removed = api.delete("/v1/matches/${match.id}/events/${added.event.id}?include=state") { bearerAuth(owner) }
+        assertEquals(HttpStatusCode.OK, removed.status)
+        val afterRemoval = removed.body<MatchEventsState>()
+        assertEquals(1, afterRemoval.score.ourScore)
+        // The goal and its assist are gone together, the first goal stays.
+        assertEquals(1, afterRemoval.events.size)
+        assertEquals(1, api.get("/v1/matches/${match.id}/events/score") { bearerAuth(owner) }.body<MatchScore>().ourScore)
+
+        // Deleting the other one without it: a bare 204 as always.
+        assertEquals(HttpStatusCode.NoContent, api.delete("/v1/matches/${match.id}/events/${afterRemoval.events.single().id}") { bearerAuth(owner) }.status)
+        assertEquals(0, api.get("/v1/matches/${match.id}/events/score") { bearerAuth(owner) }.body<MatchScore>().ourScore)
+        assertEquals(
+            HttpStatusCode.Created,
+            api.post("/v1/matches/${match.id}/events") { json(owner, CreateMatchEventRequest(EventType.GOAL, minute = 3, playerId = ids.first())) }.status
+        )
         assertEquals(
             HttpStatusCode.NoContent,
             api.patch("/v1/matches/${match.id}/status") { json(owner, UpdateMatchStatusRequest(MatchStatus.FINISHED)) }.status

@@ -4,8 +4,6 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import com.sportssoftw.squadcall.data.cache.ForceRefresh
 import com.sportssoftw.squadcall.data.remote.isNotInPlan
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import com.sportssoftw.squadcall.domain.config.AppFeatures
 
@@ -13,6 +11,8 @@ import com.sportssoftw.squadcall.domain.repository.UiPreferencesRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupDetailsUseCase
+import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupOverviewUseCase
+import com.sportssoftw.squadcall.model.AgeGroupOverview
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupHomeUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupSeasonRecordUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetTrainingPlansUseCase
@@ -46,6 +46,7 @@ import squadcall.app.shared.generated.resources.msg_remove_player_failed
 import squadcall.app.shared.generated.resources.msg_remove_staff_failed
 
 class AgeGroupDetailsViewModel(
+    private val getAgeGroupOverviewUseCase: GetAgeGroupOverviewUseCase,
     private val getAgeGroupDetailsUseCase: GetAgeGroupDetailsUseCase,
     private val getAgeGroupHomeUseCase: GetAgeGroupHomeUseCase,
     private val getAgeGroupSeasonRecordUseCase: GetAgeGroupSeasonRecordUseCase,
@@ -116,25 +117,43 @@ class AgeGroupDetailsViewModel(
     private val _sessionsCalendar = MutableStateFlow(preferences.get(KEY_SESSIONS_VIEW) == SESSIONS_CALENDAR)
     val sessionsCalendar: StateFlow<Boolean> = _sessionsCalendar.asStateFlow()
 
+    /**
+     * Opens the screen: one read of everything on it (TECHNICAL_DECISIONS §94), instead of six at once. The parts
+     * the plan or the role doesn't give come back missing and show what each did before (a plan's box, no cards).
+     */
     fun load(ageGroupId: String, forceReload: Boolean = false) {
         if (!forceReload && _state.value is AgeGroupDetailsUiState.Idle) return
-        loadRecord(ageGroupId)
-        loadOpenItems(ageGroupId)
+        // What's loaded stays (the stats filter with it) until the fresh answer replaces it.
+        if (_record.value !is AgeGroupRecordUiState.Loaded) _record.value = AgeGroupRecordUiState.Loading
+        if (_openItems.value !is AgeGroupOpenItemsUiState.Loaded) _openItems.value = AgeGroupOpenItemsUiState.Loading
         if (features.training) {
-            loadPlans(ageGroupId)
-            loadSessions(ageGroupId)
+            if (_plans.value !is AgeGroupPlansUiState.Loaded) _plans.value = AgeGroupPlansUiState.Loading
+            if (_sessions.value !is AgeGroupSessionsUiState.Loaded) _sessions.value = AgeGroupSessionsUiState.Loading
         }
-        viewModelScope.launch { _fullStats.value = runCatching { getFullStatsUseCase.ageGroup(ageGroupId) }.getOrNull() }
-
         viewModelScope.launch {
             _state.update { AgeGroupDetailsUiState.Loading }
             try {
-                val details = getAgeGroupDetailsUseCase(ageGroupId)
-                _state.update { details.idleFor(features) }
+                show(getAgeGroupOverviewUseCase(ageGroupId, features.training), refreshing = false)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val message = errorMessage(e, Res.string.msg_failed_to_load_age_group)
                 _state.update { AgeGroupDetailsUiState.Error(message) }
             }
+        }
+    }
+
+    /** Puts what the overview brought on the screen. [refreshing]: a pull-to-refresh, where a part that failed keeps what it showed. */
+    private fun show(overview: AgeGroupOverview, refreshing: Boolean) {
+        _state.update { if (refreshing && it !is AgeGroupDetailsUiState.Idle) it else overview.details.idleFor(features) }
+        _record.update { recordState(overview.seasonRecord, it, refreshing) }
+        // Failed or missing: the leaders card is left out (or keeps its last).
+        overview.fullStats.value?.let { _fullStats.value = it }
+        if (!refreshing && overview.fullStats.value == null) _fullStats.value = null
+        _openItems.update { openItemsState(overview.home, it) }
+        if (features.training) {
+            overview.trainingPlans?.let { section -> _plans.value = plansState(section) }
+            overview.trainingSessions?.let { section -> _sessions.update { sessionsState(section, it) } }
         }
     }
 
@@ -144,27 +163,10 @@ class AgeGroupDetailsViewModel(
      */
     fun refresh(ageGroupId: String) {
         if (_state.value !is AgeGroupDetailsUiState.Idle || _isRefreshing.value) return
-        // These two keep their content while they reload.
-        if (features.training) {
-            loadPlans(ageGroupId, ForceRefresh)
-            loadSessions(ageGroupId, ForceRefresh)
-        }
         viewModelScope.launch(ForceRefresh) {
             _isRefreshing.value = true
             try {
-                coroutineScope {
-                    val record = async { runCatching { getAgeGroupSeasonRecordUseCase(ageGroupId) }.getOrNull() }
-                    val stats = async { runCatching { getFullStatsUseCase.ageGroup(ageGroupId) }.getOrNull() }
-                    val open = async { runCatching { getAgeGroupHomeUseCase(ageGroupId) }.getOrNull() }
-                    val fresh = getAgeGroupDetailsUseCase(ageGroupId)
-                    _state.update { if (it is AgeGroupDetailsUiState.Idle) fresh.idleFor(features) else it }
-                    record.await()?.let { r ->
-                        val filter = (_record.value as? AgeGroupRecordUiState.Loaded)?.filter ?: StatsFilter.ALL
-                        _record.update { AgeGroupRecordUiState.Loaded(r, filter) }
-                    }
-                    stats.await()?.let { _fullStats.value = it }
-                    open.await()?.let { _openItems.value = AgeGroupOpenItemsUiState.Loaded(it.alerts) }
-                }
+                show(getAgeGroupOverviewUseCase(ageGroupId, features.training), refreshing = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

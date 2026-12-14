@@ -174,6 +174,7 @@ val appModule = module {
     factory { GetTeamDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { GetAgeGroupSeasonRecordUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { GetTeamSeasonRecordUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { GetTeamOverviewUseCase(get(), get(), get()) }
     factory { UpdateTeamUseCase(get(), get(), get(), get()) }
     factory { DeleteTeamUseCase(get(), get(), get(), get(), get()) }
 
@@ -198,6 +199,7 @@ val appModule = module {
     factory { GetAgeGroupDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { OpenItems(get(), get(), get(), get(), get()) }
     factory { GetAgeGroupOpenItemsUseCase(get(), get(), get(), get(), get(), get(), get(), checksCoach = true) }
+    factory { GetAgeGroupOverviewUseCase(get(), get(), get(), get(), get()) }
 
     factory { GetPlayerUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { GetPlayerSeasonStatsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }

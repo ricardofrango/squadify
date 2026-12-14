@@ -32,6 +32,8 @@ import com.sportssoftw.squadcall.model.LiveMatchUpdate
 import com.sportssoftw.squadcall.model.Match
 import com.sportssoftw.squadcall.model.MatchDetails
 import com.sportssoftw.squadcall.model.MatchEvent
+import com.sportssoftw.squadcall.model.MatchEventAdded
+import com.sportssoftw.squadcall.model.MatchEventsState
 import com.sportssoftw.squadcall.model.MatchLineup
 import com.sportssoftw.squadcall.model.MatchListStatus
 import com.sportssoftw.squadcall.model.MatchesPage
@@ -91,8 +93,10 @@ class LiveMatchSyncTest {
         private var nextEventId = 0
 
         override suspend fun getMatchDetails(matchId: String) = details
-        override suspend fun getMatchEvents(matchId: String) = events
-        override suspend fun getMatchScore(matchId: String) = score
+        // How many times the events and the score were read on their own, to see a change doesn't need them.
+        var reads = 0
+        override suspend fun getMatchEvents(matchId: String): List<MatchEvent> { reads++; return events }
+        override suspend fun getMatchScore(matchId: String): MatchScore { reads++; return score }
         override suspend fun setLineup(matchId: String, request: SetMatchLineupRequest): MatchLineup {
             lineupsSent += request.slots
             lineupGate?.await()
@@ -103,6 +107,13 @@ class LiveMatchSyncTest {
             eventsSent += request.type to request.playerId
             eventGate?.await()
             return MatchEvent("e${nextEventId++}", matchId, request.type, request.minute, request.playerId, createdAt = Instant.fromEpochMilliseconds(nextEventId.toLong()))
+        }
+        // The server's answer to a goal or card with the state asked for: the event, and the events and score after it.
+        override suspend fun addMatchEventWithState(matchId: String, request: CreateMatchEventRequest): MatchEventAdded {
+            val event = addMatchEvent(matchId, request)
+            events = events + event
+            if (request.type == EventType.GOAL) score = if (request.isOpponent) score.copy(opponentScore = score.opponentScore + 1) else score.copy(ourScore = score.ourScore + 1)
+            return MatchEventAdded(event, events, score)
         }
         override fun observeLiveMatch(matchId: String): Flow<SocketEvent<LiveMatchUpdate>> = flow {
             connections++
@@ -127,7 +138,12 @@ class LiveMatchSyncTest {
         override suspend fun getMatchReport(matchId: String): MatchReportDetails = error("unused")
         override suspend fun saveMatchReport(matchId: String, request: SaveMatchReportRequest): MatchReport = error("unused")
         override suspend fun saveMatchRecord(matchId: String, request: com.sportssoftw.squadcall.model.SaveMatchRecordRequest): Match = error("unused")
-        override suspend fun deleteMatchEvent(matchId: String, eventId: String) = error("unused")
+        override suspend fun deleteMatchEvent(matchId: String, eventId: String): MatchEventsState {
+            val gone = events.first { it.id == eventId }
+            events = events.filterNot { it.id == eventId }
+            if (gone.type == EventType.GOAL) score = if (gone.isOpponent) score.copy(opponentScore = score.opponentScore - 1) else score.copy(ourScore = score.ourScore - 1)
+            return MatchEventsState(events, score)
+        }
         override fun observeClubMatches(clubId: String): Flow<SocketEvent<ClubMatchesUpdate>> = error("unused")
     }
 
@@ -215,6 +231,36 @@ class LiveMatchSyncTest {
         val elsewhere = third.swapped(0, 1)
         server.socket.emit(echo(elsewhere))
         assertEquals(elsewhere, shown)
+    }
+
+    // ---- A change answers with the events and the score: no reads after it (TECHNICAL_DECISIONS §94) ----
+
+    @Test
+    fun aGoalIsOneCallThatBringsTheEventAndTheScoreWithNoReadsAfterIt() = runTest {
+        viewModel.load("m1")
+        val readsBefore = server.reads
+
+        viewModel.onLogGoal(minute = 7, isOpponent = false)
+        viewModel.onLogGoal(minute = 9, isOpponent = true)
+
+        assertEquals(MatchScore("m1", 1, 1), idle.score)
+        assertEquals(listOf(7, 9), idle.events.map { it.minute })
+        assertEquals(readsBefore, server.reads)
+    }
+
+    @Test
+    fun aPlayersGoalAndItsDeletionTakeTheirEventsAndScoreFromTheAnswer() = runTest {
+        viewModel.load("m1")
+        val readsBefore = server.reads
+
+        viewModel.onLogPlayerGoal(scorerId = "p9", assistPlayerId = null, minute = 12)
+        assertEquals(MatchScore("m1", 1, 0), idle.score)
+        val goal = idle.events.single()
+
+        viewModel.onDeleteEvent(goal.id)
+        assertEquals(MatchScore("m1", 0, 0), idle.score)
+        assertEquals(emptyList(), idle.events)
+        assertEquals(readsBefore, server.reads)
     }
 
     @Test

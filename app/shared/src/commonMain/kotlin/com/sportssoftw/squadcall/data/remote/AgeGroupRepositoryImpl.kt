@@ -7,6 +7,7 @@ import com.sportssoftw.squadcall.domain.repository.AgeGroupRepository
 import com.sportssoftw.squadcall.model.AddStaffToAgeGroupRequest
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.AgeGroupDetails
+import com.sportssoftw.squadcall.model.AgeGroupOverview
 import com.sportssoftw.squadcall.model.AgeGroupSeasonRecord
 import com.sportssoftw.squadcall.model.AgeGroupStaffMember
 import com.sportssoftw.squadcall.model.CreateAgeGroupsRequest
@@ -42,6 +43,9 @@ class AgeGroupRepositoryImpl(
 
     override suspend fun getAgeGroupDetails(ageGroupId: String): AgeGroupDetails =
         httpClient.cachedGet("${appConfig.baseUrl}/age-groups/$ageGroupId/details", CacheKind.MATCH)
+
+    override suspend fun getAgeGroupOverview(ageGroupId: String, withTraining: Boolean): AgeGroupOverview =
+        httpClient.cachedGet("${appConfig.baseUrl}/age-groups/$ageGroupId/overview${if (withTraining) "" else "?training=false"}", CacheKind.MATCH)
 
     override suspend fun getAgeGroupHome(ageGroupId: String): com.sportssoftw.squadcall.model.AgeGroupHome =
         httpClient.cachedGet("${appConfig.baseUrl}/age-groups/$ageGroupId/home", CacheKind.MATCH)

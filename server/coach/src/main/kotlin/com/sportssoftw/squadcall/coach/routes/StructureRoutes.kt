@@ -15,6 +15,7 @@ import com.sportssoftw.squadcall.domain.usecase.CreateTeamsUseCase
 import com.sportssoftw.squadcall.domain.usecase.DeleteTeamUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupDetailsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupOpenItemsUseCase
+import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupOverviewUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupPlayersByClubUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetAgeGroupsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetEligiblePlayersForAgeGroupUseCase
@@ -39,6 +40,7 @@ import com.sportssoftw.squadcall.model.CreateOpponentRequest
 import com.sportssoftw.squadcall.model.CreatePlayersRequest
 import com.sportssoftw.squadcall.model.CreateTeamRequest
 import com.sportssoftw.squadcall.model.CreateTeamsRequest
+import com.sportssoftw.squadcall.model.AgeGroupDetails
 import com.sportssoftw.squadcall.model.ErrorResponse
 import com.sportssoftw.squadcall.model.LeaveAgeGroupRequest
 import com.sportssoftw.squadcall.model.Paging
@@ -87,6 +89,7 @@ private fun Route.ageGroupRoutes() {
     val deleteAgeGroup by inject<DeleteAgeGroupUseCase>()
     val getAgeGroupDetails by inject<GetAgeGroupDetailsUseCase>()
     val getAgeGroupOpenItems by inject<GetAgeGroupOpenItemsUseCase>()
+    val getAgeGroupOverview by inject<GetAgeGroupOverviewUseCase>()
     val getEligiblePlayers by inject<GetEligiblePlayersForAgeGroupUseCase>()
     val addPlayers by inject<AddPlayersToAgeGroupUseCase>()
     val removePlayer by inject<RemovePlayerFromAgeGroupUseCase>()
@@ -96,6 +99,17 @@ private fun Route.ageGroupRoutes() {
     val transactionManager by inject<TransactionManager>()
     val leaveAgeGroup by inject<LeaveAgeGroupUseCase>()
     val spaceMembership by inject<SpaceMembershipRepository>()
+
+    // The age group's details with the plan's answers for the Members tab and Invite staff (no room for more staff, may leave).
+    suspend fun detailsOf(userId: String, ageGroupId: String): AgeGroupDetails {
+        val details = getAgeGroupDetails(userId, ageGroupId)
+        return transactionManager.runInTransaction {
+            details.copy(
+                staffFullOnPlan = coachPlans.staffFullOn(details.club.id, ageGroupId),
+                canLeaveAgeGroup = spaceMembership.canLeaveAgeGroup(userId, ageGroupId)
+            )
+        }
+    }
 
     route("/age-groups") {
         get {
@@ -131,16 +145,14 @@ private fun Route.ageGroupRoutes() {
             get("/details") {
                 val ageGroupId = call.parameters["ageGroupId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                 val userId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
-                val details = getAgeGroupDetails(userId, ageGroupId)
-                // The plan's answer for the Members tab and Invite staff: no room for more staff.
-                call.respond(
-                    transactionManager.runInTransaction {
-                        details.copy(
-                            staffFullOnPlan = coachPlans.staffFullOn(details.club.id, ageGroupId),
-                            canLeaveAgeGroup = spaceMembership.canLeaveAgeGroup(userId, ageGroupId)
-                        )
-                    }
-                )
+                call.respond(detailsOf(userId, ageGroupId))
+            }
+            // The age group screen's parts in one read (TECHNICAL_DECISIONS §94); `?training=false` leaves training out.
+            get("/overview") {
+                val ageGroupId = call.parameters["ageGroupId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
+                val userId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
+                val details = detailsOf(userId, ageGroupId)
+                call.respond(getAgeGroupOverview(userId, ageGroupId, details, withTraining = call.request.queryParameters["training"] != "false"))
             }
             // The age group Home tab's open items, for what the caller may act on.
             get("/home") {

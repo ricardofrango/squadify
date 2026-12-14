@@ -3,11 +3,14 @@ package com.sportssoftw.squadcall.domain.repository
 import com.sportssoftw.squadcall.model.CreateTeamsRequest
 import com.sportssoftw.squadcall.model.Team
 import com.sportssoftw.squadcall.model.TeamDetails
+import com.sportssoftw.squadcall.model.TeamOverview
 import com.sportssoftw.squadcall.model.TeamSeasonRecord
 
 interface TeamRepository {
     suspend fun getTeams(clubId: String): List<Team>
     suspend fun getTeamDetails(teamId: String): TeamDetails
+    /** The team screen's parts in one read (`/overview`): details, season record and Full stats; a part the plan doesn't give comes back missing, with why. */
+    suspend fun getTeamOverview(teamId: String): TeamOverview
     suspend fun getTeamSeasonRecord(teamId: String): TeamSeasonRecord
     suspend fun getTeamFullStats(teamId: String): com.sportssoftw.squadcall.model.FullStatsData
     suspend fun createTeams(request: CreateTeamsRequest): List<Team>
