@@ -1,6 +1,7 @@
 package com.sportssoftw.squadcall.data.remote
 
 import com.sportssoftw.squadcall.data.cache.cachedGet
+import com.sportssoftw.squadcall.data.cache.storedGet
 import com.sportssoftw.squadcall.domain.config.AppConfig
 import com.sportssoftw.squadcall.domain.repository.OpponentRepository
 import com.sportssoftw.squadcall.model.CreateOpponentRequest
@@ -24,6 +25,9 @@ class OpponentRepositoryImpl(
             parameter("clubId", clubId)
             ageGroupId?.let { parameter("ageGroupId", it) }
         }
+
+    override suspend fun storedOpponents(clubId: String): List<Opponent>? =
+        httpClient.storedGet("${appConfig.baseUrl}/opponents") { parameter("clubId", clubId) }
 
     override suspend fun getOpponentList(clubId: String, ageGroupId: String?, query: String, offset: Int, limit: Int?): OpponentList =
         httpClient.cachedGet("${appConfig.baseUrl}/opponents/list") {

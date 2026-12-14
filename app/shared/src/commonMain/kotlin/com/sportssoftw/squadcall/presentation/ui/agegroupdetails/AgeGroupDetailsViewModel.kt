@@ -132,13 +132,23 @@ class AgeGroupDetailsViewModel(
         }
         viewModelScope.launch {
             _state.update { AgeGroupDetailsUiState.Loading }
+            // The last overview the app kept shows at once (TECHNICAL_DECISIONS §95); the fresh read replaces it below.
+            val stored = try {
+                getAgeGroupOverviewUseCase.stored(ageGroupId, features.training)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (stored != null) show(stored, refreshing = false)
             try {
                 show(getAgeGroupOverviewUseCase(ageGroupId, features.training), refreshing = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val message = errorMessage(e, Res.string.msg_failed_to_load_age_group)
-                _state.update { AgeGroupDetailsUiState.Error(message) }
+                // The stored copy stays on screen when the fresh read fails.
+                if (stored == null) _state.update { AgeGroupDetailsUiState.Error(message) }
             }
         }
     }
@@ -212,7 +222,8 @@ class AgeGroupDetailsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (!loaded) _openItems.value = AgeGroupOpenItemsUiState.Error
+                // Checked again now: the overview's stored copy may have filled it while this read was failing.
+                if (!loaded && _openItems.value !is AgeGroupOpenItemsUiState.Loaded) _openItems.value = AgeGroupOpenItemsUiState.Error
             }
         }
     }

@@ -28,6 +28,12 @@ import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.application.call
+import io.ktor.server.response.ApplicationSendPipeline
+import io.ktor.util.pipeline.PipelinePhase
+import io.ktor.server.request.httpMethod
+import java.security.MessageDigest
+import io.ktor.http.content.OutgoingContent
 import io.ktor.server.plugins.compression.Compression
 import io.ktor.server.plugins.compression.excludeContentType
 import io.ktor.server.plugins.compression.gzip
@@ -54,6 +60,7 @@ import kotlin.time.Duration.Companion.seconds
  */
 fun Application.installSquadcallApi(tokens: JwtTokens, realm: String, minimums: AppMinimums = AppMinimums()) {
     configureServerTime()
+    configureEtags()
     configureCompression()
     install(AppVersionGate) { this.minimums = minimums }
 
@@ -151,6 +158,34 @@ fun Application.configureCompression() {
         }
     }
 }
+
+/**
+ * An `ETag` on every JSON answer (a hash of its body), and a 304 for a GET that sends it back in `If-None-Match`
+ * (TECHNICAL_DECISIONS §95). The server still reads the data to know; what a 304 saves is the body going out and the app
+ * decoding it. Weak, since the same body may go out gzipped. It runs before the content encoding, so the hash is of the
+ * body itself (Ktor's own ConditionalHeaders runs after it and can't see the bytes of a gzipped answer).
+ */
+fun Application.configureEtags() {
+    sendPipeline.insertPhaseBefore(ApplicationSendPipeline.ContentEncoding, EtagPhase)
+    sendPipeline.intercept(EtagPhase) { subject ->
+        val content = subject as? OutgoingContent ?: return@intercept
+        val json = content.contentType?.match(ContentType.Application.Json) == true
+        val ok = (call.response.status() ?: HttpStatusCode.OK) == HttpStatusCode.OK
+        if (call.request.httpMethod == HttpMethod.Get && ok && json && content is OutgoingContent.ByteArrayContent) {
+            val hash = MessageDigest.getInstance("SHA-256").digest(content.bytes()).joinToString("") { "%02x".format(it) }.take(32)
+            val etag = "W/\"$hash\""
+            call.response.header(HttpHeaders.ETag, etag)
+            val sent = call.request.headers[HttpHeaders.IfNoneMatch]?.split(',')?.map { it.trim().removePrefix("W/") }.orEmpty()
+            if ("*" in sent || "\"$hash\"" in sent) {
+                proceedWith(object : OutgoingContent.NoContent() {
+                    override val status = HttpStatusCode.NotModified
+                })
+            }
+        }
+    }
+}
+
+private val EtagPhase = PipelinePhase("Etag")
 
 /**
  * The web client's CORS rules, kept apart from the rest so a test can check them without a database.

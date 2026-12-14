@@ -12,4 +12,8 @@ class GetAgeGroupOverviewUseCase(
 ) {
     suspend operator fun invoke(ageGroupId: String, withTraining: Boolean): AgeGroupOverview =
         ageGroupRepository.getAgeGroupOverview(ageGroupId, withTraining)
+
+    /** The last overview the app kept for the age group, to show while [invoke] reads the fresh one; null when there is none. */
+    suspend fun stored(ageGroupId: String, withTraining: Boolean): AgeGroupOverview? =
+        ageGroupRepository.storedAgeGroupOverview(ageGroupId, withTraining)
 }

@@ -7,6 +7,7 @@ import com.sportssoftw.squadcall.domain.usecase.GetClubsUseCase
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.msg_failed_to_load_clubs
 import com.sportssoftw.squadcall.presentation.ui.theme.ClubThemeStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -40,6 +41,16 @@ class DashboardViewModel(
     fun loadClubs() {
         viewModelScope.launch {
             _state.value = DashboardUiState.Loading
+            // The list the app kept shows at once (TECHNICAL_DECISIONS §95); the fresh read replaces it, and a
+            // failed one leaves it on screen.
+            val stored = try {
+                getClubsUseCase.stored()?.also(clubThemeStore::remember)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (stored != null) _state.value = DashboardUiState.Idle(clubs = stored)
             try {
                 val clubs = getClubsUseCase().also(clubThemeStore::remember)
                 _state.value = DashboardUiState.Idle(clubs = clubs)
@@ -47,8 +58,10 @@ class DashboardViewModel(
                 if (onlyClub != null) {
                     _navigationEvent.emit(DashboardNavigationEvent.NavigateToOnlyClub(onlyClub.id))
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _state.value = DashboardUiState.Error(getString(Res.string.msg_failed_to_load_clubs))
+                if (stored == null) _state.value = DashboardUiState.Error(getString(Res.string.msg_failed_to_load_clubs))
             }
         }
     }

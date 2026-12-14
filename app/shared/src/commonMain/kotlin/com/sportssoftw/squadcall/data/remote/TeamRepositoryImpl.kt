@@ -1,6 +1,7 @@
 package com.sportssoftw.squadcall.data.remote
 
 import com.sportssoftw.squadcall.data.cache.cachedGet
+import com.sportssoftw.squadcall.data.cache.storedGet
 import com.sportssoftw.squadcall.data.cache.CacheKind
 import com.sportssoftw.squadcall.domain.config.AppConfig
 import com.sportssoftw.squadcall.domain.repository.TeamRepository
@@ -24,11 +25,17 @@ class TeamRepositoryImpl(
             parameter("clubId", clubId)
         }
 
+    override suspend fun storedTeams(clubId: String): List<Team>? =
+        httpClient.storedGet("${appConfig.baseUrl}/teams") { parameter("clubId", clubId) }
+
     override suspend fun getTeamDetails(teamId: String): TeamDetails =
         httpClient.cachedGet("${appConfig.baseUrl}/teams/$teamId/details", CacheKind.MATCH)
 
     override suspend fun getTeamOverview(teamId: String): TeamOverview =
         httpClient.cachedGet("${appConfig.baseUrl}/teams/$teamId/overview", CacheKind.MATCH)
+
+    override suspend fun storedTeamOverview(teamId: String): TeamOverview? =
+        httpClient.storedGet("${appConfig.baseUrl}/teams/$teamId/overview", CacheKind.MATCH)
 
     override suspend fun getTeamSeasonRecord(teamId: String): TeamSeasonRecord =
         httpClient.cachedGet("${appConfig.baseUrl}/teams/$teamId/season-record", CacheKind.MATCH)

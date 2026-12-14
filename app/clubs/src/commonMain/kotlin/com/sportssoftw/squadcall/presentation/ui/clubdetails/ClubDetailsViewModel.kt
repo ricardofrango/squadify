@@ -12,7 +12,10 @@ import com.sportssoftw.squadcall.domain.usecase.GetClubDetailsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetClubsUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetCurrentUserUseCase
 import com.sportssoftw.squadcall.domain.usecase.LogoutUseCase
+import com.sportssoftw.squadcall.domain.usecase.ClubDetails
 import com.sportssoftw.squadcall.domain.usecase.GetClubHomeUseCase
+import com.sportssoftw.squadcall.model.ClubHome
+import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.domain.usecase.GetMatchesUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetOpponentsUseCase
 import com.sportssoftw.squadcall.domain.usecase.ObserveClubMatchesUseCase
@@ -129,45 +132,49 @@ class ClubDetailsViewModel(
 
         viewModelScope.launch {
             _state.update { ClubDetailsUiState.Loading }
+            // What the app kept of the club shows at once (TECHNICAL_DECISIONS §95); the fresh read replaces it, and a
+            // failed one leaves it on screen.
+            var storedHome: ClubHome? = null
+            var storedOpponents: List<Opponent>? = null
+            val stored = try {
+                getClubDetailsUseCase.stored(clubId)?.also {
+                    clubThemeStore.remember(it.club)
+                    storedHome = getClubHomeUseCase.stored(clubId)
+                    storedOpponents = getOpponentsUseCase.stored(clubId)
+                    _state.update { _ -> idleFor(it, storedHome, storedOpponents.orEmpty(), currentTab) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
             try {
                 val details = getClubDetailsUseCase(clubId)
                 clubThemeStore.remember(details.club)
                 // Best-effort: the Home tab is nice-to-have, so a failure here shouldn't block the
                 // rest of the club screen -- the Home tab renders its own light empty state.
+                // When the read fails (no connection) what the app kept stays, so Home's to-dos and the teams' form show.
                 val home = try {
                     getClubHomeUseCase(clubId)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    null
+                    storedHome
                 }
                 // The Matches tab's own pages load when it opens (see refreshMatches); its opponent
                 // names get the same best-effort treatment as Home.
                 val opponents = try {
                     getOpponentsUseCase(clubId)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    emptyList()
+                    storedOpponents.orEmpty()
                 }
-                // Teams and players are only meaningful within a season, so both tabs default to the
-                // most recent one (by end date) rather than "All seasons".
-                val mostRecentSeasonId = details.seasons.maxByOrNull { it.endDate }?.id
-                _state.update {
-                    applyFilters(
-                        ClubDetailsUiState.Idle(
-                            details = details,
-                            home = home,
-                            opponents = opponents,
-                            selectedTab = currentTab, // Restore the captured tab
-                            selectedSeasonId = mostRecentSeasonId,
-                            selectedMatchesSeasonId = mostRecentSeasonId,
-                            showNoSeasonsState = details.seasons.isEmpty(),
-                            canEditClub = details.canEditClub,
-                            // Only meaningful once there's at least one season to attach age groups to --
-                            // an empty club (no seasons either) is already covered by showNoSeasonsState.
-                            showNoAgeGroupsState = details.seasons.isNotEmpty() && details.ageGroups.isEmpty(),
-                            selectedAgeGroupsSeasonId = mostRecentSeasonId,
-                        )
-                    )
-                }
+                _state.update { idleFor(details, home, opponents, currentTab) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                if (stored != null) return@launch
                 // Never surface e.message to the UI: it's an implementation detail (can leak server
                 // internals, exception class names, etc.), not user-facing copy. See AI_GUIDELINES.md
                 // "No Raw Exception Messages in UI".
@@ -175,6 +182,28 @@ class ClubDetailsViewModel(
                 _state.update { ClubDetailsUiState.Idle(error = message) }
             }
         }
+    }
+
+    // Teams and players are only meaningful within a season, so both tabs default to the
+    // most recent one (by end date) rather than "All seasons".
+    private fun idleFor(details: ClubDetails, home: ClubHome?, opponents: List<Opponent>, tab: Int): ClubDetailsUiState {
+        val mostRecentSeasonId = details.seasons.maxByOrNull { it.endDate }?.id
+        return applyFilters(
+            ClubDetailsUiState.Idle(
+                details = details,
+                home = home,
+                opponents = opponents,
+                selectedTab = tab, // Restore the captured tab
+                selectedSeasonId = mostRecentSeasonId,
+                selectedMatchesSeasonId = mostRecentSeasonId,
+                showNoSeasonsState = details.seasons.isEmpty(),
+                canEditClub = details.canEditClub,
+                // Only meaningful once there's at least one season to attach age groups to --
+                // an empty club (no seasons either) is already covered by showNoSeasonsState.
+                showNoAgeGroupsState = details.seasons.isNotEmpty() && details.ageGroups.isEmpty(),
+                selectedAgeGroupsSeasonId = mostRecentSeasonId,
+            )
+        )
     }
 
     /**

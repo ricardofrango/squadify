@@ -9,4 +9,7 @@ class GetClubsUseCase(
     suspend operator fun invoke(): List<Club> {
         return clubRepository.getClubs()
     }
+
+    /** The last list the app kept, to show while [invoke] reads the fresh one; null when there is none. */
+    suspend fun stored(): List<Club>? = clubRepository.storedClubs()
 }

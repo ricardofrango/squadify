@@ -71,6 +71,27 @@ fun HttpClientConfig<*>.mapNetworkErrors(onUpdateRequired: () -> Unit = {}) {
 }
 
 /**
+ * The request never reached the server, or got no answer: no network, an unknown host, a refused connection, a timeout
+ * (Android's `IOException`s, the web's fetch failure as a [NetworkException], iOS's `DarwinHttpRequestException`). An
+ * answer the app can't read, or any HTTP status, is not one: the server was reached.
+ */
+fun Throwable.isNoConnection(): Boolean {
+    var cause: Throwable? = this
+    var depth = 0
+    while (cause != null && depth++ < 6) {
+        if (cause is ApiException) return false
+        if (cause is NetworkException || cause is kotlinx.io.IOException || cause is HttpRequestTimeoutException ||
+            cause is SocketTimeoutException || cause is io.ktor.client.network.sockets.ConnectTimeoutException) return true
+        // The platforms' own network errors that Ktor doesn't map to a common type.
+        if (cause::class.simpleName in NETWORK_ERROR_NAMES) return true
+        cause = cause.cause
+    }
+    return false
+}
+
+private val NETWORK_ERROR_NAMES = setOf("UnknownHostException", "UnresolvedAddressException", "ConnectException", "NoRouteToHostException", "DarwinHttpRequestException")
+
+/**
  * The request got no answer in time. That says nothing about whether the server did the work: it may well have
  * finished it (TECHNICAL_DECISIONS §81, a long copy of an age group), so a screen shouldn't say it failed.
  */

@@ -78,6 +78,15 @@ class TeamDetailsViewModel(
 
         viewModelScope.launch {
             _state.update { TeamDetailsUiState.Loading }
+            // The last overview the app kept shows at once (TECHNICAL_DECISIONS §95); the fresh read replaces it below.
+            val stored = try {
+                getTeamOverviewUseCase.stored(teamId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (stored != null) show(stored, refreshing = false)
             try {
                 show(getTeamOverviewUseCase(teamId), refreshing = false)
             } catch (e: CancellationException) {
@@ -85,7 +94,8 @@ class TeamDetailsViewModel(
             } catch (e: Exception) {
                 // Per AI_GUIDELINES "No Raw Exception Messages in UI" -- never surface e.message.
                 val message = errorMessage(e, Res.string.msg_failed_to_load_team)
-                _state.update { TeamDetailsUiState.Error(message) }
+                // The stored copy stays on screen when the fresh read fails.
+                if (stored == null) _state.update { TeamDetailsUiState.Error(message) }
             }
         }
     }

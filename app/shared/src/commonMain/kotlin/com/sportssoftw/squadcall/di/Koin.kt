@@ -4,6 +4,8 @@ import com.sportssoftw.squadcall.domain.repository.AgeGroupImportRepository
 import com.sportssoftw.squadcall.domain.repository.FeatureFlagsRepository
 import com.sportssoftw.squadcall.data.remote.FeatureFlagsRepositoryImpl
 import com.sportssoftw.squadcall.domain.config.FeatureFlagsStore
+import com.sportssoftw.squadcall.domain.config.FeatureFlagsKeeper
+import com.sportssoftw.squadcall.data.local.SettingsFeatureFlagsKeeper
 import com.sportssoftw.squadcall.data.cache.ResponseCache
 import com.sportssoftw.squadcall.data.remote.AgeGroupImportRepositoryImpl
 import io.ktor.http.HttpHeaders
@@ -56,6 +58,7 @@ import com.sportssoftw.squadcall.presentation.ui.register.RegisterViewModel
 import com.sportssoftw.squadcall.presentation.navigation.PushLinkInbox
 import com.sportssoftw.squadcall.presentation.ui.splash.SplashViewModel
 import com.russhwolf.settings.Settings
+import com.sportssoftw.squadcall.data.local.SettingsCacheStorage
 import com.sportssoftw.squadcall.data.remote.trackServerClock
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -145,7 +148,7 @@ val dataModule = module {
         )
     }
     // The reads kept for the signed-in user, for the periods the server's feature flags give (§83).
-    single { ResponseCache(get(), flags = { get<FeatureFlagsStore>().flags.value }) }
+    single { ResponseCache(get(), flags = { get<FeatureFlagsStore>().flags.value }, storage = SettingsCacheStorage(get())) }
 
     single<Settings> { Settings() }
     single { SessionEventBus() }
@@ -155,7 +158,8 @@ val dataModule = module {
     single<ClubRepository> { ClubRepositoryImpl(get(), get()) }
     single<AgeGroupImportRepository> { AgeGroupImportRepositoryImpl(get(), get()) }
     single<FeatureFlagsRepository> { FeatureFlagsRepositoryImpl(get(), get()) }
-    single { FeatureFlagsStore(get()) }
+    single<FeatureFlagsKeeper> { SettingsFeatureFlagsKeeper(get()) }
+    single { FeatureFlagsStore(get(), get()) }
     single<TeamRepository> { TeamRepositoryImpl(get(), get()) }
     single<PlayerRepository> { PlayerRepositoryImpl(get(), get()) }
     single<AgeGroupPlayerRepository> { AgeGroupPlayerRepositoryImpl(get(), get()) }

@@ -31,6 +31,7 @@ import com.sportssoftw.squadcall.model.ClubStatus
 import com.sportssoftw.squadcall.model.Season
 import com.sportssoftw.squadcall.model.SeasonType
 import com.sportssoftw.squadcall.model.SportType
+import com.sportssoftw.squadcall.presentation.ui.agegroupdetails.AgeGroupDetailsUiState
 import com.sportssoftw.squadcall.presentation.ui.agegroupdetails.AgeGroupDetailsViewModel
 import com.sportssoftw.squadcall.presentation.ui.agegroupdetails.AgeGroupOpenItemsUiState
 import com.sportssoftw.squadcall.presentation.ui.agegroupdetails.AgeGroupTab
@@ -46,6 +47,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // The age group's Home tab: it's where the screen opens, with the server's open items; and the clubs app's
 // age groups list counts the club Home's items per age group.
@@ -64,7 +66,12 @@ class AgeGroupHomeTest {
     private inline fun <reified T : Any> unused(): T =
         Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, _, _ -> error("not used") } as T
 
-    private class FakeAgeGroups(private val home: AgeGroupHome) : AgeGroupRepository by unusedRepository() {
+    private class FakeAgeGroups(
+        private val home: AgeGroupHome,
+        // What the app kept from an earlier run, and whether the fresh read fails (no connection).
+        private val kept: AgeGroupHome? = null,
+        private val freshFails: Boolean = false
+    ) : AgeGroupRepository by unusedRepository() {
         override suspend fun getAgeGroupDetails(ageGroupId: String) = AgeGroupDetails(
             ageGroup = AgeGroup("ag1", "c1", "Sub-12", "s1", 2015, 2015),
             club = Club(id = "c1", name = "Espaço de Ana", status = ClubStatus.ACTIVE, createdAt = kotlin.time.Instant.fromEpochMilliseconds(0), sport = SportType.FOOTBALL),
@@ -74,8 +81,14 @@ class AgeGroupHomeTest {
         )
         override suspend fun getAgeGroupHome(ageGroupId: String) = home
         // The screen reads everything in one: the open items, and what the plan doesn't give (stats, training) missing.
-        override suspend fun getAgeGroupOverview(ageGroupId: String, withTraining: Boolean) = AgeGroupOverview(
-            details = getAgeGroupDetails(ageGroupId),
+        override suspend fun storedAgeGroupOverview(ageGroupId: String, withTraining: Boolean) = kept?.let { overview(it, withTraining) }
+        override suspend fun getAgeGroupOverview(ageGroupId: String, withTraining: Boolean): AgeGroupOverview {
+            if (freshFails) error("no connection")
+            return overview(home, withTraining)
+        }
+
+        private suspend fun overview(home: AgeGroupHome, withTraining: Boolean) = AgeGroupOverview(
+            details = getAgeGroupDetails("ag1"),
             home = Section(home),
             seasonRecord = Section(issue = SectionIssue.NOT_IN_PLAN),
             fullStats = Section(issue = SectionIssue.NOT_IN_PLAN),
@@ -135,5 +148,27 @@ class AgeGroupHomeTest {
         // ag2: the same call-up day and its missing coach.
         assertEquals(2, alerts.openItemsFor("ag2"))
         assertEquals(0, alerts.openItemsFor("ag3"))
+    }
+
+    @Test
+    fun theKeptOverviewShowsAtOnceAndStaysWhenTheFreshReadFails() {
+        val vm = viewModel(FakeAgeGroups(AgeGroupHome(listOf(report)), kept = AgeGroupHome(listOf(callUps)), freshFails = true))
+
+        assertEquals(AgeGroupOpenItemsUiState.Loaded(listOf(callUps)), vm.openItems.value)
+        assertTrue(vm.state.value is AgeGroupDetailsUiState.Idle)
+    }
+
+    @Test
+    fun theFreshOverviewReplacesTheKeptOne() {
+        val vm = viewModel(FakeAgeGroups(AgeGroupHome(listOf(report)), kept = AgeGroupHome(listOf(callUps))))
+
+        assertEquals(AgeGroupOpenItemsUiState.Loaded(listOf(report)), vm.openItems.value)
+    }
+
+    @Test
+    fun withNothingKeptAFailedReadIsAnError() {
+        val vm = viewModel(FakeAgeGroups(AgeGroupHome(emptyList()), freshFails = true))
+
+        assertTrue(vm.state.value is AgeGroupDetailsUiState.Error)
     }
 }

@@ -1,6 +1,7 @@
 package com.sportssoftw.squadcall.coach.data
 
 import com.sportssoftw.squadcall.data.cache.cachedGet
+import com.sportssoftw.squadcall.data.cache.storedGet
 import com.sportssoftw.squadcall.data.cache.CacheKind
 import com.sportssoftw.squadcall.coach.domain.SpaceRepository
 import com.sportssoftw.squadcall.coach.domain.StaffInviteRepository
@@ -39,6 +40,8 @@ class SpaceRepositoryImpl(
 
     override suspend fun getSpaces(): List<SpaceAgeGroups> =
         httpClient.cachedGet("${appConfig.baseUrl}/spaces")
+
+    override suspend fun storedSpaces(): List<SpaceAgeGroups>? = httpClient.storedGet("${appConfig.baseUrl}/spaces")
 
     override suspend fun deleteSpace(spaceId: String, currentPassword: String) {
         httpClient.post("${appConfig.baseUrl}/spaces/$spaceId/delete") {

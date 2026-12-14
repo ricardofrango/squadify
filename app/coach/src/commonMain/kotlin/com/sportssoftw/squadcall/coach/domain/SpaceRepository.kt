@@ -16,6 +16,9 @@ interface SpaceRepository {
     /** Every space the coach is in, their own first, with their age groups there; empty before any. */
     suspend fun getSpaces(): List<SpaceAgeGroups>
 
+    /** The last copy of that read the app kept, of any age, to show Home at once while the fresh one is read; null when there is none (TECHNICAL_DECISIONS §95). */
+    suspend fun storedSpaces(): List<SpaceAgeGroups>? = null
+
     /** One space the coach is in, for its details screen: its age groups with their teams and next games. */
     suspend fun getSpaceDetails(spaceId: String): SpaceDetails
 

@@ -31,12 +31,27 @@ class GetClubDetailsUseCase(
     private val seasonRepository: SeasonRepository,
     private val ageGroupRepository: AgeGroupRepository
 ) {
-    suspend operator fun invoke(clubId: String): ClubDetails {
-        val clubDetailsResponse = clubRepository.getClubById(clubId)
-        val teams = teamRepository.getTeams(clubId)
-        val seasons = seasonRepository.getSeasons(clubId)
-        val ageGroups = ageGroupRepository.getAgeGroups(clubId)
+    suspend operator fun invoke(clubId: String): ClubDetails = build(
+        clubRepository.getClubById(clubId),
+        teamRepository.getTeams(clubId),
+        seasonRepository.getSeasons(clubId),
+        ageGroupRepository.getAgeGroups(clubId)
+    )
 
+    /** The club as the app last kept it (TECHNICAL_DECISIONS §95), to show while [invoke] reads the fresh one; null unless every part is kept. */
+    suspend fun stored(clubId: String): ClubDetails? = build(
+        clubRepository.storedClubById(clubId) ?: return null,
+        teamRepository.storedTeams(clubId) ?: return null,
+        seasonRepository.storedSeasons(clubId) ?: return null,
+        ageGroupRepository.storedAgeGroups(clubId) ?: return null
+    )
+
+    private fun build(
+        clubDetailsResponse: ClubDetailsResponse,
+        teams: List<Team>,
+        seasons: List<Season>,
+        ageGroups: List<AgeGroup>
+    ): ClubDetails {
         return ClubDetails(
             club = clubDetailsResponse.club,
             teams = teams,
