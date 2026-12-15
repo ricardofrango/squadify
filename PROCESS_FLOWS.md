@@ -2041,6 +2041,44 @@ graph TD
 
 - **Tests:** `SaveMatchRecordUseCaseTest`.
 
+### 8.1d Move a Substitution (`MoveSubstitutionUseCase`) — during the game and after it
+
+`PATCH /v1/matches/{matchId}/substitutions`. Moves a logged substitution's two records (`SUBSTITUTION_OUT` and `SUBSTITUTION_IN`) to another minute and half, refusing a move that would make the game impossible. See `TECHNICAL_DECISIONS.md` §97.
+
+```mermaid
+graph TD
+    A["Start: userId, matchId, outEventId, inEventId, minute, period"] --> B[Fetch Match by id]
+    B -- not found --> N1(["Throw NotFoundException"])
+    B -- found --> C["AccessPolicy.requireManageLiveMatch (match scope)"]
+    C -- denied --> F(["Throw ForbiddenException"])
+    C -- allowed --> S{match.status}
+    S -- "SCHEDULED / CANCELLED" --> VS(["Throw ValidationException: only during the game or after it"])
+    S -- "FINISHED and enteredAfterGame" --> VS
+    S -- "LIVE / HALF_TIME" --> LM{"requireLiveManager?"}
+    LM -- "No (someone else manages the game)" --> F2(["Throw ForbiddenException"])
+    LM -- Yes --> LV["liveMinute = elapsed clock / 60 while LIVE; none at HALF_TIME"]
+    S -- "FINISHED (followed live)" --> LV2["liveMinute = none"]
+    LV --> LD
+    LV2 --> LD["Load call-ups and events"]
+    LD --> CK["checkSubstitutionMove(match, callUps, events, outEventId, inEventId, minute, period, liveMinute)"]
+    CK --> CK1{"A real pair of ours, as substitutionPairs finds it?"}
+    CK1 -- No --> RF
+    CK1 -- Yes --> CK2{"period a half of the match? minute inside that half (not past the live clock)?"}
+    CK2 -- No --> RF
+    CK2 -- Yes --> CK3["Replay the game before and after the move: clashes = sub order, player not on the pitch for a goal / own goal / assist / shot / shot on goal / foul. Cards, saved arrangements and the recorded goalkeeper never clash"]
+    CK3 --> CK4{"A clash only in the after list?"}
+    CK4 -- Yes --> RF(["Throw SubstitutionClashException (SUB_001, 400) with substitutionClash"])
+    CK4 -- No --> UP["Update both events: same minute and period, createdAt kept; nothing else touched"]
+    UP --> ST{"FINISHED and fullTimeMinute set?"}
+    ST -- No --> PB
+    ST -- Yes --> RS["MatchPlayerStatsCalculator: replace the stats lines; each player keeps started and rating (no line before: started from the call-up, no rating), minutesPlayed recalculated"]
+    RS --> PB["Publish LiveMatchUpdate(event, score) for each moved event; ClubMatchesUpdate(score)"]
+    PB --> TX["Transaction commits (the check and the save are one transaction: last save wins)"]
+    TX --> Z(["Return MatchEventsState (events, score)"])
+```
+
+- **Tests:** `MoveSubstitutionUseCaseTest` (clubs), `SubstitutionMoveTest` (the rule), `CoachSubstitutionMoveTest` (coach).
+
 ### 8.2 Update Match Status (`UpdateMatchStatusUseCase`)
 
 ```mermaid
