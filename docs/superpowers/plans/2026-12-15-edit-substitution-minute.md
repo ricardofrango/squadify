@@ -185,14 +185,14 @@ Tests (`s1`, `s2` are built in the order listed, which is their log order):
 | 2 | `aLateLoggedSubstitutionMovesBackToItsRealMinute` | s=sub(a,b,20) | check(.., s, 12) | `Allowed` |
 | 3 | `aSubstitutionCanShareTheMinuteThatBroughtThePlayerOn` | s1=sub(a,b,10), s2=sub(b,c,15) | check(.., s2, 10) | `Allowed`; and `playerMinutes(finished, callUps, moved)["b"]!!.minutes == 0` |
 | 4 | `movesFromTheSecondHalfToTheFirst` | s=sub(a,b,30,half=2) | check(.., s, 20, half=1) | `Allowed` |
-| 5 | `incomingScorerAtTheSameMinuteIsAllowed` | s=sub(a,b,20); goal ev(GOAL,b,15) | check(.., s, 15) | `Allowed` |
-| 6 | `outgoingScorerAtTheSameMinuteIsAllowed` | s=sub(a,b,10); ev(GOAL,a,15) | check(.., s, 15) | `Allowed` |
-| 7 | `aCardOnTheBenchDoesNotBlock` | ev(YELLOW_CARD,b,5); s=sub(a,b,20) | check(.., s, 12) | `Allowed` |
+| 5 | `incomingScorerAtTheSameMinuteIsAllowed` | s=sub(a,b,10); ev(GOAL,b,15) | check(.., s, 15) | `Allowed` |
+| 6 | `outgoingScorerAtTheSameMinuteIsAllowed` | s=sub(a,b,20); ev(GOAL,a,15) | check(.., s, 15) | `Allowed` |
+| 7 | `aCardOnTheBenchDoesNotBlock` | s=sub(a,b,3); ev(YELLOW_CARD,b,5) (b now booked on the bench) | check(.., s, 12) | `Allowed` |
 | 8 | `anOldClashTheMoveDidNotCauseDoesNotBlock` | ev(GOAL,c,5) (c never plays); s=sub(a,b,20) | check(.., s, 12) | `Allowed` |
 | 9 | `rollingSubstitutionsMove` | s1=sub(a,b,10), s2=sub(b,a,20) | check(.., s2, 12) | `Allowed` |
 | 10 | `developersExampleTooEarlyIsRefused` | s1=sub(a,b,10), s2=sub(b,c,15) | check(.., s2, 9) | `refused(OUT_PLAYER_NOT_ON_PITCH, "b", s2.out.id)`, clash.minute == 9 |
 | 11 | `theFirstMovedPastTheSecondIsRefused` | same | check(.., s1, 16) | `refused(OUT_PLAYER_NOT_ON_PITCH, "b", s2.out.id)`, clash.minute == 15 |
-| 12 | `incomingPlayersGoalBeforeHisNewEntryIsRefused` | s=sub(a,c,20); g=ev(GOAL,c,12) | check(.., s, 14) | `refused(EVENT_PLAYER_NOT_ON_PITCH, "c", g.id)`, eventType GOAL, minute 12 |
+| 12 | `incomingPlayersGoalBeforeHisNewEntryIsRefused` | s=sub(a,c,10); g=ev(GOAL,c,12) | check(.., s, 14) | `refused(EVENT_PLAYER_NOT_ON_PITCH, "c", g.id)`, eventType GOAL, minute 12 |
 | 13 | `everyPlayerEventCountsNotOnlyGoals` | for type in ASSIST, OWN_GOAL, SHOT, SHOT_ON_GOAL, FOUL: as 12 with that type | | refused, eventType == type |
 | 14 | `outgoingScorerAfterHisNewExitIsRefused` | s=sub(a,b,25); g=ev(GOAL,a,20) | check(.., s, 18) | `refused(EVENT_PLAYER_NOT_ON_PITCH, "a", g.id)` |
 | 15 | `incomingPlayerSentOffBeforeHisNewEntryIsRefused` | s=sub(a,b,35,2); r=ev(RED_CARD,b,40,2) | check(.., s, 41, half=2) | `refused(IN_PLAYER_SENT_OFF, "b", r.id)` |
@@ -204,13 +204,15 @@ Tests (`s1`, `s2` are built in the order listed, which is their log order):
 | 22 | `idsThatAreNotAPairAreRefused` | s1=sub(a,b,10), s2=sub(k,c,20); lone `o=ev(SUBSTITUTION_OUT,a,30)` and `i=ev(SUBSTITUTION_IN,b,31)` | (s1.out, s2.into); (s1.out, s2.out); ("nope", s1.into); (o, i); an opponent-flagged copy of s1 | each `refused(NOT_A_SUBSTITUTION)` |
 | 23 | `sameMinuteRunsInLogOrder` | s1=sub(a,b,10), s2=sub(b,c,12) → move s2 to 10: `Allowed`. Fresh list where s2'=sub(b,c,12) is logged **before** s1'=sub(a,b,10) → move s2' to 10 | | `refused(OUT_PLAYER_NOT_ON_PITCH, "b")` |
 | 24 | `halfMattersMoreThanMinute` | s1=sub(a,b,27,1), s2=sub(b,c,30,2) | check(.., s2, 26, half=2) `Allowed` (26' of half 2 is after 27' of half 1); check(.., s2, 26, half=1) | `refused(OUT_PLAYER_NOT_ON_PITCH, "b")` |
-| RF1 | `nullPeriodEventsFallBackToTheSecondHalfStart` | s1=sub(a,b,10,half=null) (createdAt < t0+40min), s2 built with `half=null` and createdAt `t0 + 50.minutes` at minute 30 | check(.., s2, 26, half=2) `Allowed`; check(.., s2, 9, half=1) | `refused(OUT_PLAYER_NOT_ON_PITCH, "b")` |
+| RF1 | `nullPeriodEventsFallBackToTheSecondHalfStart` | s1=sub(a,b,10,half=null) (createdAt < t0+40min); s2=sub(b,c,30,half=null) with both events' createdAt moved to `t0 + 50.minutes` (+1s for the IN) | check(.., s2, 26, half=2) `Allowed`; check(.., s2, 9, half=1) | `refused(OUT_PLAYER_NOT_ON_PITCH, "b")` |
 | RF2 | `aMovedPairStillPairsWhenAnotherSubstitutionSharesTheMinute` | s1=sub(a,b,10), s2=sub(k,c,20) | check(.., s2, 10) `Allowed`; and `substitutionPairs(moved).map { it.out.id to it.into.id }` == `[s1.out.id to s1.into.id, s2.out.id to s2.into.id]` |
 | RF3 | `atHalfTimeTheFirstHalfEndsAtItsStoredEnd` | s=sub(a,b,10), match=halfTime, live=null | (27,1) `Allowed`; (28,1) `refused(MINUTE_OUTSIDE_HALF)` |
 | P1 | `pairsByMinuteAndHalfInLogOrder` | sub(a,b,46,1), sub(k,c,46,2) | `substitutionPairs` | two pairs, each with its own half's IN |
 | P2 | `optionsListEveryMinuteOfTheHalfWithItsVerdict` | s1=sub(a,b,10), s2=sub(b,c,15) | `substitutionMoveOptions(finished, …, s2, period=1)` | minutes == `(0..27).toList()`; minutes 0–9 Refused, 10–27 Allowed |
 
 (Test 18 is a timeline test, in Task 2.)
+
+Every "Allowed" setup that guards a rule (5, 6, 7) has no clash before the move, so a wrong rule would show up as a *new* clash. Keep it that way if you change a setup: a clash that already exists before the move is never refused (that is test 8's point).
 
 - [ ] **Step 2: Run them to verify they fail.** Run `./gradlew :server:clubs:test --tests 'com.sportssoftw.squadcall.model.SubstitutionMoveTest'`. Expected: compilation fails with "Unresolved reference: checkSubstitutionMove".
 - [ ] **Step 3: Implement `SubstitutionMove.kt` as described in the Interfaces block and the algorithm above.**
@@ -303,17 +305,17 @@ Tests (`s1`, `s2` are built in the order listed, which is their log order):
     - Capture both `updateEvent` calls: each has minute 12, period 1, and its original `createdAt`.
     - No other event is updated.
   - `aRefusalChangesNothing`:
-    - A goal by B is at 20', half 2; move to (35, 2).
+    - A goal by A is at 28', half 2 (A is still on then); move the substitution to (26, 2).
     - The use case throws `SubstitutionClashException` with `clash.kind == EVENT_PLAYER_NOT_ON_PITCH`.
     - `coVerify(exactly = 0)` on `updateEvent`, `replaceForMatch` and `liveMatchBus.publish`.
   - `aFinishedGameRebuildsStatsKeepingStartedAndRating`:
-    - Previous lines: A (started, rating 8, 47'), K (started, rating 7, 52'), B (not started, no rating, 22').
-    - After moving to (12, 1), `replaceForMatch` gets A with 12' and rating 8, K with 52' and rating 7, and B with 42' (27−12 + 52−25), not started, no rating.
+    - Previous lines: A (started, rating 8, 32'), K (started, rating 7, 54'), B (not started, no rating, 22'). The halves are 0–27 and 25–52, so 54' is the whole game.
+    - After moving to (12, 1), `replaceForMatch` gets A with 12' and rating 8, K with 54' and rating 7, and B with 42' (27−12 + 52−25), not started, no rating.
   - `aPlayerWithoutAStatsLineGetsOneFromTheCallUp`: B has no previous line. Their rebuilt line has `started == false` and `rating == null`.
   - `aFinishedGameWithoutStatsRebuildsNothing`: with `fullTimeMinute = null`, the move is saved and `replaceForMatch` is never called.
   - `theGoalkeeperOnAnOpponentGoalStaysAsRecorded`:
-    - Add an opponent goal at 40', half 2, with `goalkeeperPlayerId = "k"`.
-    - Moving K's exit (K→B logged at 45', half 2) to (35, 2) is allowed.
+    - Use a game whose only substitution is K→B, logged at 45', half 2. Add an opponent goal at 40', half 2, with `goalkeeperPlayerId = "k"`.
+    - Moving K's exit to (35, 2) is allowed.
     - `updateEvent` is called exactly twice, never for the goal.
   - `bothMovedEventsArePublishedOnTheLiveSocket`: two `LiveMatchUpdate`s whose `event` ids are the out and in ids, with the new minute.
   - `duringTheGameOnlyTheLiveManagerMoves`: the match is LIVE with `liveManagerUserId = "other"`. Expect `ConflictException`.
@@ -351,7 +353,7 @@ Tests (`s1`, `s2` are built in the order listed, which is their log order):
   - §70: substitutions' minutes can be changed (§97), and the minutes played follow; the record itself still doesn't edit substitutions.
   - §86: moving a substitution never changes the recorded goalkeeper.
   - §4's exception-to-code table: `SUB_001`.
-  - The timeline description in §-section of `matchTimeline`: replay order and the replacement-slot rule.
+  - The section that describes the finished match's Timeline tab (search for `matchTimeline`): the replay order and the replacement-slot rule.
 - [ ] **Step 2: Write the PROCESS_FLOWS changes:** a flowchart for `MoveSubstitutionUseCase` (load → permission → status → live manager → check → update both → stats? → publish), next to SaveMatchRecordUseCase's.
 - [ ] **Step 3: Write the REQUIREMENTS change:** a ticked line under the live match / match record area: "Change a substitution's minute during and after the game (refused when impossible)".
 - [ ] **Step 4: Commit.** `docs: changing a substitution's minute (§97)`
