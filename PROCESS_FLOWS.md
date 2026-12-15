@@ -303,7 +303,7 @@ graph TD
 
 ### 2.7b Own Profile Photo (`UploadUserAvatarUseCase` / `DeleteUserAvatarUseCase` / `GetUserAvatarUseCase`)
 
-`PUT /users/me/avatar` (raw PNG or JPEG body, at most 5 MB) → `PhotoResponse(photoUrl)`; `DELETE /users/me/avatar` (204); `GET /users/{userId}/avatar/{imageId}.png` (cached for good). Storage key `users/{userId}/avatar/{imageId}.png`; `users.avatar_url` holds the same path under the API. See `TECHNICAL_DECISIONS.md` §57.
+`PUT /users/me/avatar` (raw PNG or JPEG body, at most 5 MB) → `PhotoResponse(photoUrl)`; `DELETE /users/me/avatar` (204); `GET /users/{userId}/avatar/{imageId}.jpg` (cached for good; a photo saved before 2026-12-15 is `.png`). Storage key `users/{userId}/avatar/{imageId}.jpg`; `users.avatar_url` holds the same path under the API. See `TECHNICAL_DECISIONS.md` §57.
 
 ```mermaid
 graph TD
@@ -311,12 +311,12 @@ graph TD
     B -- not found --> N(["Throw NotFoundException"])
     B -- found --> S{Image storage available?}
     S -- No --> V0(["Throw ValidationException: uploads aren't set up"])
-    S -- Yes --> P["LogoImage.toPhotoPng (as for a player's photo, §5.2b)"]
+    S -- Yes --> P["LogoImage.toPhotoJpeg (as for a player's photo, §5.2b)"]
     P -- bad image --> V(["Throw ValidationException (current photo untouched)"])
     P -- ok --> D["Delete the current photo's file, if any"]
-    D --> G["New imageId (UUID)"] --> PUT["Store users/{userId}/avatar/{imageId}.png"]
+    D --> G["New imageId (UUID)"] --> PUT["Store users/{userId}/avatar/{imageId}.jpg"]
     PUT -- fails --> X["users.avatar_url = null"] --> E(["Rethrow"])
-    PUT -- ok --> U["users.avatar_url = /users/{userId}/avatar/{imageId}.png"] --> Z(["Return the new photoUrl"])
+    PUT -- ok --> U["users.avatar_url = /users/{userId}/avatar/{imageId}.jpg"] --> Z(["Return the new photoUrl"])
 ```
 
 Self-service only: the JWT's user, never a path id. Delete removes the file and clears `avatar_url`. Get is the one route that names another user: any signed-in user, but only that user's **current** image id. It's an adult's photo shown next to their name, and the random id is only handed out with the user's details.
@@ -1364,7 +1364,7 @@ reloads on return, same cascade pattern as the other create/edit screens (`AppNa
 
 ### 5.2b Player Photo (`UploadPlayerPhotoUseCase` / `DeletePlayerPhotoUseCase` / `GetPlayerPhotoUseCase`)
 
-`PUT /players/{playerId}/photo` (raw PNG or JPEG body, at most 5 MB) → `PhotoResponse(photoUrl)`; `DELETE /players/{playerId}/photo` (204); `GET /players/{playerId}/photo/{imageId}.png` (cached for good). Storage key `players/{playerId}/photo/{imageId}.png`; `players.photo_url` holds the same path under the API. See `TECHNICAL_DECISIONS.md` §57.
+`PUT /players/{playerId}/photo` (raw PNG or JPEG body, at most 5 MB) → `PhotoResponse(photoUrl)`; `DELETE /players/{playerId}/photo` (204); `GET /players/{playerId}/photo/{imageId}.jpg` (cached for good; a photo saved before 2026-12-15 is `.png`). Storage key `players/{playerId}/photo/{imageId}.jpg`; `players.photo_url` holds the same path under the API. See `TECHNICAL_DECISIONS.md` §57.
 
 ```mermaid
 graph TD
@@ -1374,13 +1374,13 @@ graph TD
     C -- denied --> F(["Throw ForbiddenException"])
     C -- allowed --> S{Image storage available?}
     S -- No --> V0(["Throw ValidationException: uploads aren't set up"])
-    S -- Yes --> P["LogoImage.toPhotoPng: PNG/JPEG only, ≤ 5 MB, ≤ 6000×6000; the centred square, at most 512×512 (never enlarged)"]
+    S -- Yes --> P["LogoImage.toPhotoJpeg: PNG/JPEG only, ≤ 5 MB, ≤ 6000×6000; the centred square, at most 512×512 (never enlarged), JPEG quality 85 on white"]
     P -- bad image --> V(["Throw ValidationException (current photo untouched)"])
     P -- ok --> D["Delete the current photo's file, if any"]
     D --> G["New imageId (UUID)"]
-    G --> PUT["Store players/{playerId}/photo/{imageId}.png"]
+    G --> PUT["Store players/{playerId}/photo/{imageId}.jpg"]
     PUT -- fails --> X["players.photo_url = null"] --> E(["Rethrow"])
-    PUT -- ok --> U["players.photo_url = /players/{playerId}/photo/{imageId}.png"]
+    PUT -- ok --> U["players.photo_url = /players/{playerId}/photo/{imageId}.jpg"]
     U --> Z(["Return the new photoUrl"])
 ```
 
