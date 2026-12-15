@@ -344,6 +344,11 @@ class MoveSubstitutionUseCaseTest {
             event("in", EventType.SUBSTITUTION_IN, "b", 20, 1, 2_001)
         )
 
+        // At half time the first half ends at its stored end (27'), not at the clock, which reads ~30' here
+        // (Review Focus 3): one minute past it is refused.
+        val refused = assertFailsWith<SubstitutionClashException> { move(28, 1) }
+        assertEquals(SubstitutionClashKind.MINUTE_OUTSIDE_HALF, refused.clash.kind)
+
         move(27, 1)
 
         assertEquals(27, stored.getValue("out").minute)

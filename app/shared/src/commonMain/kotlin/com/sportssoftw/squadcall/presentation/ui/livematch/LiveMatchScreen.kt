@@ -1006,7 +1006,10 @@ private fun EventRow(de: DisplayEvent, details: MatchDetails, onDelete: (() -> U
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(CardShape).clickable(onClick = onClick) else Modifier),
+        // Only a substitution is tappable here: it changes its minute.
+        modifier = Modifier.fillMaxWidth().then(
+            if (onClick != null) Modifier.clip(CardShape).clickable(onClickLabel = stringResource(Res.string.sub_move_title), onClick = onClick) else Modifier
+        ),
         shape = CardShape,
         color = CarbonGray
     ) {

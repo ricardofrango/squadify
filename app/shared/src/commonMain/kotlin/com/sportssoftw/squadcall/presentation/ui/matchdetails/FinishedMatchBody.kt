@@ -488,7 +488,7 @@ private fun EventsTab(
                 val onClick = if (canMove && event is DisplayEvent.Substitution) {
                     { moving = SubstitutionPair(event.out, event.into); moveSaved = false }
                 } else null
-                item(key = event.key) { RecordEventRow(event, details, onClick) }
+                item(key = event.key) { RecordEventRow(event, details, onClick, onClickLabel = onClick?.let { stringResource(Res.string.sub_move_title) }) }
             }
         }
     }
@@ -534,7 +534,7 @@ private fun EventFilter.labelRes(): StringResource = when (this) {
 
 /** One event as a white card: its minute, a coloured mark and what happened. [onClick] edits it (the match record editor). */
 @Composable
-internal fun RecordEventRow(event: DisplayEvent, details: MatchDetails, onClick: (() -> Unit)? = null) {
+internal fun RecordEventRow(event: DisplayEvent, details: MatchDetails, onClick: (() -> Unit)? = null, onClickLabel: String? = null) {
     val players = remember(details) { details.callUps.associate { it.player.id to it.player } }
     fun nameOf(e: MatchEvent) = e.playerId?.let { players[it] }?.let { "${it.firstName} ${it.lastName}" }
     val opponent = details.opponent.shortName ?: details.opponent.name
@@ -568,7 +568,7 @@ internal fun RecordEventRow(event: DisplayEvent, details: MatchDetails, onClick:
         }
     }
     Surface(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(CardShape).clickable(onClick = onClick) else Modifier),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(CardShape).clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier),
         shape = CardShape, color = Color.White, border = BorderStroke(1.dp, CarbonGray.copy(alpha = 0.12f))
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

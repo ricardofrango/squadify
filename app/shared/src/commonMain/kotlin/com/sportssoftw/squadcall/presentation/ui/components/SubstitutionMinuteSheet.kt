@@ -1,8 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,15 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -98,6 +93,14 @@ internal fun substitutionClashCopy(clash: SubstitutionClash, nameOf: (String) ->
     }
 }
 
+/**
+ * The reason under the minute: the shared rule's refusal of the minute picked ([ruleRefusal]), else the server's
+ * refusal of the last save ([serverError]) but only while the picker is still on what was sent ([lastSaved],
+ * as (minute, half)); stepped elsewhere, that refusal is no longer about what's shown.
+ */
+internal fun substitutionMoveReason(ruleRefusal: String?, serverError: String?, lastSaved: Pair<Int, Int>?, current: Pair<Int, Int>): String? =
+    ruleRefusal ?: serverError?.takeIf { lastSaved == current }
+
 /** Why a move is refused, as the sheet shows it under the minute. */
 @Composable
 internal fun substitutionClashText(clash: SubstitutionClash, nameOf: (String) -> String): String {
@@ -148,6 +151,8 @@ internal fun SubstitutionMinuteSheet(
     }
     var period by remember(pair.out.id) { mutableStateOf(initialPeriod) }
     var minute by remember(pair.out.id) { mutableStateOf(pair.out.minute) }
+    // The (minute, half) last sent: the server's [error] is about it, and only it.
+    var lastSaved by remember(pair.out.id) { mutableStateOf<Pair<Int, Int>?>(null) }
     val range = halves.getOrNull(period - 1) ?: (0..0)
     val options = remember(match, callUps, events, pair, period, liveMinute) {
         substitutionMoveOptions(match, callUps, events, pair.out.id, pair.into.id, period, liveMinute).toMap()
@@ -182,7 +187,7 @@ internal fun SubstitutionMinuteSheet(
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                MinuteStepButton("−", enabled = minute > range.first, dark = dark) { minute = (minute - 1).coerceIn(range.first, range.last) }
+                RoundStepButton("−", onClick = { minute = (minute - 1).coerceIn(range.first, range.last) }, enabled = minute > range.first, dark = dark)
                 Text(
                     minuteLabel,
                     color = text,
@@ -190,9 +195,9 @@ internal fun SubstitutionMinuteSheet(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(min = 112.dp).semantics { contentDescription = minuteLabel }
                 )
-                MinuteStepButton("+", enabled = minute < range.last, dark = dark) { minute = (minute + 1).coerceIn(range.first, range.last) }
+                RoundStepButton("+", onClick = { minute = (minute + 1).coerceIn(range.first, range.last) }, enabled = minute < range.last, dark = dark)
             }
-            val reason = refused?.let { substitutionClashText(it, nameOf) } ?: error
+            val reason = substitutionMoveReason(refused?.let { substitutionClashText(it, nameOf) }, error, lastSaved, minute to period)
             if (reason != null) {
                 Text(
                     reason,
@@ -208,7 +213,7 @@ internal fun SubstitutionMinuteSheet(
                     submittingText = Res.string.btn_saving_changes,
                     isLoading = saving,
                     enabled = refused == null && !unchanged,
-                    onClick = { onSave(minute, period) }
+                    onClick = { lastSaved = minute to period; onSave(minute, period) }
                 )
                 SecondaryButton(
                     text = stringResource(Res.string.btn_cancel),
@@ -217,24 +222,6 @@ internal fun SubstitutionMinuteSheet(
                     color = if (dark) Color.White else null
                 )
             }
-        }
-    }
-}
-
-/** − or +, as the clock correction's steppers: a round outlined button. */
-@Composable
-private fun MinuteStepButton(label: String, enabled: Boolean, dark: Boolean, onClick: () -> Unit) {
-    val ink = if (dark) Color.White else DeepCarbon
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        color = ink.copy(alpha = 0.06f),
-        border = BorderStroke(1.dp, ink.copy(alpha = if (enabled) 0.25f else 0.1f)),
-        modifier = Modifier.size(56.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(label, color = if (enabled) ink else ink.copy(alpha = 0.3f), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
         }
     }
 }

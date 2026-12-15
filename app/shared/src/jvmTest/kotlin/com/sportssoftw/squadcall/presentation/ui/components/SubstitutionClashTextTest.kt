@@ -51,4 +51,17 @@ class SubstitutionClashTextTest {
         assertEquals(listOf("Rui Costa", "9'"), copyOf(SubstitutionClashKind.EVENT_PLAYER_NOT_ON_PITCH, EventType.GOAL).args)
         assertEquals(emptyList(), copyOf(SubstitutionClashKind.MINUTE_OUTSIDE_HALF).args)
     }
+
+    // The server's refusal is about the minute that was sent: stepping elsewhere drops it (a stale
+    // reason beside an enabled Save), stepping back shows it again. The rule's own reason always wins.
+    @Test
+    fun theServersRefusalShowsOnlyOnTheMinuteItRefused() {
+        assertEquals("refused", substitutionMoveReason(null, "refused", lastSaved = 12 to 1, current = 12 to 1))
+        assertEquals(null, substitutionMoveReason(null, "refused", lastSaved = 12 to 1, current = 13 to 1))
+        assertEquals(null, substitutionMoveReason(null, "refused", lastSaved = 12 to 1, current = 12 to 2))
+        // Nothing sent from this sheet yet: an error from elsewhere isn't its reason.
+        assertEquals(null, substitutionMoveReason(null, "other", lastSaved = null, current = 12 to 1))
+        assertEquals("rule", substitutionMoveReason("rule", "refused", lastSaved = 12 to 1, current = 12 to 1))
+        assertEquals("rule", substitutionMoveReason("rule", null, lastSaved = null, current = 13 to 1))
+    }
 }

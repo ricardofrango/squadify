@@ -3,6 +3,7 @@ package com.sportssoftw.squadcall.presentation.ui.livematch
 import androidx.compose.ui.text.input.ImeAction
 import com.sportssoftw.squadcall.presentation.ui.components.submitKeyboardActions
 import com.sportssoftw.squadcall.presentation.ui.components.PlayerBadge
+import com.sportssoftw.squadcall.presentation.ui.components.RoundStepButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -191,11 +192,7 @@ internal fun ClockCorrectionSheet(initialMinute: Int, isPaused: Boolean, onSave:
 }
 
 @Composable
-private fun StepButton(label: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = Color.White.copy(alpha = 0.08f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), modifier = Modifier.size(56.dp)) {
-        Box(contentAlignment = Alignment.Center) { Text(label, color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) }
-    }
-}
+private fun StepButton(label: String, onClick: () -> Unit) = RoundStepButton(label, onClick)
 
 // ---------------------------------------------------------------------------------------------
 // Squad tab with minutes (36a, 36d, 36f)
