@@ -96,7 +96,7 @@ class PersonPhotoUseCasesTest {
         val coord = user("coord", ClubRole.COORDINATOR)
 
         val first = uploadPhoto(storage)(coord, playerId, png)
-        assertTrue(first.startsWith("/players/$playerId/photo/") && first.endsWith(".png"))
+        assertTrue(first.startsWith("/players/$playerId/photo/") && first.endsWith(".jpg"))
         storage.log.clear()
         val second = uploadPhoto(storage)(coord, playerId, png)
 
@@ -141,13 +141,13 @@ class PersonPhotoUseCasesTest {
     fun clubMembersGetOnlyThePlayersCurrentPhotoOutsidersNothing() = runBlocking<Unit> {
         val storage = FakeStorage()
         val coord = user("coord", ClubRole.COORDINATOR)
-        val old = uploadPhoto(storage)(coord, playerId, png).substringAfterLast('/').removeSuffix(".png")
-        val current = uploadPhoto(storage)(coord, playerId, png).substringAfterLast('/').removeSuffix(".png")
+        val old = uploadPhoto(storage)(coord, playerId, png).substringAfterLast('/').substringBeforeLast('.')
+        val current = uploadPhoto(storage)(coord, playerId, png).substringAfterLast('/').substringBeforeLast('.')
         val get = GetPlayerPhotoUseCase(playerRepository, ClubAccessPolicy(check), transactionManager, storage)
         val member = user("member", ClubRole.MEMBER)
 
-        assertContentEquals(storage.files.values.single(), get(member, playerId, current))
-        assertFailsWith<NotFoundException> { get(member, playerId, old) }
+        assertContentEquals(storage.files.values.single(), get(member, playerId, current, "jpg"))
+        assertFailsWith<NotFoundException> { get(member, playerId, old, "jpg") }
         assertFailsWith<ForbiddenException> { get(user("outsider", null), playerId, current) }
     }
 
@@ -179,7 +179,7 @@ class PersonPhotoUseCasesTest {
         val me = user("me", null)
 
         val first = uploadAvatar(storage)(me, png)
-        assertTrue(first.startsWith("/users/$me/avatar/") && first.endsWith(".png"))
+        assertTrue(first.startsWith("/users/$me/avatar/") && first.endsWith(".jpg"))
         val second = uploadAvatar(storage)(me, png)
         assertEquals(setOf(second.removePrefix("/")), storage.files.keys)
         assertEquals(second, users.getValue(me).avatarUrl)
@@ -193,12 +193,12 @@ class PersonPhotoUseCasesTest {
     fun onlyAUsersCurrentPhotoIsServed() = runBlocking<Unit> {
         val storage = FakeStorage()
         val me = user("me", null)
-        val old = uploadAvatar(storage)(me, png).substringAfterLast('/').removeSuffix(".png")
-        val current = uploadAvatar(storage)(me, png).substringAfterLast('/').removeSuffix(".png")
+        val old = uploadAvatar(storage)(me, png).substringAfterLast('/').substringBeforeLast('.')
+        val current = uploadAvatar(storage)(me, png).substringAfterLast('/').substringBeforeLast('.')
         val get = GetUserAvatarUseCase(userRepository, transactionManager, storage)
 
-        assertContentEquals(storage.files.values.single(), get(me, current))
-        assertFailsWith<NotFoundException> { get(me, old) }
+        assertContentEquals(storage.files.values.single(), get(me, current, "jpg"))
+        assertFailsWith<NotFoundException> { get(me, old, "jpg") }
         assertFailsWith<NotFoundException> { get("nobody", current) }
     }
 
@@ -207,5 +207,16 @@ class PersonPhotoUseCasesTest {
         assertNull(PlayerPhotos.keyOf(playerId, "https://example.com/p.png"))
         assertNull(UserAvatars.keyOf("me", "/users/me/avatar/../../etc.png"))
         assertNull(UserAvatars.keyOf("me", "/users/other/avatar/00000000-0000-0000-0000-000000000001.png"))
+    }
+
+    @Test
+    fun aPhotoIsOnlyServedUnderItsOwnExtension() = runBlocking<Unit> {
+        val storage = FakeStorage()
+        val me = user("me", null)
+        val jpg = uploadAvatar(storage)(me, png).substringAfterLast('/').substringBeforeLast('.')
+        val get = GetUserAvatarUseCase(userRepository, transactionManager, storage)
+
+        assertContentEquals(storage.files.values.single(), get(me, jpg, "jpg"))
+        assertFailsWith<NotFoundException> { get(me, jpg, "png") }
     }
 }

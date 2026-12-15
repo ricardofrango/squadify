@@ -71,4 +71,22 @@ class LogoImageTest {
         assertEquals(200, out.width)
         assertEquals(200, out.height)
     }
+
+    @Test
+    fun aPhotoIsStoredAsAJpegSquareOnWhite() {
+        val jpeg = LogoImage.toPhotoJpeg(image(400, 300, "png"))
+        assertEquals(0xFF.toByte(), jpeg[0])
+        assertEquals(0xD8.toByte(), jpeg[1])
+        val out = read(jpeg)
+        assertEquals(300, out.width)
+        assertEquals(300, out.height)
+    }
+
+    @Test
+    fun aTransparentPhotoBecomesWhiteNotBlack() {
+        val transparent = BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB)
+        val bytes = ByteArrayOutputStream().use { ImageIO.write(transparent, "png", it); it.toByteArray() }
+        val corner = read(LogoImage.toPhotoJpeg(bytes)).getRGB(2, 2) and 0xFFFFFF
+        assertEquals(0xFFFFFF, corner)
+    }
 }

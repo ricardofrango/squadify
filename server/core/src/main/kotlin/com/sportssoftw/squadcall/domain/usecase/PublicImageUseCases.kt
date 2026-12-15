@@ -15,10 +15,10 @@ class GetPublicOpponentLogoUseCase(
     private val transactionManager: TransactionManager,
     private val imageStorage: ImageStorage
 ) {
-    suspend operator fun invoke(opponentId: String, imageId: String): ByteArray {
+    suspend operator fun invoke(opponentId: String, imageId: String, extension: String = ImageFormat.PNG): ByteArray {
         val opponent = transactionManager.runInTransaction { opponentRepository.getOpponentById(opponentId) } ?: throw NotFoundException("Logo not found")
-        if (opponent.logoUrl != OpponentLogos.url(opponentId, imageId)) throw NotFoundException("Logo not found")
-        return imageStorage.get(OpponentLogos.key(opponentId, imageId)) ?: throw NotFoundException("Logo not found")
+        if (opponent.logoUrl != OpponentLogos.url(opponentId, imageId, extension)) throw NotFoundException("Logo not found")
+        return imageStorage.get(OpponentLogos.key(opponentId, imageId, extension)) ?: throw NotFoundException("Logo not found")
     }
 }
 
@@ -31,10 +31,10 @@ class GetPublicAgeGroupLogoUseCase(
     private val transactionManager: TransactionManager,
     private val imageStorage: ImageStorage
 ) {
-    suspend operator fun invoke(ageGroupId: String, imageId: String): ByteArray {
+    suspend operator fun invoke(ageGroupId: String, imageId: String, extension: String = ImageFormat.PNG): ByteArray {
         val ageGroup = transactionManager.runInTransaction { ageGroupRepository.getAgeGroupById(ageGroupId) } ?: throw NotFoundException("Logo not found")
-        if (ageGroup.logoUrl != AgeGroupLogos.url(ageGroupId, imageId)) throw NotFoundException("Logo not found")
-        return imageStorage.get(AgeGroupLogos.key(ageGroupId, imageId)) ?: throw NotFoundException("Logo not found")
+        if (ageGroup.logoUrl != AgeGroupLogos.url(ageGroupId, imageId, extension)) throw NotFoundException("Logo not found")
+        return imageStorage.get(AgeGroupLogos.key(ageGroupId, imageId, extension)) ?: throw NotFoundException("Logo not found")
     }
 }
 
@@ -49,10 +49,10 @@ class GetPublicPlayerPhotoUseCase(
     private val imageStorage: ImageStorage,
     private val publicImageLinks: PublicImageLinks
 ) {
-    suspend operator fun invoke(playerId: String, imageId: String, expires: Long?, sig: String?): ByteArray {
-        if (expires == null || sig == null || !publicImageLinks.isValidPhotoLink(playerId, imageId, expires, sig)) throw NotFoundException("Photo not found")
+    suspend operator fun invoke(playerId: String, imageId: String, expires: Long?, sig: String?, extension: String = ImageFormat.PNG): ByteArray {
+        if (expires == null || sig == null || !publicImageLinks.isValidPhotoLink(playerId, imageId, expires, sig, extension)) throw NotFoundException("Photo not found")
         val player = transactionManager.runInTransaction { playerRepository.getPlayerById(playerId) } ?: throw NotFoundException("Photo not found")
-        if (player.photoUrl != PlayerPhotos.url(playerId, imageId)) throw NotFoundException("Photo not found")
-        return imageStorage.get(PlayerPhotos.key(playerId, imageId)) ?: throw NotFoundException("Photo not found")
+        if (player.photoUrl != PlayerPhotos.url(playerId, imageId, extension)) throw NotFoundException("Photo not found")
+        return imageStorage.get(PlayerPhotos.key(playerId, imageId, extension)) ?: throw NotFoundException("Photo not found")
     }
 }

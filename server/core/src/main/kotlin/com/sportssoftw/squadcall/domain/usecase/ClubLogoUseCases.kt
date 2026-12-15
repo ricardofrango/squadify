@@ -83,13 +83,13 @@ class GetClubLogoUseCase(
     private val transactionManager: TransactionManager,
     private val imageStorage: ImageStorage
 ) {
-    suspend operator fun invoke(userId: String, clubId: String, imageId: String): ByteArray {
+    suspend operator fun invoke(userId: String, clubId: String, imageId: String, extension: String = ImageFormat.PNG): ByteArray {
         val club = transactionManager.runInTransaction {
             accessPolicy.requireViewClub(userId, clubId)
             clubRepository.getClubById(clubId) ?: throw NotFoundException("Club not found")
         }
-        if (club.logoUrl != ClubLogos.url(clubId, imageId)) throw NotFoundException("Logo not found")
-        return imageStorage.get(ClubLogos.key(clubId, imageId)) ?: throw NotFoundException("Logo not found")
+        if (club.logoUrl != ClubLogos.url(clubId, imageId, extension)) throw NotFoundException("Logo not found")
+        return imageStorage.get(ClubLogos.key(clubId, imageId, extension)) ?: throw NotFoundException("Logo not found")
     }
 }
 
@@ -103,10 +103,10 @@ class GetPublicClubLogoUseCase(
     private val transactionManager: TransactionManager,
     private val imageStorage: ImageStorage
 ) {
-    suspend operator fun invoke(clubId: String, imageId: String): ByteArray {
+    suspend operator fun invoke(clubId: String, imageId: String, extension: String = ImageFormat.PNG): ByteArray {
         val club = transactionManager.runInTransaction { clubRepository.getClubById(clubId) } ?: throw NotFoundException("Logo not found")
-        if (club.logoUrl != ClubLogos.url(clubId, imageId)) throw NotFoundException("Logo not found")
-        return imageStorage.get(ClubLogos.key(clubId, imageId)) ?: throw NotFoundException("Logo not found")
+        if (club.logoUrl != ClubLogos.url(clubId, imageId, extension)) throw NotFoundException("Logo not found")
+        return imageStorage.get(ClubLogos.key(clubId, imageId, extension)) ?: throw NotFoundException("Logo not found")
     }
 
     companion object {
