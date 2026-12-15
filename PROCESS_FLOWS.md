@@ -2055,7 +2055,7 @@ graph TD
     S -- "SCHEDULED / CANCELLED" --> VS(["Throw ValidationException: only during the game or after it"])
     S -- "FINISHED and enteredAfterGame" --> VS
     S -- "LIVE / HALF_TIME" --> LM{"requireLiveManager?"}
-    LM -- "No (someone else manages the game)" --> F2(["Throw ForbiddenException"])
+    LM -- "No (someone else manages the game)" --> F2(["Throw ConflictException (409)"])
     LM -- Yes --> LV["liveMinute = elapsed clock / 60 while LIVE; none at HALF_TIME"]
     S -- "FINISHED (followed live)" --> LV2["liveMinute = none"]
     LV --> LD
