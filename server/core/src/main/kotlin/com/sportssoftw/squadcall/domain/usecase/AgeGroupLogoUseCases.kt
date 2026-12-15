@@ -87,13 +87,13 @@ class GetAgeGroupLogoUseCase(
     private val transactionManager: TransactionManager,
     private val imageStorage: ImageStorage
 ) {
-    suspend operator fun invoke(userId: String, ageGroupId: String, imageId: String): ByteArray {
+    suspend operator fun invoke(userId: String, ageGroupId: String, imageId: String, extension: String = ImageFormat.PNG): ByteArray {
         val ageGroup = transactionManager.runInTransaction {
             val ageGroup = ageGroupRepository.getAgeGroupById(ageGroupId) ?: throw NotFoundException("Logo not found")
             accessPolicy.requireViewClub(userId, ageGroup.clubId)
             ageGroup
         }
-        if (ageGroup.logoUrl != AgeGroupLogos.url(ageGroupId, imageId)) throw NotFoundException("Logo not found")
-        return imageStorage.get(AgeGroupLogos.key(ageGroupId, imageId)) ?: throw NotFoundException("Logo not found")
+        if (ageGroup.logoUrl != AgeGroupLogos.url(ageGroupId, imageId, extension)) throw NotFoundException("Logo not found")
+        return imageStorage.get(AgeGroupLogos.key(ageGroupId, imageId, extension)) ?: throw NotFoundException("Logo not found")
     }
 }

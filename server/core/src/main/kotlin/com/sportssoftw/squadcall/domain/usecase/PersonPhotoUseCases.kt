@@ -30,16 +30,16 @@ private suspend fun replacePhoto(
     setUrl: suspend (String?) -> Unit
 ): String {
     if (!imageStorage.isAvailable) throw ValidationException("Image uploads aren't set up on this server yet")
-    val png = LogoImage.toPhotoPng(bytes)
+    val jpeg = LogoImage.toPhotoJpeg(bytes)
     currentUrl?.let { paths.keyOf(ownerId, it) }?.let { imageStorage.delete(it) }
     val imageId = Uuid.random().toString()
     try {
-        imageStorage.put(paths.key(ownerId, imageId), png, "image/png")
+        imageStorage.put(paths.key(ownerId, imageId, ImageFormat.JPEG), jpeg, ImageFormat.contentType(ImageFormat.JPEG)!!)
     } catch (e: Exception) {
         setUrl(null)
         throw e
     }
-    return paths.url(ownerId, imageId).also { setUrl(it) }
+    return paths.url(ownerId, imageId, ImageFormat.JPEG).also { setUrl(it) }
 }
 
 /**
@@ -102,14 +102,14 @@ class GetPlayerPhotoUseCase(
     private val transactionManager: TransactionManager,
     private val imageStorage: ImageStorage
 ) {
-    suspend operator fun invoke(userId: String, playerId: String, imageId: String): ByteArray {
+    suspend operator fun invoke(userId: String, playerId: String, imageId: String, extension: String = ImageFormat.PNG): ByteArray {
         val player = transactionManager.runInTransaction {
             val player = playerRepository.getPlayerById(playerId) ?: throw NotFoundException("Photo not found")
             accessPolicy.requireMember(userId, player.clubId)
             player
         }
-        if (player.photoUrl != PlayerPhotos.url(playerId, imageId)) throw NotFoundException("Photo not found")
-        return imageStorage.get(PlayerPhotos.key(playerId, imageId)) ?: throw NotFoundException("Photo not found")
+        if (player.photoUrl != PlayerPhotos.url(playerId, imageId, extension)) throw NotFoundException("Photo not found")
+        return imageStorage.get(PlayerPhotos.key(playerId, imageId, extension)) ?: throw NotFoundException("Photo not found")
     }
 }
 
@@ -151,9 +151,9 @@ class GetUserAvatarUseCase(
     private val transactionManager: TransactionManager,
     private val imageStorage: ImageStorage
 ) {
-    suspend operator fun invoke(ownerId: String, imageId: String): ByteArray {
+    suspend operator fun invoke(ownerId: String, imageId: String, extension: String = ImageFormat.PNG): ByteArray {
         val user = transactionManager.runInTransaction { userRepository.findById(ownerId) } ?: throw NotFoundException("Photo not found")
-        if (user.avatarUrl != UserAvatars.url(ownerId, imageId)) throw NotFoundException("Photo not found")
-        return imageStorage.get(UserAvatars.key(ownerId, imageId)) ?: throw NotFoundException("Photo not found")
+        if (user.avatarUrl != UserAvatars.url(ownerId, imageId, extension)) throw NotFoundException("Photo not found")
+        return imageStorage.get(UserAvatars.key(ownerId, imageId, extension)) ?: throw NotFoundException("Photo not found")
     }
 }

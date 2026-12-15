@@ -100,13 +100,13 @@ class GetOpponentLogoUseCase(
     private val transactionManager: TransactionManager,
     private val imageStorage: ImageStorage
 ) {
-    suspend operator fun invoke(userId: String, opponentId: String, imageId: String): ByteArray {
+    suspend operator fun invoke(userId: String, opponentId: String, imageId: String, extension: String = ImageFormat.PNG): ByteArray {
         val opponent = transactionManager.runInTransaction {
             val opponent = opponentRepository.getOpponentById(opponentId) ?: throw NotFoundException("Logo not found")
             accessPolicy.requireViewClub(userId, opponent.clubId)
             opponent
         }
-        if (opponent.logoUrl != OpponentLogos.url(opponentId, imageId)) throw NotFoundException("Logo not found")
-        return imageStorage.get(OpponentLogos.key(opponentId, imageId)) ?: throw NotFoundException("Logo not found")
+        if (opponent.logoUrl != OpponentLogos.url(opponentId, imageId, extension)) throw NotFoundException("Logo not found")
+        return imageStorage.get(OpponentLogos.key(opponentId, imageId, extension)) ?: throw NotFoundException("Logo not found")
     }
 }

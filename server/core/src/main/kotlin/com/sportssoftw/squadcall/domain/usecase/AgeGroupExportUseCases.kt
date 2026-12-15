@@ -249,7 +249,11 @@ class ExportAgeGroupUseCase(
 
     /** The file at [key] as a bundle image, or null when there's none. */
     private suspend fun image(key: String): BundleImage? =
-        imageStorage.get(key)?.let { BundleImage("image/png", Base64.getEncoder().encodeToString(it)) }
+        imageStorage.get(key)?.let {
+            // A photo saved as JPEG keeps its type when copied; older PNG files stay PNG.
+            val contentType = ImageFormat.contentType(key.substringAfterLast('.')) ?: "image/png"
+            BundleImage(contentType, Base64.getEncoder().encodeToString(it))
+        }
 
 }
 

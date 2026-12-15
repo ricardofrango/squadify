@@ -1,11 +1,14 @@
 package com.sportssoftw.squadcall.util
 
 import com.sportssoftw.squadcall.exception.ValidationException
+import java.awt.Color
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import javax.imageio.IIOImage
 import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -62,6 +65,43 @@ object LogoImage {
         return ByteArrayOutputStream().use { out ->
             ImageIO.write(downscale(square, side, side), "png", out)
             out.toByteArray()
+        }
+    }
+
+    /**
+     * A person's photo as a JPEG (quality 85): cut and scaled like [toPhotoPng], on white, since JPEG
+     * has no transparency. Used for new player and profile photos (ImageFormat.JPEG).
+     */
+    fun toPhotoJpeg(bytes: ByteArray): ByteArray {
+        if (bytes.isEmpty()) throw ValidationException("The image is empty")
+        if (bytes.size > MAX_UPLOAD_BYTES) throw ValidationException("The image is larger than 5 MB")
+        val source = decode(bytes)
+        val crop = minOf(source.width, source.height)
+        val square = source.getSubimage((source.width - crop) / 2, (source.height - crop) / 2, crop, crop)
+        val side = minOf(LOGO_SIZE, crop)
+        val scaled = downscale(square, side, side)
+        val onWhite = BufferedImage(side, side, BufferedImage.TYPE_INT_RGB)
+        onWhite.createGraphics().apply {
+            color = Color.WHITE
+            fillRect(0, 0, side, side)
+            drawImage(scaled, 0, 0, null)
+            dispose()
+        }
+        val writer = ImageIO.getImageWritersByFormatName("jpeg").next()
+        try {
+            val param = writer.defaultWriteParam.apply {
+                compressionMode = ImageWriteParam.MODE_EXPLICIT
+                compressionQuality = 0.85f
+            }
+            return ByteArrayOutputStream().use { out ->
+                ImageIO.createImageOutputStream(out).use { stream ->
+                    writer.output = stream
+                    writer.write(null, IIOImage(onWhite, null, null), param)
+                }
+                out.toByteArray()
+            }
+        } finally {
+            writer.dispose()
         }
     }
 

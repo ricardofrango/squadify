@@ -46,9 +46,9 @@ class PublicImageLinks(
     }
 
     /** Whether [sig] is ours for this photo and [expires] hasn't passed. */
-    fun isValidPhotoLink(playerId: String, imageId: String, expires: Long, sig: String): Boolean {
+    fun isValidPhotoLink(playerId: String, imageId: String, expires: Long, sig: String, extension: String = ImageFormat.PNG): Boolean {
         if (clock.now().epochSeconds > expires) return false
-        val expected = signature(PlayerPhotos.url(playerId, imageId), expires)
+        val expected = signature(PlayerPhotos.url(playerId, imageId, extension), expires)
         return java.security.MessageDigest.isEqual(expected.toByteArray(), sig.toByteArray())
     }
 

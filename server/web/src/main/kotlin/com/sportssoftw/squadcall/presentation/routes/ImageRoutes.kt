@@ -1,5 +1,7 @@
 package com.sportssoftw.squadcall.presentation.routes
 
+import com.sportssoftw.squadcall.domain.usecase.ImageFormat
+import com.sportssoftw.squadcall.domain.usecase.ImagePaths
 import com.sportssoftw.squadcall.domain.usecase.DeleteClubLogoUseCase
 import com.sportssoftw.squadcall.domain.usecase.DeleteOpponentLogoUseCase
 import com.sportssoftw.squadcall.domain.usecase.DeletePlayerPhotoUseCase
@@ -77,8 +79,8 @@ fun Route.imageRoutes() {
             get("/{file}") {
                 val clubId = call.parameters["clubId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                 val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
-                val imageId = call.parameters["file"]?.removeSuffix(".png") ?: return@get call.respond(HttpStatusCode.BadRequest)
-                call.respondImage(getClubLogoUseCase(currentUserId, clubId, imageId))
+                val (imageId, extension) = ImagePaths.parseFile(call.parameters["file"].orEmpty()) ?: return@get call.respond(HttpStatusCode.NotFound)
+                call.respondImage(getClubLogoUseCase(currentUserId, clubId, imageId, extension), extension)
             }
         }
 
@@ -98,8 +100,8 @@ fun Route.imageRoutes() {
             get("/{file}") {
                 val ageGroupId = call.parameters["ageGroupId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                 val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
-                val imageId = call.parameters["file"]?.removeSuffix(".png") ?: return@get call.respond(HttpStatusCode.BadRequest)
-                call.respondImage(getAgeGroupLogoUseCase(currentUserId, ageGroupId, imageId))
+                val (imageId, extension) = ImagePaths.parseFile(call.parameters["file"].orEmpty()) ?: return@get call.respond(HttpStatusCode.NotFound)
+                call.respondImage(getAgeGroupLogoUseCase(currentUserId, ageGroupId, imageId, extension), extension)
             }
         }
 
@@ -120,8 +122,8 @@ fun Route.imageRoutes() {
             get("/{file}") {
                 val opponentId = call.parameters["opponentId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                 val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
-                val imageId = call.parameters["file"]?.removeSuffix(".png") ?: return@get call.respond(HttpStatusCode.BadRequest)
-                call.respondImage(getOpponentLogoUseCase(currentUserId, opponentId, imageId))
+                val (imageId, extension) = ImagePaths.parseFile(call.parameters["file"].orEmpty()) ?: return@get call.respond(HttpStatusCode.NotFound)
+                call.respondImage(getOpponentLogoUseCase(currentUserId, opponentId, imageId, extension), extension)
             }
         }
 
@@ -140,8 +142,8 @@ fun Route.imageRoutes() {
             get("/{file}") {
                 val playerId = call.parameters["playerId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                 val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
-                val imageId = call.parameters["file"]?.removeSuffix(".png") ?: return@get call.respond(HttpStatusCode.BadRequest)
-                call.respondImage(getPlayerPhotoUseCase(currentUserId, playerId, imageId))
+                val (imageId, extension) = ImagePaths.parseFile(call.parameters["file"].orEmpty()) ?: return@get call.respond(HttpStatusCode.NotFound)
+                call.respondImage(getPlayerPhotoUseCase(currentUserId, playerId, imageId, extension), extension)
             }
         }
 
@@ -162,8 +164,8 @@ fun Route.imageRoutes() {
         get("/users/{userId}/avatar/{file}") {
             if (call.userId == null) return@get call.respond(HttpStatusCode.Unauthorized)
             val ownerId = call.parameters["userId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
-            val imageId = call.parameters["file"]?.removeSuffix(".png") ?: return@get call.respond(HttpStatusCode.BadRequest)
-            call.respondImage(getUserAvatarUseCase(ownerId, imageId))
+            val (imageId, extension) = ImagePaths.parseFile(call.parameters["file"].orEmpty()) ?: return@get call.respond(HttpStatusCode.NotFound)
+            call.respondImage(getUserAvatarUseCase(ownerId, imageId, extension), extension)
         }
     }
 }
@@ -172,7 +174,7 @@ fun Route.imageRoutes() {
 private suspend fun ApplicationCall.receiveImage(): ByteArray =
     receiveChannel().readRemaining(LogoImage.MAX_UPLOAD_BYTES + 1L).readByteArray()
 
-private suspend fun ApplicationCall.respondImage(bytes: ByteArray) {
+private suspend fun ApplicationCall.respondImage(bytes: ByteArray, extension: String) {
     response.header(HttpHeaders.CacheControl, "private, max-age=31536000, immutable")
-    respondBytes(bytes, ContentType.Image.PNG)
+    respondBytes(bytes, ContentType.parse(ImageFormat.contentType(extension) ?: "image/png"))
 }

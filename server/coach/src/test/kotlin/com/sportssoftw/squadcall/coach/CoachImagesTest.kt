@@ -151,4 +151,19 @@ class CoachImagesTest {
         val imageFile = second.substringAfterLast("/")
         assertEquals(HttpStatusCode.NotFound, api.get("/v1/public/age-groups/00000000-0000-0000-0000-000000000000/logo/$imageFile").status)
     }
+
+    @Test
+    fun aNewPhotoIsAJpegServedOnlyUnderItsOwnExtension() = testApplication {
+        application { module() }
+        val api = jsonClient()
+        val ana = api.signUp()
+        val photo = api.upload("/v1/users/me/avatar", ana).body<PhotoResponse>().photoUrl
+        assertTrue(photo.endsWith(".jpg"), photo)
+        assertTrue(stored(photo).isFile)
+
+        val served = api.get("/v1$photo") { bearerAuth(ana) }
+        assertEquals(HttpStatusCode.OK, served.status)
+        assertEquals("image/jpeg", served.headers["Content-Type"])
+        assertEquals(HttpStatusCode.NotFound, api.get("/v1${photo.removeSuffix(".jpg")}.png") { bearerAuth(ana) }.status)
+    }
 }
