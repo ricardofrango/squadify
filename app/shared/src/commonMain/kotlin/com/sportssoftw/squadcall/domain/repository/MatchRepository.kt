@@ -15,6 +15,7 @@ import com.sportssoftw.squadcall.model.MatchReportDetails
 import com.sportssoftw.squadcall.model.SaveMatchReportRequest
 import com.sportssoftw.squadcall.model.SaveMatchRecordRequest
 import com.sportssoftw.squadcall.model.MatchScore
+import com.sportssoftw.squadcall.model.MoveSubstitutionRequest
 import com.sportssoftw.squadcall.model.MatchStatus
 import com.sportssoftw.squadcall.model.StartMatchRequest
 import com.sportssoftw.squadcall.model.SetMatchLineupRequest
@@ -68,6 +69,8 @@ interface MatchRepository {
     suspend fun addMatchEventWithState(matchId: String, request: CreateMatchEventRequest): MatchEventAdded
     // Deleting a goal takes its assist with it; the answer has the events and score after it.
     suspend fun deleteMatchEvent(matchId: String, eventId: String): MatchEventsState
+    // Moves a substitution's minute and half (both its events); a refused move is an ApiException with its substitutionClash.
+    suspend fun moveSubstitution(matchId: String, request: MoveSubstitutionRequest): MatchEventsState
     // Cold: opens a WebSocket to `/matches/{matchId}/live` when collected and closes it when the
     // collector cancels: [SocketEvent.Open] once it's open, then its updates; it ends (or throws) when
     // the socket drops. Reopening is ObserveLiveMatchUseCase's (keepConnected).

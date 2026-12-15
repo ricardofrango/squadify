@@ -259,6 +259,7 @@ val domainModule = module {
     factory { GetMatchReportUseCase(get()) }
     factory { SaveMatchReportUseCase(get()) }
     factory { SaveMatchRecordUseCase(get()) }
+    factory { MoveSubstitutionUseCase(get()) }
     factory { UpdateMatchStatusUseCase(get()) }
     factory { StartMatchUseCase(get()) }
     factory { SetMatchLineupUseCase(get()) }

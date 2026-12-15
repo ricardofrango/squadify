@@ -138,6 +138,7 @@ class LiveMatchSyncTest {
         override suspend fun getMatchReport(matchId: String): MatchReportDetails = error("unused")
         override suspend fun saveMatchReport(matchId: String, request: SaveMatchReportRequest): MatchReport = error("unused")
         override suspend fun saveMatchRecord(matchId: String, request: com.sportssoftw.squadcall.model.SaveMatchRecordRequest): Match = error("unused")
+        override suspend fun moveSubstitution(matchId: String, request: com.sportssoftw.squadcall.model.MoveSubstitutionRequest): MatchEventsState = error("unused")
         override suspend fun deleteMatchEvent(matchId: String, eventId: String): MatchEventsState {
             val gone = events.first { it.id == eventId }
             events = events.filterNot { it.id == eventId }

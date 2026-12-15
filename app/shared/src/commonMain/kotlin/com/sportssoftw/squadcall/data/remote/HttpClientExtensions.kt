@@ -2,6 +2,7 @@ package com.sportssoftw.squadcall.data.remote
 
 import com.sportssoftw.squadcall.model.ErrorResponse
 import com.sportssoftw.squadcall.model.PLAN_LIMIT_CODE
+import com.sportssoftw.squadcall.model.SubstitutionClash
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -24,7 +25,9 @@ class ApiException(
     val code: String?,
     override val message: String,
     // For a batch request: which items the error is about (ErrorResponse.rows).
-    val rows: List<Int>? = null
+    val rows: List<Int>? = null,
+    // For a refused substitution move: the clash the shared rule found (ErrorResponse.substitutionClash).
+    val substitutionClash: SubstitutionClash? = null
 ) : Exception(message)
 
 /** The server refused it as not on the space's plan (the coach server's Free plan, REQUIREMENTS §5c). */
@@ -44,7 +47,8 @@ suspend inline fun <reified T> HttpResponse.handleResponse(): T {
             statusCode = status.value,
             code = errorBody?.code,
             message = errorBody?.message ?: "An unexpected error occurred (Status: ${status.value})",
-            rows = errorBody?.rows
+            rows = errorBody?.rows,
+            substitutionClash = errorBody?.substitutionClash
         )
     }
 }
