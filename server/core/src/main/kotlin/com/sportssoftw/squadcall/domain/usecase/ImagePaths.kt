@@ -9,14 +9,25 @@ import kotlin.uuid.Uuid
  * See TECHNICAL_DECISIONS.md §57.
  */
 class ImagePaths(private val kind: String, private val name: String) {
-    fun key(ownerId: String, imageId: String) = "$kind/$ownerId/$name/$imageId.png"
-    fun url(ownerId: String, imageId: String) = "/${key(ownerId, imageId)}"
+    fun key(ownerId: String, imageId: String, extension: String = ImageFormat.PNG) = "$kind/$ownerId/$name/$imageId.$extension"
+    fun url(ownerId: String, imageId: String, extension: String = ImageFormat.PNG) = "/${key(ownerId, imageId, extension)}"
 
-    /** The storage key behind an owner's image URL, or null when it isn't one of ours. */
+    /** The storage key behind an owner's image URL (either extension), or null when it isn't one of ours. */
     fun keyOf(ownerId: String, imageUrl: String): String? {
-        val imageId = imageUrl.removePrefix("/$kind/$ownerId/$name/").removeSuffix(".png")
-        if (imageId == imageUrl || imageId.isEmpty()) return null
-        return runCatching { Uuid.parse(imageId) }.getOrNull()?.let { key(ownerId, imageId) }
+        val prefix = "/$kind/$ownerId/$name/"
+        if (!imageUrl.startsWith(prefix)) return null
+        val (imageId, extension) = parseFile(imageUrl.removePrefix(prefix)) ?: return null
+        return key(ownerId, imageId, extension)
+    }
+
+    companion object {
+        /** Splits a route's file segment (`{imageId}.png` or `{imageId}.jpg`) into the id and extension, or null. */
+        fun parseFile(file: String): Pair<String, String>? {
+            val extension = file.substringAfterLast('.', missingDelimiterValue = "")
+            if (!ImageFormat.isSupported(extension)) return null
+            val imageId = file.removeSuffix(".$extension")
+            return if (runCatching { Uuid.parse(imageId) }.isSuccess) imageId to extension else null
+        }
     }
 }
 
