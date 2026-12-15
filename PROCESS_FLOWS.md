@@ -243,6 +243,18 @@ graph TD
     B2 --> Z2(["Return success -- always, even if zero rows matched"])
 ```
 
+```mermaid
+graph TD
+    P[Any push send: chunks of up to 500 tokens] --> R["sendEachForMulticast"]
+    R --> F{Any failure?}
+    F -- No --> Z3(["Done"])
+    F -- Yes --> D["deadTokens: UNREGISTERED always; INVALID_ARGUMENT only if another token of the send was delivered; temporary errors kept"]
+    D --> X["FcmTokenRepository.deleteTokens(dead) -- best effort, a failure is only logged"]
+    X --> Z3
+```
+
+Dead tokens (an uninstalled app, a rotated token) are removed by the push service itself after the send, so they are not sent to again (`TECHNICAL_DECISIONS.md` §96). A device that is still installed registers its token again at its next start.
+
 The apps' reads are kept between runs (`TECHNICAL_DECISIONS.md` §95): Home and the two overviews show the last stored copy at once while the fresh read runs, a read past its period sends `If-None-Match` and a 304 keeps the stored body, and the push-token write, like the token refresh, clears nothing.
 
 The apps post the token from the splash only when the user or token changed since the last call that worked (`RegisterCurrentFcmTokenUseCase`, `fcm_registered` in the preferences); a login always posts it. The splash also skips `POST /v1/auth/refresh` while the access token has more than an hour left (`CheckAndRefreshSessionUseCase`, reading `exp`).

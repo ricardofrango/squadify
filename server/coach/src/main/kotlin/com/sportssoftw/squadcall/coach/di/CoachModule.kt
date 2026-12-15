@@ -186,13 +186,14 @@ val coachModule = module {
         val matchRepository = get<MatchRepository>()
         val opponentRepository = get<OpponentRepository>()
         val publicImageLinks = get<PublicImageLinks>()
+        val fcmTokenRepository = get<FcmTokenRepository>()
         val teamLogo = CoachPushTeamLogo(get(), get(), matchRepository, clubRepository, transactionManager, publicImageLinks, CoachConfig.publicBaseUrl)
         FirebaseAdminPushNotificationService(CoachConfig.firebaseServiceAccountJson, teamLogoUrl = { link -> teamLogo(link) }, opponentLogoUrl = { matchId ->
             val opponent = transactionManager.runInTransaction {
                 matchRepository.getMatchById(matchId)?.let { opponentRepository.getOpponentById(it.opponentId) }
             }
             opponent?.let { publicImageLinks.opponentLogo(it.id, it.logoUrl) }
-        })
+        }, onDeadTokens = { tokens -> transactionManager.runInTransaction { fcmTokenRepository.deleteTokens(tokens) } })
     }
     factory<PushAudience> { CoachPushAudience(get(), get()) }
     factory { RegisterFcmTokenUseCase(get(), get()) }

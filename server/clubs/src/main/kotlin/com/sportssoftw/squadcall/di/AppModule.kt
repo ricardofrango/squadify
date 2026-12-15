@@ -92,6 +92,7 @@ val appModule = module {
         val matchRepository = get<MatchRepository>()
         val opponentRepository = get<OpponentRepository>()
         val publicImageLinks = get<PublicImageLinks>()
+        val fcmTokenRepository = get<FcmTokenRepository>()
         FirebaseAdminPushNotificationService(ServerConfig.firebaseServiceAccountJson, teamLogoUrl = { link ->
             val logoUrl = transactionManager.runInTransaction { clubRepository.getClubById(link.clubId)?.logoUrl }
             GetPublicClubLogoUseCase.publicUrl(ServerConfig.publicBaseUrl, link.clubId, logoUrl)
@@ -100,7 +101,7 @@ val appModule = module {
                 matchRepository.getMatchById(matchId)?.let { opponentRepository.getOpponentById(it.opponentId) }
             }
             opponent?.let { publicImageLinks.opponentLogo(it.id, it.logoUrl) }
-        })
+        }, onDeadTokens = { tokens -> transactionManager.runInTransaction { fcmTokenRepository.deleteTokens(tokens) } })
     }
 
     // Use Cases
