@@ -3,6 +3,10 @@ package com.sportssoftw.squadcall.presentation.ui.matchdetails
 import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.StatsNotInPlanMessage
 import com.sportssoftw.squadcall.presentation.ui.components.SegmentedFilter
+import com.sportssoftw.squadcall.presentation.ui.components.SubstitutionMinuteSheet
+import com.sportssoftw.squadcall.model.SubstitutionPair
+import com.sportssoftw.squadcall.model.MatchStatus
+import com.sportssoftw.squadcall.model.substitutionPairs
 import com.sportssoftw.squadcall.presentation.ui.components.StatsMessage
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import androidx.compose.runtime.CompositionLocalProvider
@@ -112,13 +116,15 @@ internal fun FinishedMatchBody(
     tab: FinishedTab,
     modifier: Modifier,
     onOpenReport: (edit: Boolean) -> Unit,
+    // A substitution's minute changed from the Events tab (MatchDetailsViewModel.onMoveSubstitution); null: not offered.
+    onMoveSubstitution: ((outEventId: String, inEventId: String, minute: Int, period: Int) -> Unit)? = null,
     onOpenPlayer: (playerId: String) -> Unit
 ) {
     val details = state.details
     when (tab.takeIf { it in finishedTabs(details.canSeeMatchRecord, !details.match.enteredAfterGame) } ?: FinishedTab.GENERAL) {
         FinishedTab.GENERAL -> GeneralTab(state, modifier, onOpenReport)
         FinishedTab.STATS -> StatsTab(state, modifier, onOpenPlayer)
-        FinishedTab.EVENTS -> EventsTab(details, modifier)
+        FinishedTab.EVENTS -> EventsTab(state, modifier, onMoveSubstitution)
         FinishedTab.TIMELINE -> TimelineTab(details, modifier)
     }
 }
@@ -432,7 +438,17 @@ private fun Modifier.bottomHairline() = drawBehind {
 // ---- Events ----
 
 @Composable
-private fun EventsTab(details: MatchDetails, modifier: Modifier) {
+private fun EventsTab(
+    state: MatchDetailsUiState.Idle,
+    modifier: Modifier,
+    onMoveSubstitution: ((outEventId: String, inEventId: String, minute: Int, period: Int) -> Unit)?
+) {
+    val details = state.details
+    // Whoever may manage the game can change a substitution's minute after it, unless it wasn't followed live.
+    val canMove = onMoveSubstitution != null && details.canManageLiveMatch && !details.match.enteredAfterGame &&
+        details.match.status == MatchStatus.FINISHED
+    var moving by remember { mutableStateOf<SubstitutionPair?>(null) }
+    var moveSaved by remember { mutableStateOf(false) }
     // Anyone but the staff only gets the goals: no filters to pick, and the empty case says so.
     val filtering = details.canSeeMatchRecord
     var filter by rememberSaveable { mutableStateOf(EventFilter.ALL) }
@@ -469,8 +485,42 @@ private fun EventsTab(details: MatchDetails, modifier: Modifier) {
                         )
                     }
                 }
-                item(key = event.key) { RecordEventRow(event, details) }
+                val onClick = if (canMove && event is DisplayEvent.Substitution) {
+                    { moving = SubstitutionPair(event.out, event.into); moveSaved = false }
+                } else null
+                item(key = event.key) { RecordEventRow(event, details, onClick) }
             }
+        }
+    }
+
+    moving?.let { sub ->
+        // The pair as the details have it now: after a save they're read again.
+        val pair = remember(details.events, sub) { substitutionPairs(details.events).firstOrNull { it.out.id == sub.out.id && it.into.id == sub.into.id } }
+        LaunchedEffect(pair == null) { if (pair == null) moving = null }
+        // Closes once the save is back without an error; a refusal keeps it open with the reason.
+        LaunchedEffect(state.isUpdatingMatch, state.transientError, details) {
+            if (moveSaved && !state.isUpdatingMatch && state.transientError == null) moving = null
+        }
+        if (pair != null && onMoveSubstitution != null) {
+            val players = remember(details) { details.callUps.associate { it.player.id to it.player } }
+            fun nameOf(id: String?) = id?.let { players[it] }?.let { "${it.firstName} ${it.lastName}" } ?: "-"
+            SubstitutionMinuteSheet(
+                match = details.match,
+                callUps = details.callUps.map { it.callUp },
+                events = details.events,
+                pair = pair,
+                outName = nameOf(pair.out.playerId),
+                inName = nameOf(pair.into.playerId),
+                liveMinute = null,
+                saving = state.isUpdatingMatch,
+                onSave = { minute, period ->
+                    moveSaved = true
+                    onMoveSubstitution(pair.out.id, pair.into.id, minute, period)
+                },
+                onDismiss = { moving = null },
+                nameOf = { nameOf(it) },
+                error = state.transientError.takeIf { moveSaved }
+            )
         }
     }
 }

@@ -25,6 +25,7 @@ import com.sportssoftw.squadcall.model.Team
 import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.model.MatchScore
 import com.sportssoftw.squadcall.model.substitutionPairs
+import com.sportssoftw.squadcall.presentation.ui.components.SubstitutionMinuteSheet
 import com.sportssoftw.squadcall.presentation.ui.theme.OnDarkSurface
 import com.sportssoftw.squadcall.presentation.navigation.collectSettledState
 import androidx.compose.foundation.BorderStroke
@@ -42,6 +43,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -314,6 +316,10 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
     var showTakeOverConfirm by remember { mutableStateOf(false) }
     var actionSheet by remember { mutableStateOf<ActionSheet?>(null) }
     var deletingEvent by remember { mutableStateOf<DisplayEvent?>(null) }
+    // The substitution whose minute is being changed (its row tapped), and whether its sheet saved yet:
+    // the sheet closes once a save comes back without an error, and stays with the reason when refused.
+    var movingSub by remember { mutableStateOf<DisplayEvent.Substitution?>(null) }
+    var moveSaved by remember { mutableStateOf(false) }
     var tick by remember { mutableStateOf(0) }
     val isPaused = details.match.pausedAt != null
 
@@ -488,7 +494,14 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
                 // A bench player can only come on, so tapping one goes straight to "who goes off?".
                 actionSheet = if (onPitch) ActionSheet.PlayerActions(row, true) else ActionSheet.PickGoingOff(row.player)
             }
-            LiveMatchTab.EVENTS -> EventsTab(displayEvents, details, onDeleteRequest = if (canManage) { { deletingEvent = it } } else null)
+            LiveMatchTab.EVENTS -> EventsTab(
+                displayEvents, details,
+                onDeleteRequest = if (canManage) { { deletingEvent = it } } else null,
+                // Tapping a substitution changes its minute; the ✕ still deletes it.
+                onSubstitutionClick = if (canManage && (status == MatchStatus.LIVE || status == MatchStatus.HALF_TIME)) {
+                    { movingSub = it; moveSaved = false }
+                } else null
+            )
         }
     }
     // Half time / Full time (or Start 2nd half): side by side upright, stacked under the scoreboard lying down.
@@ -638,6 +651,34 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
             },
             onDismiss = { deletingEvent = null }
         )
+    }
+    movingSub?.let { sub ->
+        // The pair as it is now (another phone may have changed it); gone: nothing left to move.
+        val pair = remember(state.events, sub) { substitutionPairs(state.events).firstOrNull { it.out.id == sub.out.id && it.into.id == sub.into.id } }
+        LaunchedEffect(pair == null) { if (pair == null) movingSub = null }
+        LaunchedEffect(state.isSubmitting, state.error, state.events) {
+            if (moveSaved && !state.isSubmitting && state.error == null) movingSub = null
+        }
+        if (pair != null) {
+            fun nameOf(id: String?) = id?.let { playersById[it] }?.let { "${it.firstName} ${it.lastName}" } ?: "-"
+            SubstitutionMinuteSheet(
+                match = details.match,
+                callUps = details.callUps.map { it.callUp },
+                events = state.events,
+                pair = pair,
+                outName = nameOf(pair.out.playerId),
+                inName = nameOf(pair.into.playerId),
+                liveMinute = liveMinute,
+                saving = state.isSubmitting,
+                onSave = { minute, period ->
+                    moveSaved = true
+                    actions.onMoveSubstitution(pair.out.id, pair.into.id, minute, period)
+                },
+                onDismiss = { movingSub = null },
+                nameOf = { nameOf(it) },
+                error = state.error.takeIf { moveSaved }
+            )
+        }
     }
     if (showFormationSheet) {
         // The players keep their position numbers: who stands where in the new shape is the coach's call.
@@ -919,7 +960,12 @@ internal fun buildDisplayEvents(events: List<MatchEvent>): List<DisplayEvent> {
 }
 
 @Composable
-private fun EventsTab(displayEvents: List<DisplayEvent>, details: MatchDetails, onDeleteRequest: ((DisplayEvent) -> Unit)?) {
+private fun EventsTab(
+    displayEvents: List<DisplayEvent>,
+    details: MatchDetails,
+    onDeleteRequest: ((DisplayEvent) -> Unit)?,
+    onSubstitutionClick: ((DisplayEvent.Substitution) -> Unit)? = null
+) {
     if (displayEvents.isEmpty()) {
         Box(Modifier.fillMaxSize().screenContentPadding(), contentAlignment = Alignment.Center) {
             Text(stringResource(Res.string.msg_no_events_yet), color = Color.White.copy(alpha = 0.5f), textAlign = TextAlign.Center)
@@ -932,14 +978,18 @@ private fun EventsTab(displayEvents: List<DisplayEvent>, details: MatchDetails, 
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(displayEvents, key = { it.key }) { de ->
-            EventRow(de, details, onDelete = onDeleteRequest?.let { { it(de) } })
+            EventRow(
+                de, details,
+                onDelete = onDeleteRequest?.let { { it(de) } },
+                onClick = if (de is DisplayEvent.Substitution) onSubstitutionClick?.let { { it(de) } } else null
+            )
         }
         item { Spacer(Modifier.height(8.dp)) }
     }
 }
 
 @Composable
-private fun EventRow(de: DisplayEvent, details: MatchDetails, onDelete: (() -> Unit)?) {
+private fun EventRow(de: DisplayEvent, details: MatchDetails, onDelete: (() -> Unit)?, onClick: (() -> Unit)? = null) {
     val playersById = remember(details) { details.callUps.associate { it.callUp.playerId to it.player } }
     fun nameFor(event: MatchEvent) = event.playerId?.let { playersById[it] }?.let { "${it.firstName} ${it.lastName}" } ?: "-"
 
@@ -955,7 +1005,11 @@ private fun EventRow(de: DisplayEvent, details: MatchDetails, onDelete: (() -> U
         )
     }
 
-    Surface(modifier = Modifier.fillMaxWidth(), shape = CardShape, color = CarbonGray) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(CardShape).clickable(onClick = onClick) else Modifier),
+        shape = CardShape,
+        color = CarbonGray
+    ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${de.minute}'",
@@ -1228,6 +1282,7 @@ private object PreviewLiveMatchActions : LiveMatchActions {
     override fun clearFlash() {}
     override fun onDeleteEvent(eventId: String) {}
     override fun onDeleteSubstitution(outEventId: String, inEventId: String) {}
+    override fun onMoveSubstitution(outEventId: String, inEventId: String, minute: Int, period: Int) {}
     override fun onFullTime() {}
     override fun onHalfTime() {}
     override fun onKickOff(halfLengthMinutes: Int) {}

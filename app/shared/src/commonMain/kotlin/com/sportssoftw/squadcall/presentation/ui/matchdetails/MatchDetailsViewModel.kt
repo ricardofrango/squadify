@@ -5,6 +5,10 @@ import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.domain.usecase.DeleteMatchUseCase
+import com.sportssoftw.squadcall.domain.usecase.MoveSubstitutionUseCase
+import com.sportssoftw.squadcall.data.remote.ApiException
+import com.sportssoftw.squadcall.model.MoveSubstitutionRequest
+import com.sportssoftw.squadcall.presentation.ui.components.substitutionClashMessage
 import com.sportssoftw.squadcall.domain.usecase.ViewMatchDetailsUseCase
 import com.sportssoftw.squadcall.domain.usecase.UpdateMatchUseCase
 import com.sportssoftw.squadcall.model.MatchStatus
@@ -25,7 +29,8 @@ import kotlinx.coroutines.launch
 class MatchDetailsViewModel(
     private val getMatchDetailsUseCase: ViewMatchDetailsUseCase,
     private val updateMatchUseCase: UpdateMatchUseCase,
-    private val deleteMatchUseCase: DeleteMatchUseCase
+    private val deleteMatchUseCase: DeleteMatchUseCase,
+    private val moveSubstitutionUseCase: MoveSubstitutionUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<MatchDetailsUiState>(MatchDetailsUiState.Loading)
@@ -109,6 +114,35 @@ class MatchDetailsViewModel(
                         transientError = message
                     ) ?: it
                 }
+            }
+        }
+    }
+
+    /**
+     * After the game, moves a substitution to another minute (and half) from the Events tab (TECHNICAL_DECISIONS
+     * §97). The server rebuilds the minutes and the stats, so the details are read again (events, timeline,
+     * minutes, stats). A refusal is the transient error: the shared rule's reason when it's a clash.
+     */
+    fun onMoveSubstitution(outEventId: String, inEventId: String, minute: Int, period: Int) {
+        val current = idle() ?: return
+        if (!current.details.canManageLiveMatch) return
+        _state.update { current.copy(isUpdatingMatch = true, transientError = null) }
+        viewModelScope.launch {
+            try {
+                moveSubstitutionUseCase(matchId, MoveSubstitutionRequest(outEventId, inEventId, minute, period))
+                val details = getMatchDetailsUseCase(matchId)
+                _state.update { (it as? MatchDetailsUiState.Idle)?.copy(details = details, isUpdatingMatch = false) ?: it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val clash = (e as? ApiException)?.substitutionClash
+                val message = if (clash != null) {
+                    val players = current.details.callUps.associate { it.callUp.playerId to it.player }
+                    substitutionClashMessage(clash) { id -> players[id]?.let { "${it.firstName} ${it.lastName}" } ?: "-" }
+                } else {
+                    errorMessage(e, Res.string.msg_match_change_failed)
+                }
+                _state.update { (it as? MatchDetailsUiState.Idle)?.copy(isUpdatingMatch = false, transientError = message) ?: it }
             }
         }
     }

@@ -937,6 +937,18 @@
     <string name="lm_who_comes_on">Quem entra? Menos minutos primeiro</string>
     <string name="lm_who_goes_off">Quem sai? Há mais tempo em campo primeiro</string>
     <string name="lm_sub_done">%1$s — entra %2$s, sai %3$s</string>
+    <!-- Alterar o minuto de uma substituição (separador Eventos em direto e do jogo terminado) -->
+    <string name="sub_move_title">Alterar minuto</string>
+    <string name="sub_move_save">Guardar</string>
+    <string name="sub_clash_out_not_on">%1$s não está em campo aos %2$s</string>
+    <string name="sub_clash_in_already_on">%1$s já está em campo aos %2$s</string>
+    <string name="sub_clash_in_sent_off">%1$s foi expulso aos %2$s</string>
+    <string name="sub_clash_goal">%1$s marcou aos %2$s e não estaria em campo</string>
+    <string name="sub_clash_assist">%1$s fez uma assistência aos %2$s e não estaria em campo</string>
+    <string name="sub_clash_event">%1$s tem um remate ou falta aos %2$s e não estaria em campo</string>
+    <string name="sub_clash_outside_half">Esse minuto não pertence a esta parte</string>
+    <string name="sub_clash_half_not_played">Essa parte ainda não foi jogada</string>
+    <string name="sub_clash_not_a_sub">Esta substituição mudou. Atualiza e tenta de novo</string>
     <string name="lm_plan_title">Preparar a 2.ª parte</string>
     <string name="lm_plan_below">Abaixo da média: %1$s</string>
     <string name="lm_plan_none">Todos estão na média ou acima.</string>

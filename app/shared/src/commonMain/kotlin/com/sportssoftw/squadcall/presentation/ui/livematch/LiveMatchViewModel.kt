@@ -7,6 +7,10 @@ import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.domain.usecase.AddMatchEventUseCase
 import com.sportssoftw.squadcall.domain.usecase.DeleteMatchEventUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetMatchDetailsUseCase
+import com.sportssoftw.squadcall.domain.usecase.MoveSubstitutionUseCase
+import com.sportssoftw.squadcall.data.remote.ApiException
+import com.sportssoftw.squadcall.model.MoveSubstitutionRequest
+import com.sportssoftw.squadcall.presentation.ui.components.substitutionClashMessage
 import com.sportssoftw.squadcall.domain.usecase.UpdateMatchUseCase
 import com.sportssoftw.squadcall.model.UpdateMatchRequest
 import com.sportssoftw.squadcall.domain.usecase.GetMatchEventsUseCase
@@ -80,6 +84,8 @@ interface LiveMatchActions {
     fun clearFlash()
     fun onDeleteEvent(eventId: String)
     fun onDeleteSubstitution(outEventId: String, inEventId: String)
+    /** Moves a logged substitution's two records to [minute] of [period] (TECHNICAL_DECISIONS §97). */
+    fun onMoveSubstitution(outEventId: String, inEventId: String, minute: Int, period: Int)
     fun onFullTime()
     fun onHalfTime()
     /** Kicks off with the players placed on the pitch, in its formation. */
@@ -121,7 +127,8 @@ class LiveMatchViewModel(
     private val observeLiveMatchUseCase: ObserveLiveMatchUseCase,
     private val setMatchLineupUseCase: SetMatchLineupUseCase,
     private val takeOverLiveMatchUseCase: TakeOverLiveMatchUseCase,
-    private val updateMatchUseCase: UpdateMatchUseCase
+    private val updateMatchUseCase: UpdateMatchUseCase,
+    private val moveSubstitutionUseCase: MoveSubstitutionUseCase
 ) : ViewModel(), LiveMatchActions {
 
     private val _state = MutableStateFlow<LiveMatchUiState>(LiveMatchUiState.Loading)
@@ -226,10 +233,10 @@ class LiveMatchViewModel(
             update.deletedEventId?.let { id ->
                 next = next.copy(events = next.events.filterNot { it.id == id })
             }
+            // A new event, or one already shown at its new minute (a substitution moved on another phone):
+            // one row per id, re-sorted.
             update.event?.let { event ->
-                if (next.events.none { it.id == event.id }) {
-                    next = next.copy(events = (next.events + event).sortedBy { it.minute })
-                }
+                next = next.copy(events = (next.events.filterNot { it.id == event.id } + event).sortedBy { it.minute })
             }
             update.match?.let { match ->
                 val formation = if (staleLineup) next.details.match.formation else match.formation
@@ -480,6 +487,22 @@ class LiveMatchViewModel(
         deleteMatchEventUseCase(matchId, outEventId)
         deleteMatchEventUseCase(matchId, inEventId)
         ({ it.copy(events = it.events.filterNot { e -> e.id == outEventId || e.id == inEventId }) })
+    }
+
+    /**
+     * Moves a substitution to another minute (and half): the answer brings the events and the score. A move
+     * the server refuses keeps the rows as they are and shows why (the shared rule's clash), as the error line.
+     */
+    override fun onMoveSubstitution(outEventId: String, inEventId: String, minute: Int, period: Int) = runSubmitting { current ->
+        val moved = try {
+            moveSubstitutionUseCase(matchId, MoveSubstitutionRequest(outEventId, inEventId, minute, period))
+        } catch (e: ApiException) {
+            val clash = e.substitutionClash ?: throw e
+            val players = current.details.callUps.associate { it.callUp.playerId to it.player }
+            val message = substitutionClashMessage(clash) { id -> players[id]?.let { "${it.firstName} ${it.lastName}" } ?: "-" }
+            return@runSubmitting { it.copy(error = message) }
+        }
+        ({ it.copy(events = moved.events.sortedBy { e -> e.minute }, score = moved.score) })
     }
 
     private fun addEvent(request: CreateMatchEventRequest) = runSubmitting { _ ->

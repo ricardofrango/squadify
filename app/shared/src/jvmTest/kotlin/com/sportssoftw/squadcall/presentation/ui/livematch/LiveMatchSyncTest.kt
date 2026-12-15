@@ -138,7 +138,18 @@ class LiveMatchSyncTest {
         override suspend fun getMatchReport(matchId: String): MatchReportDetails = error("unused")
         override suspend fun saveMatchReport(matchId: String, request: SaveMatchReportRequest): MatchReport = error("unused")
         override suspend fun saveMatchRecord(matchId: String, request: com.sportssoftw.squadcall.model.SaveMatchRecordRequest): Match = error("unused")
-        override suspend fun moveSubstitution(matchId: String, request: com.sportssoftw.squadcall.model.MoveSubstitutionRequest): MatchEventsState = error("unused")
+        // Set: the next move is refused with it, as the server refuses a clash.
+        var moveRefusal: Exception? = null
+        val movesSent = mutableListOf<com.sportssoftw.squadcall.model.MoveSubstitutionRequest>()
+        // Moves the substitution's two records and answers with the events and the score after it.
+        override suspend fun moveSubstitution(matchId: String, request: com.sportssoftw.squadcall.model.MoveSubstitutionRequest): MatchEventsState {
+            movesSent += request
+            moveRefusal?.let { throw it }
+            events = events.map {
+                if (it.id == request.outEventId || it.id == request.inEventId) it.copy(minute = request.minute, period = request.period) else it
+            }
+            return MatchEventsState(events, score)
+        }
         override suspend fun deleteMatchEvent(matchId: String, eventId: String): MatchEventsState {
             val gone = events.first { it.id == eventId }
             events = events.filterNot { it.id == eventId }
@@ -153,7 +164,7 @@ class LiveMatchSyncTest {
         GetMatchDetailsUseCase(server), GetMatchEventsUseCase(server), GetMatchScoreUseCase(server), StartMatchUseCase(server),
         UpdateMatchStatusUseCase(server), PauseMatchUseCase(server), ResumeMatchUseCase(server), SetMatchMinuteUseCase(server),
         AddMatchEventUseCase(server), DeleteMatchEventUseCase(server), ObserveLiveMatchUseCase(server), SetMatchLineupUseCase(server),
-        TakeOverLiveMatchUseCase(server), UpdateMatchUseCase(server)
+        TakeOverLiveMatchUseCase(server), UpdateMatchUseCase(server), com.sportssoftw.squadcall.domain.usecase.MoveSubstitutionUseCase(server)
     )
 
     // The view model's own dispatcher: its clock moves only when a test advances it (the reconnect waits).
@@ -436,5 +447,60 @@ class LiveMatchSyncTest {
         server.lineupGate!!.complete(Unit)
         assertEquals(swapped, shown)
         assertEquals(swapped, server.details.storedSlots())
+    }
+
+    // ---- Changing a substitution's minute (TECHNICAL_DECISIONS §97) ----
+
+    private val subOut = MatchEvent("so", "m1", EventType.SUBSTITUTION_OUT, 10, "p7", period = 1, createdAt = Instant.fromEpochMilliseconds(10))
+    private val subIn = MatchEvent("si", "m1", EventType.SUBSTITUTION_IN, 10, "p8", period = 1, createdAt = Instant.fromEpochMilliseconds(11))
+    private val goalAt5 = MatchEvent("g5", "m1", EventType.GOAL, 5, "p3", period = 1, createdAt = Instant.fromEpochMilliseconds(5))
+
+    @Test
+    fun movingASubstitutionReplacesBothRowsFromTheAnswer() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        server.score = MatchScore("m1", 1, 0)
+        viewModel.load("m1")
+
+        viewModel.onMoveSubstitution("so", "si", 3, 1)
+
+        assertEquals(listOf(com.sportssoftw.squadcall.model.MoveSubstitutionRequest("so", "si", 3, 1)), server.movesSent)
+        assertEquals(listOf("so", "si", "g5"), idle.events.map { it.id })
+        assertEquals(listOf(3, 3, 5), idle.events.map { it.minute })
+        assertEquals(MatchScore("m1", 1, 0), idle.score)
+        assertFalse(idle.isSubmitting)
+    }
+
+    @Test
+    fun aMovedSubstitutionFromTheSocketReplacesTheOldRows() = runTest {
+        // Another phone moves the substitution: the socket brings each record at its new minute.
+        server.events = listOf(goalAt5, subOut, subIn)
+        viewModel.load("m1")
+
+        server.socket.emit(LiveMatchUpdate(event = subOut.copy(minute = 3), score = MatchScore("m1", 1, 0)))
+        server.socket.emit(LiveMatchUpdate(event = subIn.copy(minute = 3), score = MatchScore("m1", 1, 0)))
+
+        // One row per record, at the new minute, in order.
+        assertEquals(listOf("so", "si", "g5"), idle.events.map { it.id })
+        assertEquals(listOf(3, 3, 5), idle.events.map { it.minute })
+    }
+
+    @Test
+    fun aRefusedMoveShowsTheReasonAndKeepsTheRows() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        viewModel.load("m1")
+        server.moveRefusal = com.sportssoftw.squadcall.data.remote.ApiException(
+            400, "SUB_001", "refused",
+            substitutionClash = com.sportssoftw.squadcall.model.SubstitutionClash(
+                com.sportssoftw.squadcall.model.SubstitutionClashKind.OUT_PLAYER_NOT_ON_PITCH, "p7", minute = 9, period = 1
+            )
+        )
+
+        viewModel.onMoveSubstitution("so", "si", 2, 1)
+
+        assertEquals(listOf(goalAt5, subOut, subIn).sortedBy { it.minute }, idle.events)
+        val error = assertNotNull(idle.error)
+        // The reason names the minute it's about.
+        assertTrue("9'" in error, error)
+        assertFalse(idle.isSubmitting)
     }
 }

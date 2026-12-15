@@ -152,6 +152,7 @@ fun MatchDetailsScreen(
                 snackbarHostState = snackbarHostState,
                 onEditMatch = viewModel::onEditMatch,
                 onDeleteMatch = viewModel::onDeleteMatch,
+                onMoveSubstitution = viewModel::onMoveSubstitution,
                 onEnterLiveMatch = viewModel::onEnterLiveMatch,
                 onOpenCallUp = { onOpenCallUp(matchId) },
                 onOpenReport = { edit -> onOpenReport(matchId, edit) },
@@ -174,6 +175,7 @@ private fun MatchDetailsContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onEditMatch: (UpdateMatchRequest) -> Unit,
     onDeleteMatch: () -> Unit,
+    onMoveSubstitution: ((outEventId: String, inEventId: String, minute: Int, period: Int) -> Unit)? = null,
     onEnterLiveMatch: () -> Unit,
     onOpenCallUp: () -> Unit = {},
     onOpenReport: (edit: Boolean) -> Unit,
@@ -260,7 +262,7 @@ private fun MatchDetailsContent(
 
             // Played: the record of the game instead of the call-up.
             is MatchDetailsUiState.Idle -> PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = boxModifier) {
-                if (finished) FinishedMatchBody(uiState, selectedTab, Modifier.fillMaxSize(), onOpenReport) { playerId ->
+                if (finished) FinishedMatchBody(uiState, selectedTab, Modifier.fillMaxSize(), onOpenReport, onMoveSubstitution) { playerId ->
                     onOpenPlayer(playerId, uiState.details.season.id)
                 } else MatchBody(
                     state = uiState,
