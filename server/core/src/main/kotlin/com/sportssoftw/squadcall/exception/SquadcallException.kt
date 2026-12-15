@@ -1,6 +1,7 @@
 package com.sportssoftw.squadcall.exception
 
 import com.sportssoftw.squadcall.model.PLAN_LIMIT_CODE
+import com.sportssoftw.squadcall.model.SubstitutionClash
 
 open class SquadcallException(
     override val message: String,
@@ -24,6 +25,11 @@ class TooManyPasswordAttemptsException(message: String = "Too many wrong passwor
 
 class ValidationException(message: String) :
     SquadcallException(message, "VAL_001")
+
+/** Moving a substitution to that minute would make the game impossible (checkSubstitutionMove): a 400
+ * whose [ErrorResponse.substitutionClash] carries [clash], so the app can say why. */
+class SubstitutionClashException(val clash: SubstitutionClash) :
+    SquadcallException("This substitution can't be at that minute", "SUB_001")
 
 /** Not on the space's plan (the coach server, REQUIREMENTS §5c): stats on Free, an age group or a member
  * over the plan's limit. A 403 the app tells apart by its code, to show what the plan allows rather than

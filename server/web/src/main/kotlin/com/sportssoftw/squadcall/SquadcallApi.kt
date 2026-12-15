@@ -7,6 +7,7 @@ import com.sportssoftw.squadcall.exception.IllegalIdFormatException
 import com.sportssoftw.squadcall.exception.NotFoundException
 import com.sportssoftw.squadcall.exception.PlanLimitException
 import com.sportssoftw.squadcall.exception.SquadcallException
+import com.sportssoftw.squadcall.exception.SubstitutionClashException
 import com.sportssoftw.squadcall.exception.TooManyPasswordAttemptsException
 import com.sportssoftw.squadcall.exception.UnauthorizedException
 import com.sportssoftw.squadcall.exception.ValidationException
@@ -118,12 +119,19 @@ fun Application.installSquadcallApi(tokens: JwtTokens, realm: String, minimums: 
                 is NotFoundException -> HttpStatusCode.NotFound
                 is ConflictException -> HttpStatusCode.Conflict
                 is ValidationException -> HttpStatusCode.BadRequest
+                is SubstitutionClashException -> HttpStatusCode.BadRequest
                 is IllegalIdFormatException -> HttpStatusCode.BadRequest
                 is DatabaseException -> HttpStatusCode.InternalServerError
                 else -> HttpStatusCode.BadRequest
             }
             if (status == HttpStatusCode.InternalServerError) call.application.log.error("Request failed", cause)
-            call.respond(status, ErrorResponse(cause.message, cause.code, (cause as? ConflictException)?.rows))
+            call.respond(
+                status,
+                ErrorResponse(
+                    cause.message, cause.code, (cause as? ConflictException)?.rows,
+                    substitutionClash = (cause as? SubstitutionClashException)?.clash
+                )
+            )
         }
         exception<BadRequestException> { call, _ ->
             call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid request body or parameters", "VAL_000"))

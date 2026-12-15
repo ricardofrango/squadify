@@ -33,6 +33,7 @@ fun Route.gameRoutes(tokens: JwtTokens) {
     val addMatchEventUseCase by inject<AddMatchEventUseCase>()
     val deleteMatchEventUseCase by inject<DeleteMatchEventUseCase>()
     val saveMatchRecordUseCase by inject<SaveMatchRecordUseCase>()
+    val moveSubstitutionUseCase by inject<MoveSubstitutionUseCase>()
     val getMatchEventsUseCase by inject<GetMatchEventsUseCase>()
     val getMatchScoreUseCase by inject<GetMatchScoreUseCase>()
     val getLiveMatchUpdatesUseCase by inject<GetLiveMatchUpdatesUseCase>()
@@ -223,6 +224,14 @@ fun Route.gameRoutes(tokens: JwtTokens) {
                     val matchId = call.parameters["matchId"] ?: return@put call.respond(HttpStatusCode.BadRequest)
                     val request = call.receive<SaveMatchRecordRequest>()
                     call.respond(saveMatchRecordUseCase(currentUserId, matchId, request))
+                }
+
+                // During the game or after it: move a substitution (both its records) to another minute and half.
+                patch("/substitutions") {
+                    val currentUserId = call.userId ?: return@patch call.respond(HttpStatusCode.Unauthorized)
+                    val matchId = call.parameters["matchId"] ?: return@patch call.respond(HttpStatusCode.BadRequest)
+                    val request = call.receive<MoveSubstitutionRequest>()
+                    call.respond(moveSubstitutionUseCase(currentUserId, matchId, request))
                 }
 
                 route("/events") {
