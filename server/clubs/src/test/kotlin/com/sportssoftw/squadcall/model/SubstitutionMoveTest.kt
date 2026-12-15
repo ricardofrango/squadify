@@ -258,17 +258,29 @@ class SubstitutionMoveTest {
         refused(SubstitutionClashKind.OUT_PLAYER_NOT_ON_PITCH, "b")(check(events, s2, 26, half = 1))
     }
 
+    // The unmoved substitution has no period: the fallback (createdAt against secondHalfStartedAt = 40')
+    // decides which half it is in, so the verdict on moving the other one depends on it.
     @Test
     fun nullPeriodEventsFallBackToTheSecondHalfStart() {
-        val s1 = sub("a", "b", 10, half = null)
-        val s2 = sub("b", "c", 30, half = null)
-        val lateS2 = SubstitutionPair(
-            s2.out.copy(createdAt = t0 + 50.minutes),
-            s2.into.copy(createdAt = t0 + 50.minutes + 1.seconds)
+        val s1 = sub("a", "b", 26, half = null)
+        val lateS1 = SubstitutionPair(
+            s1.out.copy(createdAt = t0 + 50.minutes),
+            s1.into.copy(createdAt = t0 + 50.minutes + 1.seconds)
         )
-        val events = listOf(s1, lateS2).flat()
-        assertEquals(SubstitutionMoveCheck.Allowed, check(events, lateS2, 26, half = 2))
-        refused(SubstitutionClashKind.OUT_PLAYER_NOT_ON_PITCH, "b")(check(events, lateS2, 9, half = 1))
+        val s2 = sub("b", "c", 30, half = 2)
+        val events = listOf(lateS1, s2).flat()
+        // b only comes on in the second half, so he can't go off in the first.
+        refused(SubstitutionClashKind.OUT_PLAYER_NOT_ON_PITCH, "b")(check(events, s2, 27, half = 1))
+        assertEquals(SubstitutionMoveCheck.Allowed, check(events, s2, 27, half = 2))
+    }
+
+    @Test
+    fun nullPeriodEventsLoggedBeforeTheSecondHalfStartAreInTheFirstHalf() {
+        val s1 = sub("a", "b", 26, half = null) // createdAt is seconds after t0: before the second half
+        val s2 = sub("b", "c", 30, half = 2)
+        val events = listOf(s1, s2).flat()
+        assertEquals(SubstitutionMoveCheck.Allowed, check(events, s2, 27, half = 1))
+        refused(SubstitutionClashKind.OUT_PLAYER_NOT_ON_PITCH, "b")(check(events, s2, 20, half = 1))
     }
 
     @Test
@@ -293,13 +305,13 @@ class SubstitutionMoveTest {
 
     @Test
     fun pairsByMinuteAndHalfInLogOrder() {
-        val first = sub("a", "b", 46, 1)
-        val second = sub("k", "c", 46, 2)
-        val pairs = substitutionPairs(listOf(first, second).flat())
-        assertEquals(2, pairs.size)
-        assertEquals(first.out.id to first.into.id, pairs[0].out.id to pairs[0].into.id)
-        assertEquals(second.out.id to second.into.id, pairs[1].out.id to pairs[1].into.id)
-        pairs.forEach { assertEquals(it.out.period, it.into.period) }
+        // Interleaved log: only the period can pair them correctly.
+        val outA = ev(EventType.SUBSTITUTION_OUT, "a", 46, 1)
+        val outK = ev(EventType.SUBSTITUTION_OUT, "k", 46, 2)
+        val inC = ev(EventType.SUBSTITUTION_IN, "c", 46, 2)
+        val inB = ev(EventType.SUBSTITUTION_IN, "b", 46, 1)
+        val pairs = substitutionPairs(listOf(outA, outK, inC, inB))
+        assertEquals(listOf(outA.id to inB.id, outK.id to inC.id), pairs.map { it.out.id to it.into.id })
     }
 
     @Test
