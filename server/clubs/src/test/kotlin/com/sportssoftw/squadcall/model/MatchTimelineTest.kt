@@ -156,10 +156,10 @@ class MatchTimelineTest {
         assertEquals("g", entries.last().slots[4])
     }
 
-    // A 7-a-side team (2-3-1) for the replacement tests: a in slot 3 and x in slot 5 start; b, c, z1 and b1
-    // are on the bench.
+    // A 7-a-side team (2-3-1) for the replacement tests: a in slot 3 and x in slot 5 start; b, c, z1, b1,
+    // y, z9 and c9 are on the bench.
     private val sevenSlots = mapOf(0 to "k", 1 to "p1", 2 to "p2", 3 to "a", 4 to "p4", 5 to "x", 6 to "p6")
-    private val sevenCallUps = (sevenSlots.values + listOf("b", "c", "z1", "b1")).mapIndexed { i, id ->
+    private val sevenCallUps = (sevenSlots.values + listOf("b", "c", "z1", "b1", "y", "z9", "c9")).mapIndexed { i, id ->
         MatchCallUp(id = "cu-$id", matchId = "m", playerId = id, status = CallUpStatus.CALLED_UP, isStarting = i < 7)
     }
 
@@ -187,7 +187,8 @@ class MatchTimelineTest {
 
     @Test
     fun aSavedArrangementShowsTheReplacementInTheGonePlayersSlot() {
-        // The 12' arrangement still lists a in slot 3; a's exit to b is logged after it, at 8'.
+        // Pins the replay order (the late-logged 8' exit replays before the 12' arrangement); the slot rule
+        // itself is pinned by the chain tests below. The 12' arrangement still lists a in slot 3.
         val entries = sevenTimeline(
             events = substitution(300, 8, out = "a", into = "b"),
             changes = listOf(arrangementAt12(200))
@@ -197,11 +198,45 @@ class MatchTimelineTest {
 
     @Test
     fun theReplacementChainIsFollowed() {
+        // a→b→z9 for slot 3 and x→y→c9 for slot 5. The last players sort the other way round from their
+        // slots, so stopping after one hop (or no chain) leaves both to the free fill: c9 in 3, z9 in 5.
         val entries = sevenTimeline(
-            events = substitution(300, 8, out = "a", into = "b") + substitution(400, 10, out = "b", into = "c"),
+            events = substitution(100, 3, out = "a", into = "b") + substitution(110, 5, out = "b", into = "z9") +
+                substitution(120, 4, out = "x", into = "y") + substitution(130, 6, out = "y", into = "c9"),
             changes = listOf(arrangementAt12(200))
         )
-        assertEquals("c", entries.single { it.minute == 12 }.slots[3])
+        val at12 = entries.single { it.minute == 12 }
+        assertEquals("z9", at12.slots[3])
+        assertEquals("c9", at12.slots[5])
+    }
+
+    @Test
+    fun aReplacementWhoIsOffThePitchIsNotPlaced() {
+        // a→b, then b is sent off: nobody on the pitch replaced a, so slot 3 stays empty. y, who replaced x,
+        // takes x's slot 5 (the free fill alone would put him in the first free slot, 3).
+        val entries = sevenTimeline(
+            events = substitution(100, 3, out = "a", into = "b") + substitution(120, 4, out = "x", into = "y") +
+                event(140, EventType.RED_CARD, 5, "b"),
+            changes = listOf(arrangementAt12(200))
+        )
+        val at12 = entries.single { it.minute == 12 }
+        assertNull(at12.slots[3])
+        assertEquals("y", at12.slots[5])
+        assertFalse("b" in at12.slots.values)
+    }
+
+    @Test
+    fun aReplacementAlreadyPlacedByTheArrangementKeepsHisSlot() {
+        // a→b at 3'; the 12' arrangement lists a in slot 3 and b in slot 4 (p4 left out). b stays in 4 and
+        // the free fill puts p4 in 3.
+        val entries = sevenTimeline(
+            events = substitution(100, 3, out = "a", into = "b"),
+            changes = listOf(change(200, 12, "2-3-1", sevenSlots + mapOf(1 to "p2", 2 to "p1", 4 to "b")))
+        )
+        val at12 = entries.single { it.minute == 12 }
+        assertEquals("b", at12.slots[4])
+        assertEquals("p4", at12.slots[3])
+        assertEquals(1, at12.slots.values.count { it == "b" })
     }
 
     @Test

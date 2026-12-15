@@ -99,7 +99,7 @@ fun matchTimeline(
         val onPitch = slots.values.toSet()
         val inRange = change.slots.filterKeys { it in 0 until teamSize }
         val placed = inRange.filterValues { it in onPitch }.toMutableMap()
-        inRange.filterValues { it !in onPitch }.toSortedMap().forEach { (slot, gone) ->
+        inRange.filterValues { it !in onPitch }.entries.sortedBy { it.key }.forEach { (slot, gone) ->
             val seen = mutableSetOf(gone)
             var next = replacedBy[gone]
             while (next != null && seen.add(next)) {
