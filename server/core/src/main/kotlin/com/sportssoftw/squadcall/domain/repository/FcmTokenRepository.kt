@@ -20,4 +20,11 @@ interface FcmTokenRepository {
      * who's never opened the app) is simply absent from the result, not an error.
      */
     suspend fun getTokensForUsers(userIds: List<String>): Map<String, List<String>>
+
+    /**
+     * Removes every token in [tokens], whoever it belongs to -- for tokens Firebase reported as dead
+     * (the app was uninstalled or the token rotated), so they stop being sent to. Unknown tokens are
+     * ignored.
+     */
+    suspend fun deleteTokens(tokens: List<String>)
 }

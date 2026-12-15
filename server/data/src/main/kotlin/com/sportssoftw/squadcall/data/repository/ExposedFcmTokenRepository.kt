@@ -33,6 +33,11 @@ class ExposedFcmTokenRepository : FcmTokenRepository {
         FcmTokens.deleteWhere { (FcmTokens.userId eq userId.toUuid()) and (FcmTokens.token eq token) }
     }
 
+    override suspend fun deleteTokens(tokens: List<String>) {
+        if (tokens.isEmpty()) return
+        FcmTokens.deleteWhere { FcmTokens.token inList tokens }
+    }
+
     override suspend fun getTokensForUsers(userIds: List<String>): Map<String, List<String>> {
         if (userIds.isEmpty()) return emptyMap()
         return FcmTokens.selectAll()

@@ -5,6 +5,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.AndroidConfig
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.messaging.MessagingErrorCode
 import com.google.firebase.messaging.MulticastMessage
 import com.sportssoftw.squadcall.domain.service.GoalPush
 import com.sportssoftw.squadcall.domain.service.PushNotificationService
@@ -33,12 +34,14 @@ import java.io.ByteArrayInputStream
  * [teamLogoUrl] gives the public address of our side's picture for a push's link (or null), shown as the
  * notification's image: the club's logo on the clubs server, the age group's crest on the coach server;
  * [opponentLogoUrl] a match's opponent's, for a match's notification. Blank [serviceAccountJson]:
- * nothing is sent, only logged.
+ * nothing is sent, only logged. [onDeadTokens] is given the tokens Firebase says no longer work, so the
+ * caller can delete them (TECHNICAL_DECISIONS §96); a failure there never fails the send.
  */
 class FirebaseAdminPushNotificationService(
     private val serviceAccountJson: String,
     private val teamLogoUrl: suspend (link: PushLink) -> String? = { null },
-    private val opponentLogoUrl: suspend (matchId: String) -> String? = { null }
+    private val opponentLogoUrl: suspend (matchId: String) -> String? = { null },
+    private val onDeadTokens: suspend (tokens: List<String>) -> Unit = {}
 ) : PushNotificationService {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -160,6 +163,15 @@ class FirebaseAdminPushNotificationService(
                 }
                 if (response.failureCount > 0) {
                     logger.error("Push send of {} had {} failure(s)", message.bodyKey, response.failureCount)
+                    val dead = deadTokens(chunk, response.responses.map { it.exception?.messagingErrorCode })
+                    if (dead.isNotEmpty()) {
+                        try {
+                            onDeadTokens(dead)
+                            logger.info("Removed {} dead push token(s)", dead.size)
+                        } catch (e: Exception) {
+                            logger.warn("Couldn't remove {} dead push token(s)", dead.size, e)
+                        }
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -173,6 +185,22 @@ class FirebaseAdminPushNotificationService(
         const val INVITES_CHANNEL = "invites"
         const val AGE_GROUP_CHANNEL = "age_group"
         const val LIVE_MATCHES_CHANNEL = "live_matches"
+
+        /**
+         * The tokens of [tokens] that will never work again, from Firebase's per-token answers
+         * ([errorCodes], same order; null = delivered or a failure with no code). UNREGISTERED always
+         * (uninstalled app or rotated token). INVALID_ARGUMENT only when some other token of the same
+         * send went through: then it is this token that is malformed, not the message -- a bad
+         * message would fail every token and must not wipe them all.
+         */
+        fun deadTokens(tokens: List<String>, errorCodes: List<MessagingErrorCode?>): List<String> {
+            val anyDelivered = errorCodes.any { it == null }
+            return tokens.zip(errorCodes).mapNotNull { (token, code) ->
+                token.takeIf {
+                    code == MessagingErrorCode.UNREGISTERED || (code == MessagingErrorCode.INVALID_ARGUMENT && anyDelivered)
+                }
+            }
+        }
 
         // FCM data values are strings -- every Android string resource these name must use %N$s for every
         // placeholder, including the score numbers, or getString(id, *args) throws a format mismatch.

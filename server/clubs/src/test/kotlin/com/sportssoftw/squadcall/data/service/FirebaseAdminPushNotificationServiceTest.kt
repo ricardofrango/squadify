@@ -4,6 +4,7 @@ import com.sportssoftw.squadcall.domain.service.GoalPush
 import com.sportssoftw.squadcall.model.PushLink
 import com.sportssoftw.squadcall.model.PushMessage
 import com.sportssoftw.squadcall.model.MatchScore
+import com.google.firebase.messaging.MessagingErrorCode
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -154,5 +155,41 @@ class FirebaseAdminPushNotificationServiceTest {
     fun kickoffHalfTimeAndFullTimeAreLinesFromOurTeam() {
         val message = FirebaseAdminPushNotificationService.matchMessage(matchLink, "live_matches", "push_match_finished", listOf("Sub-13 A", "2", "1", "Fontelas"), "Sub-13 A", "Fontelas")
         assertEquals(PushMessage.MatchThread("Sub-13 A", "Fontelas", PushMessage.Sender.TEAM, "Sub-13 A"), message.thread)
+    }
+
+    // ---- Dead tokens: Firebase's per-token answers decide which ones get deleted (§96) ----
+
+    @Test
+    fun unregisteredTokensAreDead() {
+        val dead = FirebaseAdminPushNotificationService.deadTokens(
+            listOf("a", "b", "c"),
+            listOf(null, MessagingErrorCode.UNREGISTERED, MessagingErrorCode.UNREGISTERED)
+        )
+        assertEquals(listOf("b", "c"), dead)
+    }
+
+    @Test
+    fun anInvalidTokenIsDeadOnlyWhenAnotherTokenOfTheSendWentThrough() {
+        assertEquals(
+            listOf("b"),
+            FirebaseAdminPushNotificationService.deadTokens(listOf("a", "b"), listOf(null, MessagingErrorCode.INVALID_ARGUMENT))
+        )
+        // Every token invalid: the message is the likely culprit, so nothing is deleted.
+        assertEquals(
+            emptyList(),
+            FirebaseAdminPushNotificationService.deadTokens(
+                listOf("a", "b"),
+                listOf(MessagingErrorCode.INVALID_ARGUMENT, MessagingErrorCode.INVALID_ARGUMENT)
+            )
+        )
+    }
+
+    @Test
+    fun temporaryFailuresKeepTheirTokens() {
+        val dead = FirebaseAdminPushNotificationService.deadTokens(
+            listOf("a", "b", "c"),
+            listOf(MessagingErrorCode.UNAVAILABLE, MessagingErrorCode.INTERNAL, MessagingErrorCode.QUOTA_EXCEEDED)
+        )
+        assertEquals(emptyList(), dead)
     }
 }
