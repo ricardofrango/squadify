@@ -252,9 +252,10 @@ class ImportAgeGroupUseCase(
     private suspend fun putImage(paths: ImagePaths, ownerId: String, image: BundleImage, previousUrl: String?): String {
         if (!imageStorage.isAvailable) throw ValidationException("This server has no image storage, so the photos and logos can't be copied")
         val imageId = Uuid.random().toString()
-        imageStorage.put(paths.key(ownerId, imageId), Base64.getDecoder().decode(image.base64), image.contentType)
+        val extension = ImageFormat.extensionFor(image.contentType)
+        imageStorage.put(paths.key(ownerId, imageId, extension), Base64.getDecoder().decode(image.base64), image.contentType)
         previousUrl?.let { paths.keyOf(ownerId, it) }?.let { imageStorage.delete(it) }
-        return paths.url(ownerId, imageId)
+        return paths.url(ownerId, imageId, extension)
     }
 
     /** The age group of a first import: its season, its birth years (a clash is refused), and its link. */
