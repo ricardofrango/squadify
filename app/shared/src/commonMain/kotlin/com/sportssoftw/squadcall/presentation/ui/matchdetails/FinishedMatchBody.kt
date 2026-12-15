@@ -547,7 +547,8 @@ private fun TimelineTab(details: MatchDetails, modifier: Modifier) {
             callUps = details.callUps.map { it.callUp },
             positions = details.callUps.associate { it.player.id to it.player.position },
             events = details.events,
-            changes = details.lineupChanges
+            changes = details.lineupChanges,
+            secondHalfStartedAt = details.match.secondHalfStartedAt
         )
     }
     val players = remember(details) { details.callUps.associate { it.player.id to it.player } }

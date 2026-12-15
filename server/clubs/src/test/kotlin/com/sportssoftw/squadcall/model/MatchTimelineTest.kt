@@ -2,7 +2,9 @@ package com.sportssoftw.squadcall.model
 
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class MatchTimelineTest {
@@ -152,5 +154,65 @@ class MatchTimelineTest {
         assertEquals("e", entries.first().slots[0])
         assertEquals("a", entries.first().slots[4])
         assertEquals("g", entries.last().slots[4])
+    }
+
+    // A 7-a-side team (2-3-1) for the replacement tests: a in slot 3 and x in slot 5 start; b, c, z1 and b1
+    // are on the bench.
+    private val sevenSlots = mapOf(0 to "k", 1 to "p1", 2 to "p2", 3 to "a", 4 to "p4", 5 to "x", 6 to "p6")
+    private val sevenCallUps = (sevenSlots.values + listOf("b", "c", "z1", "b1")).mapIndexed { i, id ->
+        MatchCallUp(id = "cu-$id", matchId = "m", playerId = id, status = CallUpStatus.CALLED_UP, isStarting = i < 7)
+    }
+
+    private fun sevenTimeline(events: List<MatchEvent>, changes: List<MatchLineupChange>) =
+        matchTimeline(7, "2-3-1", sevenCallUps, emptyMap(), events, listOf(change(0, 0, "2-3-1", sevenSlots)) + changes)
+
+    // The 12' arrangement: slot 3 and slot 5 as the kickoff had them, p1 and p2 swapped (so it is an entry).
+    private fun arrangementAt12(seconds: Int) =
+        change(seconds, 12, "2-3-1", sevenSlots + mapOf(1 to "p2", 2 to "p1"))
+
+    @Test
+    fun aSubstitutionMovedEarlierReplaysInMinuteOrder() {
+        // B→C at 15' is logged first; A→B at 10' is logged after it (moved earlier).
+        val entries = sevenTimeline(
+            events = substitution(100, 15, out = "b", into = "c") + substitution(200, 10, out = "a", into = "b"),
+            changes = emptyList()
+        )
+        val subs = entries.filter { it.change == TimelineChange.SUBSTITUTION }
+        assertEquals(listOf(10 to "b", 15 to "c"), subs.map { it.minute to it.playerIn })
+        val last = entries.last().slots.values
+        assertTrue("c" in last)
+        assertFalse("a" in last)
+        assertFalse("b" in last)
+    }
+
+    @Test
+    fun aSavedArrangementShowsTheReplacementInTheGonePlayersSlot() {
+        // The 12' arrangement still lists a in slot 3; a's exit to b is logged after it, at 8'.
+        val entries = sevenTimeline(
+            events = substitution(300, 8, out = "a", into = "b"),
+            changes = listOf(arrangementAt12(200))
+        )
+        assertEquals("b", entries.single { it.minute == 12 }.slots[3])
+    }
+
+    @Test
+    fun theReplacementChainIsFollowed() {
+        val entries = sevenTimeline(
+            events = substitution(300, 8, out = "a", into = "b") + substitution(400, 10, out = "b", into = "c"),
+            changes = listOf(arrangementAt12(200))
+        )
+        assertEquals("c", entries.single { it.minute == 12 }.slots[3])
+    }
+
+    @Test
+    fun eachGonePlayerIsReplacedInHisOwnSlot() {
+        // Sorted by id, b1 would come before z1 and take slot 3: the chain must win over the free-slot fill.
+        val entries = sevenTimeline(
+            events = substitution(100, 5, out = "a", into = "z1") + substitution(150, 7, out = "x", into = "b1"),
+            changes = listOf(arrangementAt12(200))
+        )
+        val at12 = entries.single { it.minute == 12 }
+        assertEquals("z1", at12.slots[3])
+        assertEquals("b1", at12.slots[5])
     }
 }

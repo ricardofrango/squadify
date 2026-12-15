@@ -120,14 +120,8 @@ fun currentPitchSlots(
 ): Map<Int, String> {
     val slots = stored.filterKeys { it in 0 until teamSize }.toMutableMap()
     val since = if (savedAt == null) events else events.filter { it.createdAt > savedAt }
-    // A substitution is a SUBSTITUTION_OUT and a SUBSTITUTION_IN logged together at the same minute.
-    val outs = since.filter { it.type == EventType.SUBSTITUTION_OUT && !it.isOpponent && it.playerId != null }
-        .sortedWith(compareBy<MatchEvent> { it.minute }.thenBy { it.createdAt })
-    val ins = since.filter { it.type == EventType.SUBSTITUTION_IN && !it.isOpponent && it.playerId != null }
-        .sortedBy { it.createdAt }.toMutableList()
-    for (out in outs) {
-        val into = ins.firstOrNull { it.minute == out.minute } ?: continue
-        ins.remove(into)
+    // A substitution is a SUBSTITUTION_OUT and a SUBSTITUTION_IN logged together (see substitutionPairs).
+    for ((out, into) in substitutionPairs(since)) {
         val incoming = into.playerId!!
         if (incoming in slots.values) continue
         val slot = slots.entries.firstOrNull { it.value == out.playerId }?.key ?: continue

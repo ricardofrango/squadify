@@ -8,7 +8,10 @@ package com.sportssoftw.squadcall.model
 // The arrangements are the match's MatchLineupChange rows; substitutions and red cards come from its
 // events, applied the way the live pitch applies them (currentPitchSlots): the player coming on takes
 // the place of the one going off, and a player sent off leaves their place empty. Everything is put in
-// the order it was logged (createdAt), which is the order the coach did it in.
+// timeline order: (half, minute, then the order it was logged, createdAt), so a substitution whose
+// minute was moved earlier replays where it now belongs. A saved arrangement that still lists a player
+// who has gone off by then shows, in his slot, the player who replaced him (following the chain if that
+// one went off too); the stored arrangement itself is never changed.
 
 enum class TimelineChange { KICKOFF, SUBSTITUTION, SENT_OFF, FORMATION, POSITIONS }
 
@@ -35,6 +38,8 @@ data class TimelineEntry(
  * [changes] from kickoff): they then stand by their positions in the starting formation.
  *
  * Arrangements saved at the same minute with nothing else in between (a few quick swaps) are one entry.
+ * [secondHalfStartedAt] places events stored without a half (see [eventHalf]); without it they count
+ * as first-half.
  */
 fun matchTimeline(
     teamSize: Int,
@@ -42,7 +47,8 @@ fun matchTimeline(
     callUps: List<MatchCallUp>,
     positions: Map<String, PlayerPosition?>,
     events: List<MatchEvent>,
-    changes: List<MatchLineupChange>
+    changes: List<MatchLineupChange>,
+    secondHalfStartedAt: kotlin.time.Instant? = null
 ): List<TimelineEntry> {
     val calledUp = callUps.map { it.playerId }
     val starters = callUps.filter { it.isStarting }.map { it.playerId }
@@ -54,6 +60,8 @@ fun matchTimeline(
     var slots: Map<Int, String> = kickoff?.slots?.filterKeys { it in 0 until teamSize }
         ?: autoArrangeSlots(formation, starters.map { it to positions[it] })
     val sentOff = mutableListOf<String>()
+    // Who came on for whom (the latest substitution of each player going off).
+    val replacedBy = mutableMapOf<String, String>()
 
     fun entry(change: TimelineChange, minute: Int, period: Int, playerIn: String? = null, playerOut: String? = null) = TimelineEntry(
         change, minute, period, formation, slots,
@@ -64,29 +72,44 @@ fun matchTimeline(
 
     val entries = mutableListOf(entry(TimelineChange.KICKOFF, 0, 1))
 
-    fun substitute(out: MatchEvent, into: MatchEvent) {
+    fun substitute(out: MatchEvent, into: MatchEvent, half: Int) {
         val outId = out.playerId!!
         val inId = into.playerId!!
         val slot = slots.entries.firstOrNull { it.value == outId }?.key ?: return
         if (inId in slots.values || inId in sentOff) return
         slots = slots + (slot to inId)
-        entries += entry(TimelineChange.SUBSTITUTION, out.minute, out.period ?: 1, playerIn = inId, playerOut = outId)
+        replacedBy[outId] = inId
+        entries += entry(TimelineChange.SUBSTITUTION, out.minute, half, playerIn = inId, playerOut = outId)
     }
 
-    fun sendOff(red: MatchEvent) {
+    fun sendOff(red: MatchEvent, half: Int) {
         val id = red.playerId!!
         if (id in sentOff) return
         val wasOn = id in slots.values
         sentOff += id
         slots = slots.filterValues { it != id }
-        if (wasOn) entries += entry(TimelineChange.SENT_OFF, red.minute, red.period ?: 1, playerOut = id)
+        if (wasOn) entries += entry(TimelineChange.SENT_OFF, red.minute, half, playerOut = id)
     }
 
     fun rearrange(change: MatchLineupChange) {
         val newFormation = parseFormation(change.formation, teamSize) ?: formation
-        // Only who's on the pitch now can stand on it; anyone on it without a place takes a free one.
+        // Only who's on the pitch now can stand on it. A slot whose player has gone off goes to the first
+        // player in his replacement chain who is on the pitch and not placed yet; anyone still without a
+        // place takes a free one.
         val onPitch = slots.values.toSet()
-        val placed = change.slots.filter { (slot, id) -> slot in 0 until teamSize && id in onPitch }.toMutableMap()
+        val inRange = change.slots.filterKeys { it in 0 until teamSize }
+        val placed = inRange.filterValues { it in onPitch }.toMutableMap()
+        inRange.filterValues { it !in onPitch }.toSortedMap().forEach { (slot, gone) ->
+            val seen = mutableSetOf(gone)
+            var next = replacedBy[gone]
+            while (next != null && seen.add(next)) {
+                if (next in onPitch && next !in placed.values) {
+                    placed[slot] = next
+                    break
+                }
+                next = replacedBy[next]
+            }
+        }
         val free = (0 until teamSize).filter { it !in placed }.iterator()
         onPitch.filter { it !in placed.values }.sorted().forEach { if (free.hasNext()) placed[free.next()] = it }
         if (newFormation == formation && placed == slots) return
@@ -103,31 +126,24 @@ fun matchTimeline(
         entries += entry(if (formation != before.formation) TimelineChange.FORMATION else TimelineChange.POSITIONS, change.minute, change.period)
     }
 
-    // What happened after kickoff, in the order it was logged.
+    // What happened after kickoff, in timeline order: (half, minute, createdAt).
     val steps = mutableListOf<Step>()
-    val ours = events.filter { !it.isOpponent && it.playerId != null }
-    val outs = ours.filter { it.type == EventType.SUBSTITUTION_OUT }.sortedWith(compareBy<MatchEvent> { it.minute }.thenBy { it.createdAt })
-    val ins = ours.filter { it.type == EventType.SUBSTITUTION_IN }.sortedBy { it.createdAt }.toMutableList()
-    // A substitution is a SUBSTITUTION_OUT and a SUBSTITUTION_IN logged together at the same minute.
-    for (out in outs) {
-        val into = ins.firstOrNull { it.minute == out.minute } ?: continue
-        ins.remove(into)
-        steps += Step.Substitution(out, into)
-    }
-    ours.filter { it.type == EventType.RED_CARD }.forEach { steps += Step.SentOff(it) }
+    substitutionPairs(events).forEach { steps += Step.Substitution(it.out, it.into, eventHalf(it.out, secondHalfStartedAt)) }
+    events.filter { !it.isOpponent && it.playerId != null && it.type == EventType.RED_CARD }
+        .forEach { steps += Step.SentOff(it, eventHalf(it, secondHalfStartedAt)) }
     sortedChanges.filter { it !== kickoff }.forEach { steps += Step.Rearranged(it) }
-    steps.sortedBy { it.at }.forEach { step ->
+    steps.sortedWith(compareBy<Step>({ it.half }, { it.minute }, { it.at })).forEach { step ->
         when (step) {
-            is Step.Substitution -> substitute(step.out, step.into)
-            is Step.SentOff -> sendOff(step.red)
+            is Step.Substitution -> substitute(step.out, step.into, step.half)
+            is Step.SentOff -> sendOff(step.red, step.half)
             is Step.Rearranged -> rearrange(step.change)
         }
     }
     return entries
 }
 
-private sealed class Step(val at: kotlin.time.Instant) {
-    class Substitution(val out: MatchEvent, val into: MatchEvent) : Step(out.createdAt)
-    class SentOff(val red: MatchEvent) : Step(red.createdAt)
-    class Rearranged(val change: MatchLineupChange) : Step(change.createdAt)
+private sealed class Step(val half: Int, val minute: Int, val at: kotlin.time.Instant) {
+    class Substitution(val out: MatchEvent, val into: MatchEvent, half: Int) : Step(half, out.minute, out.createdAt)
+    class SentOff(val red: MatchEvent, half: Int) : Step(half, red.minute, red.createdAt)
+    class Rearranged(val change: MatchLineupChange) : Step(change.period, change.minute, change.createdAt)
 }

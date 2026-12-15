@@ -24,6 +24,7 @@ import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.Team
 import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.model.MatchScore
+import com.sportssoftw.squadcall.model.substitutionPairs
 import com.sportssoftw.squadcall.presentation.ui.theme.OnDarkSurface
 import com.sportssoftw.squadcall.presentation.navigation.collectSettledState
 import androidx.compose.foundation.BorderStroke
@@ -903,16 +904,7 @@ internal sealed class DisplayEvent {
 /** Pairs SUBSTITUTION_OUT/IN rows logged together (see LiveMatchViewModel.onSubstitute) into one
  * display row, newest first -- matching the full-time summary's timeline order. */
 internal fun buildDisplayEvents(events: List<MatchEvent>): List<DisplayEvent> {
-    val outs = events.filter { it.type == EventType.SUBSTITUTION_OUT }
-    val remainingIns = events.filter { it.type == EventType.SUBSTITUTION_IN }.toMutableList()
-    val paired = mutableListOf<DisplayEvent.Substitution>()
-    for (out in outs) {
-        val match = remainingIns.firstOrNull { it.minute == out.minute }
-        if (match != null) {
-            remainingIns.remove(match)
-            paired += DisplayEvent.Substitution(out, match)
-        }
-    }
+    val paired = substitutionPairs(events).map { DisplayEvent.Substitution(it.out, it.into) }
     val pairedIds = paired.flatMap { listOf(it.out.id, it.into.id) }.toSet()
     // A linked assist is shown on its goal's line, not as a row of its own.
     val eventIds = events.map { it.id }.toSet()

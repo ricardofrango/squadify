@@ -29,6 +29,14 @@ fun substitutionPairs(events: List<MatchEvent>): List<SubstitutionPair> {
     }
 }
 
+/**
+ * The half [event] happened in: its stored [MatchEvent.period], or, for records from before that was
+ * kept, 1 if it was logged before the second half started ([secondHalfStartedAt]) and 2 after, the
+ * same way minutesFor places them.
+ */
+internal fun eventHalf(event: MatchEvent, secondHalfStartedAt: kotlin.time.Instant?): Int =
+    event.period ?: if (secondHalfStartedAt == null || event.createdAt < secondHalfStartedAt) 1 else 2
+
 @Serializable
 enum class SubstitutionClashKind {
     NOT_A_SUBSTITUTION,
@@ -142,13 +150,7 @@ private fun findClashes(
     liveMinute: Int?
 ): List<FoundClash> {
     val singleHalf = matchHalves(match, liveMinute).size == 1
-    val secondHalfStartedAt = match.secondHalfStartedAt
-    fun halfOf(event: MatchEvent): Int = when {
-        singleHalf -> 1
-        event.period != null -> event.period!!
-        secondHalfStartedAt == null || event.createdAt < secondHalfStartedAt -> 1
-        else -> 2
-    }
+    fun halfOf(event: MatchEvent): Int = if (singleHalf) 1 else eventHalf(event, match.secondHalfStartedAt)
 
     val ours = events.filter { !it.isOpponent && it.playerId != null }
     val spells = HashMap<String, MutableList<Spell>>()
