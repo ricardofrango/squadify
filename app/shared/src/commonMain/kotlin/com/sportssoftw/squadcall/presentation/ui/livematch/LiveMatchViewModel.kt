@@ -10,6 +10,7 @@ import com.sportssoftw.squadcall.domain.usecase.GetMatchDetailsUseCase
 import com.sportssoftw.squadcall.domain.usecase.MoveSubstitutionUseCase
 import com.sportssoftw.squadcall.data.remote.ApiException
 import com.sportssoftw.squadcall.model.MoveSubstitutionRequest
+import com.sportssoftw.squadcall.model.substitutionPairs
 import com.sportssoftw.squadcall.presentation.ui.components.substitutionClashMessage
 import com.sportssoftw.squadcall.domain.usecase.UpdateMatchUseCase
 import com.sportssoftw.squadcall.model.UpdateMatchRequest
@@ -36,6 +37,7 @@ import com.sportssoftw.squadcall.presentation.errorMessage
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.msg_failed_to_load_match
 import squadcall.app.shared.generated.resources.msg_live_match_action_failed
+import squadcall.app.shared.generated.resources.msg_live_match_remove_refused
 import com.sportssoftw.squadcall.model.MatchEvent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -476,17 +478,42 @@ class LiveMatchViewModel(
         withFetchedDetails()
     }
 
-    override fun onDeleteEvent(eventId: String) = runSubmitting { _ ->
-        val after = deleteMatchEventUseCase(matchId, eventId)
-        // Deleting a goal also removes its linked assist on the server -- drop both here.
-        ({ it.copy(events = it.events.filterNot { e -> e.id == eventId || e.relatedEventId == eventId }, score = after.score) })
+    override fun onDeleteEvent(eventId: String) = runSubmitting { current ->
+        val after = try {
+            deleteMatchEventUseCase(matchId, eventId)
+        } catch (e: ApiException) {
+            return@runSubmitting removalRefusal(e, current)
+        }
+        // Deleting a goal also removes its linked assist on the server, and a substitution record its pair
+        // -- drop them here too.
+        ({
+            val partner = substitutionPairs(it.events).firstNotNullOfOrNull { p ->
+                when (eventId) { p.out.id -> p.into.id; p.into.id -> p.out.id; else -> null }
+            }
+            it.copy(events = it.events.filterNot { e -> e.id == eventId || e.id == partner || e.relatedEventId == eventId }, score = after.score)
+        })
     }
 
-    /** Deletes both halves of a logged substitution together -- see LiveMatchScreen's paired row. */
-    override fun onDeleteSubstitution(outEventId: String, inEventId: String) = runSubmitting { _ ->
-        deleteMatchEventUseCase(matchId, outEventId)
-        deleteMatchEventUseCase(matchId, inEventId)
-        ({ it.copy(events = it.events.filterNot { e -> e.id == outEventId || e.id == inEventId }) })
+    /**
+     * Deletes both halves of a logged substitution together -- see LiveMatchScreen's paired row. One call: the
+     * server removes the pair, or refuses (a later substitution needs it) and the rows stay, with the reason.
+     */
+    override fun onDeleteSubstitution(outEventId: String, inEventId: String) = runSubmitting { current ->
+        val after = try {
+            deleteMatchEventUseCase(matchId, outEventId)
+        } catch (e: ApiException) {
+            return@runSubmitting removalRefusal(e, current)
+        }
+        ({ it.copy(events = it.events.filterNot { e -> e.id == outEventId || e.id == inEventId }, score = after.score) })
+    }
+
+    /** The server's refusal of a removal (SUB_001) as the error line, prefixed so it reads as the removal being refused; anything else is rethrown. */
+    private suspend fun removalRefusal(e: ApiException, current: LiveMatchUiState.Idle): (LiveMatchUiState.Idle) -> LiveMatchUiState.Idle {
+        val clash = e.substitutionClash ?: throw e
+        val players = current.details.callUps.associate { it.callUp.playerId to it.player }
+        val reason = substitutionClashMessage(clash) { id -> players[id]?.let { "${it.firstName} ${it.lastName}" } ?: "-" }
+        val message = getString(Res.string.msg_live_match_remove_refused, reason)
+        return { it.copy(error = message) }
     }
 
     /**

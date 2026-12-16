@@ -3,6 +3,7 @@ package com.sportssoftw.squadcall.presentation.ui.livematch
 import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 import java.io.IOException
 import kotlinx.coroutines.flow.merge
@@ -56,6 +57,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
+import squadcall.app.shared.generated.resources.Res
+import squadcall.app.shared.generated.resources.msg_live_match_remove_refused
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -150,9 +153,17 @@ class LiveMatchSyncTest {
             }
             return MatchEventsState(events, score)
         }
+        // Set: the next delete is refused with it, as the server refuses a removal that later substitutions need.
+        var deleteRefusal: Exception? = null
+        val deletesSent = mutableListOf<String>()
+        // Like the server: a substitution record takes its pair with it (one call).
         override suspend fun deleteMatchEvent(matchId: String, eventId: String): MatchEventsState {
+            deletesSent += eventId
+            deleteRefusal?.let { throw it }
             val gone = events.first { it.id == eventId }
-            events = events.filterNot { it.id == eventId }
+            val pair = com.sportssoftw.squadcall.model.substitutionPairs(events).firstOrNull { it.out.id == eventId || it.into.id == eventId }
+            val goneIds = setOf(eventId) + listOfNotNull(pair?.out?.id, pair?.into?.id)
+            events = events.filterNot { it.id in goneIds }
             if (gone.type == EventType.GOAL) score = if (gone.isOpponent) score.copy(opponentScore = score.opponentScore - 1) else score.copy(ourScore = score.ourScore - 1)
             return MatchEventsState(events, score)
         }
@@ -502,5 +513,59 @@ class LiveMatchSyncTest {
         // The reason names the minute it's about.
         assertTrue("9'" in error, error)
         assertFalse(idle.isSubmitting)
+    }
+
+    @Test
+    fun removingASubstitutionIsOneCallAndDropsBothRows() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        server.score = MatchScore("m1", 1, 0)
+        viewModel.load("m1")
+
+        viewModel.onDeleteSubstitution("so", "si")
+
+        assertEquals(listOf("so"), server.deletesSent)
+        assertEquals(listOf("g5"), idle.events.map { it.id })
+        assertEquals(MatchScore("m1", 1, 0), idle.score)
+        assertNull(idle.error)
+        assertFalse(idle.isSubmitting)
+    }
+
+    @Test
+    fun aRefusedRemovalKeepsTheRowsAndSaysItIsTheRemovalThatIsRefused() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        viewModel.load("m1")
+        server.deleteRefusal = com.sportssoftw.squadcall.data.remote.ApiException(
+            400, "SUB_001", "refused",
+            substitutionClash = com.sportssoftw.squadcall.model.SubstitutionClash(
+                com.sportssoftw.squadcall.model.SubstitutionClashKind.IN_PLAYER_ALREADY_ON_PITCH, "p8", minute = 20, period = 1
+            )
+        )
+
+        viewModel.onDeleteSubstitution("so", "si")
+
+        assertEquals(listOf(goalAt5, subOut, subIn).sortedBy { it.minute }, idle.events)
+        val error = assertNotNull(idle.error)
+        val prefix = org.jetbrains.compose.resources.getString(Res.string.msg_live_match_remove_refused, "")
+        assertTrue(error.startsWith(prefix) && error.length > prefix.length, error)
+        assertTrue("20'" in error, error)
+        assertFalse(idle.isSubmitting)
+    }
+
+    @Test
+    fun aRefusedEventRemovalShowsTheReasonToo() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        viewModel.load("m1")
+        server.deleteRefusal = com.sportssoftw.squadcall.data.remote.ApiException(
+            400, "SUB_001", "refused",
+            substitutionClash = com.sportssoftw.squadcall.model.SubstitutionClash(
+                com.sportssoftw.squadcall.model.SubstitutionClashKind.IN_PLAYER_ALREADY_ON_PITCH, "p8", minute = 20, period = 1
+            )
+        )
+
+        viewModel.onDeleteEvent("so")
+
+        assertEquals(3, idle.events.size)
+        val prefix = org.jetbrains.compose.resources.getString(Res.string.msg_live_match_remove_refused, "")
+        assertTrue(assertNotNull(idle.error).startsWith(prefix))
     }
 }

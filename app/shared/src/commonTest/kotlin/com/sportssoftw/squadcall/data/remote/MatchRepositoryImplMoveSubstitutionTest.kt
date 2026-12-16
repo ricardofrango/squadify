@@ -75,4 +75,27 @@ class MatchRepositoryImplMoveSubstitutionTest {
         assertEquals(SubstitutionClashKind.OUT_PLAYER_NOT_ON_PITCH, clash.kind)
         assertEquals("p1", clash.playerId)
     }
+
+    @Test
+    fun aRefusedRemovalCarriesItsClashOnTheApiException() = runTest {
+        var method: HttpMethod? = null
+        var url: String? = null
+        val engine = MockEngine { call ->
+            method = call.method
+            url = call.url.toString()
+            respond(
+                """{"message":"no","code":"SUB_001","substitutionClash":{"kind":"IN_PLAYER_ALREADY_ON_PITCH","playerId":"p1","eventId":"in2","minute":20,"period":1}}""",
+                HttpStatusCode.BadRequest, json
+            )
+        }
+
+        val e = assertFailsWith<ApiException> { repository(engine).deleteMatchEvent("m", "out") }
+
+        assertEquals(HttpMethod.Delete, method)
+        assertEquals("https://example.test/v1/matches/m/events/out?include=state", url)
+        assertEquals("SUB_001", e.code)
+        val clash = assertNotNull(e.substitutionClash)
+        assertEquals(SubstitutionClashKind.IN_PLAYER_ALREADY_ON_PITCH, clash.kind)
+        assertEquals(20, clash.minute)
+    }
 }
