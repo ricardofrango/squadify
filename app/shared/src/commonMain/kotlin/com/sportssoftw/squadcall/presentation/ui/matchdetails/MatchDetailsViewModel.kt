@@ -19,7 +19,10 @@ import com.sportssoftw.squadcall.presentation.ui.livematch.EventFilter
 import com.sportssoftw.squadcall.model.UpdateMatchRequest
 import com.sportssoftw.squadcall.presentation.errorMessage
 import squadcall.app.shared.generated.resources.Res
-import squadcall.app.shared.generated.resources.edit_save_failed_body
+import squadcall.app.shared.generated.resources.edit_saved_not_refreshed_body
+import org.jetbrains.compose.resources.getString
+import com.sportssoftw.squadcall.model.MatchDetails
+import com.sportssoftw.squadcall.presentation.ui.components.editFailureBody
 import squadcall.app.shared.generated.resources.msg_failed_to_load_match
 import squadcall.app.shared.generated.resources.msg_match_change_failed
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -110,7 +113,7 @@ class MatchDetailsViewModel(
         }
     }
 
-    fun clearTransientError() = updateIdle { it.copy(transientError = null, editRefusal = null) }
+    fun clearTransientError() = updateIdle { it.copy(transientError = null, editRefusal = null, editFailure = null, editSavedNotRefreshed = false) }
 
     fun onEditMatch(request: UpdateMatchRequest) {
         val current = idle() ?: return
@@ -165,18 +168,16 @@ class MatchDetailsViewModel(
      * After the game, edits a goal or card in place from the Events tab (TECHNICAL_DECISIONS §101), for the staff who can
      * change the game's record (the same gate as [onMoveSubstitution], and never a game entered after it was played). The
      * server rebuilds the stats, so the details are read again. A refusal by its rule is [MatchDetailsUiState.Idle.editRefusal]
-     * (the edit sheet shows why, under the minute); any other failure is the transient error popup, with nothing changed.
+     * (the edit sheet shows why, under the minute); any other failure is [MatchDetailsUiState.Idle.editFailure] (its own popup). The save and the re-read are told apart: once the save went through, a failed re-read says it was saved but couldn't refresh.
      */
     fun onEditEvent(eventId: String, request: EditMatchEventRequest) {
         val current = idle() ?: return
         val details = current.details
         if (!details.canManageLiveMatch || details.match.enteredAfterGame || details.match.status != MatchStatus.FINISHED) return
-        updateIdle { it.copy(isUpdatingMatch = true, transientError = null, editRefusal = null) }
+        updateIdle { it.copy(isUpdatingMatch = true, transientError = null, editRefusal = null, editFailure = null, editSavedNotRefreshed = false) }
         viewModelScope.launch {
             try {
                 editMatchEventUseCase(matchId, eventId, request)
-                val fresh = getMatchDetailsUseCase(matchId)
-                updateIdle { it.copy(details = fresh, isUpdatingMatch = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -188,11 +189,30 @@ class MatchDetailsViewModel(
                     }
                     updateIdle { it.copy(isUpdatingMatch = false, editRefusal = message) }
                 } else {
-                    val message = errorMessage(e, Res.string.edit_save_failed_body)
-                    updateIdle { it.copy(isUpdatingMatch = false, transientError = message) }
+                    // The save may have gone through before its answer was lost: read the game again, quietly.
+                    val message = getString(editFailureBody(e))
+                    val fresh = refreshedDetails()
+                    updateIdle { it.copy(details = fresh ?: it.details, isUpdatingMatch = false, editFailure = message) }
                 }
+                return@launch
+            }
+            // The edit is saved. A failed re-read must not claim otherwise: keep the rows and say it couldn't refresh.
+            val fresh = refreshedDetails()
+            if (fresh != null) {
+                updateIdle { it.copy(details = fresh, isUpdatingMatch = false) }
+            } else {
+                val message = getString(Res.string.edit_saved_not_refreshed_body)
+                updateIdle { it.copy(isUpdatingMatch = false, editFailure = message, editSavedNotRefreshed = true) }
             }
         }
+    }
+
+    private suspend fun refreshedDetails(): MatchDetails? = try {
+        getMatchDetailsUseCase(matchId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     /**

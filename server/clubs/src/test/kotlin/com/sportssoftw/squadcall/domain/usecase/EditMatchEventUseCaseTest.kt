@@ -38,6 +38,7 @@ import com.sportssoftw.squadcall.model.User
 import com.sportssoftw.squadcall.model.UserStatus
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.runBlocking
@@ -242,12 +243,47 @@ class EditMatchEventUseCaseTest {
     }
 
     @Test
-    fun theScoreIsReadAgainButNeverRecomputedHere() {
+    fun theScoreIsReadAfterTheWritesAndNeverWritten() {
         given(finished, subOut, subIn, goal)
+        // The score the repository answers once the goal was rewritten.
+        coEvery { eventRepository.getScoreByMatch(matchId) } answers { score.copy(ourScore = stored.getValue("g").minute) }
 
         val state = edit("g", 9, 1, scorer = "k")
 
+        assertEquals(score.copy(ourScore = 9), state.score)
+        coVerifyOrder {
+            eventRepository.updateEvent(match { it.id == "g" })
+            eventRepository.getScoreByMatch(matchId)
+        }
+    }
+
+    @Test
+    fun anEditThatChangesNothingWritesAndPublishesNothing() {
+        given(finished, subOut, subIn, goal, assist, lines = listOf(stats("k", true, 52)))
+
+        val state = edit("g", goal.minute, 1, scorer = "k", assist = "a")
+
+        coVerify(exactly = 0) { eventRepository.updateEvent(any()) }
+        coVerify(exactly = 0) { eventRepository.addEvent(any()) }
+        coVerify(exactly = 0) { eventRepository.deleteEvent(any()) }
+        coVerify(exactly = 0) { statsRepository.replaceForMatch(any(), any()) }
+        coVerify(exactly = 0) { liveMatchBus.publish(any(), any()) }
+        coVerify(exactly = 0) { clubMatchesBus.publish(any(), any()) }
+        assertEquals(setOf("out", "in", "g", "as"), state.events.map { it.id }.toSet())
         assertEquals(score, state.score)
+    }
+
+    @Test
+    fun aRecordWithoutAStoredHalfIsEditedAndGetsItsHalf() {
+        // Logged before halves were recorded: its half is told from when it was created (first half: before the second began).
+        val legacy = goal.copy(period = null)
+        given(finished, subOut, subIn, legacy)
+
+        val state = edit("g", 9, 1, scorer = "k")
+
+        assertEquals(listOf(9, 1), state.events.single { it.id == "g" }.let { listOf(it.minute, it.period) })
+        coVerify(exactly = 1) { eventRepository.updateEvent(match { it.id == "g" && it.period == 1 }) }
+        // The same record sent unchanged (same minute) still writes: its half is filled in.
     }
 
     @Test

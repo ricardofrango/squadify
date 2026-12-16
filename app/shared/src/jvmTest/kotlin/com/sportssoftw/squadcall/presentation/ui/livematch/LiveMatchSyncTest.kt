@@ -60,6 +60,8 @@ import kotlin.test.BeforeTest
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.edit_clash_comes_on
 import squadcall.app.shared.generated.resources.edit_clash_scorer_is_assist
+import squadcall.app.shared.generated.resources.edit_not_allowed_body
+import squadcall.app.shared.generated.resources.edit_save_conflict_body
 import squadcall.app.shared.generated.resources.edit_save_failed_body
 import squadcall.app.shared.generated.resources.msg_live_match_remove_event_refused
 import squadcall.app.shared.generated.resources.msg_live_match_remove_refused
@@ -159,11 +161,14 @@ class LiveMatchSyncTest {
         }
         // Set: the next edit is refused with it, as the server refuses a goal or card edit that makes the game impossible.
         var editRefusal: Exception? = null
+        var editAnswerLost: Exception? = null
         val editsSent = mutableListOf<Pair<String, com.sportssoftw.squadcall.model.EditMatchEventRequest>>()
         override suspend fun editEvent(matchId: String, eventId: String, request: com.sportssoftw.squadcall.model.EditMatchEventRequest): MatchEventsState {
             editsSent += eventId to request
             editRefusal?.let { throw it }
             events = events.map { if (it.id == eventId) it.copy(minute = request.minute, period = request.period, playerId = request.playerId ?: it.playerId) else it }
+            // Set: the edit is saved but its answer never arrives (the connection drops after the write).
+            editAnswerLost?.let { throw it }
             return MatchEventsState(events, score)
         }
         // Set: the next delete is refused with it, as the server refuses a removal that later substitutions need.
@@ -695,16 +700,58 @@ class LiveMatchSyncTest {
     }
 
     @Test
-    fun aFailureThatIsNotTheRuleIsThePopupAndLeavesNoReasonForTheSheet() = runTest {
+    fun aFailureThatIsNotTheRuleIsItsOwnPopupAndLeavesNoReasonForTheSheet() = runTest {
         server.events = listOf(goalAt5, subOut, subIn)
         viewModel.load("m1")
         server.editRefusal = IllegalStateException("offline")
 
         viewModel.onEditEvent("g5", com.sportssoftw.squadcall.model.EditMatchEventRequest(3, 1, playerId = "p4"))
 
-        assertEquals(org.jetbrains.compose.resources.getString(Res.string.edit_save_failed_body), idle.error)
+        assertEquals(org.jetbrains.compose.resources.getString(Res.string.edit_save_failed_body), idle.editFailure)
+        assertNull(idle.error)
         assertNull(idle.editRefusal)
         assertEquals(listOf(goalAt5, subOut, subIn).sortedBy { it.minute }, idle.events)
+    }
+
+    @Test
+    fun aSavedEditWhoseAnswerWasLostIsReadAgainAndNeverSaysNothingChanged() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        viewModel.load("m1")
+        server.editAnswerLost = IllegalStateException("connection reset")
+
+        viewModel.onEditEvent("g5", com.sportssoftw.squadcall.model.EditMatchEventRequest(3, 1, playerId = "p4"))
+
+        // The rows are the server's (the goal is at 3'), and the popup is not the "Nothing was changed" one.
+        assertEquals(3, idle.events.first { it.id == "g5" }.minute)
+        assertNotNull(idle.editFailure)
+        assertEquals(org.jetbrains.compose.resources.getString(Res.string.edit_save_failed_body), idle.editFailure)
+    }
+
+    @Test
+    fun aGameThatChangedUnderTheEditIsSaidSoNotCheckTheConnection() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        viewModel.load("m1")
+        server.editRefusal = com.sportssoftw.squadcall.data.remote.ApiException(409, "CONFLICT", "changed")
+
+        viewModel.onEditEvent("g5", com.sportssoftw.squadcall.model.EditMatchEventRequest(3, 1, playerId = "p4"))
+
+        assertEquals(org.jetbrains.compose.resources.getString(Res.string.edit_save_conflict_body), idle.editFailure)
+        server.editRefusal = com.sportssoftw.squadcall.data.remote.ApiException(404, "NOT_FOUND", "gone")
+        viewModel.onEditEvent("g5", com.sportssoftw.squadcall.model.EditMatchEventRequest(3, 1, playerId = "p4"))
+        assertEquals(org.jetbrains.compose.resources.getString(Res.string.edit_save_conflict_body), idle.editFailure)
+    }
+
+    @Test
+    fun anEditNotSentBecauseTheGameIsNotOursSaysSoAndSendsNothing() = runTest {
+        server.events = listOf(goalAt5)
+        server.details = start.copy(liveManagedByOther = true)
+        viewModel.load("m1")
+
+        viewModel.onEditEvent("g5", com.sportssoftw.squadcall.model.EditMatchEventRequest(3, 1, playerId = "p4"))
+
+        assertEquals(0, server.editsSent.size)
+        assertEquals(org.jetbrains.compose.resources.getString(Res.string.edit_not_allowed_body), idle.editFailure)
+        assertFalse(idle.isSubmitting)
     }
 
     @Test

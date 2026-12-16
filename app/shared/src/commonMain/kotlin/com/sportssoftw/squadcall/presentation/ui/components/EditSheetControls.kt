@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -58,14 +59,14 @@ internal class SheetInk(val dark: Boolean) {
  * muted when it's the "none" choice, [none]), and a chevron: it opens the picker for it.
  */
 @Composable
-internal fun PickerFieldRow(label: String, value: String, none: Boolean, onClick: () -> Unit, ink: SheetInk, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun PickerFieldRow(label: String, value: String, none: Boolean, onClick: () -> Unit, ink: SheetInk, modifier: Modifier = Modifier, enabled: Boolean = true, disabledReason: String? = null) {
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(ink.hairline))
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 .alpha(if (enabled) 1f else 0.45f)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .semantics(mergeDescendants = true) {}
+                .semantics(mergeDescendants = true) { if (!enabled && disabledReason != null) stateDescription = disabledReason }
                 .padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)

@@ -21,6 +21,9 @@ import squadcall.app.shared.generated.resources.edit_clash_did_not_play
 import squadcall.app.shared.generated.resources.edit_clash_later_assist
 import squadcall.app.shared.generated.resources.edit_clash_later_foul
 import squadcall.app.shared.generated.resources.edit_clash_later_goal
+import squadcall.app.shared.generated.resources.edit_clash_later_own_goal
+import squadcall.app.shared.generated.resources.edit_clash_red_before_coming_on
+import squadcall.app.shared.generated.resources.edit_clash_red_before_sub
 import squadcall.app.shared.generated.resources.edit_clash_later_shot
 import squadcall.app.shared.generated.resources.edit_clash_not_called_up
 import squadcall.app.shared.generated.resources.edit_clash_not_editable
@@ -137,6 +140,23 @@ class EditEventDraftTest {
         assertEquals("p2", draft.withScorer("p3").assistId)
     }
 
+    @Test
+    fun pickingTheAssistGiverAsScorerClearsTheAssist() {
+        val draft = EditEventDraft(minute = 5, period = 1, scorerId = "p1", assistId = "p2", type = EventType.GOAL)
+        val picked = draft.withScorer("p2")
+        assertEquals("p2", picked.scorerId)
+        assertNull(picked.assistId)
+    }
+
+    @Test
+    fun aDraftSurvivesARotationAsASavedValue() {
+        val draft = EditEventDraft(minute = 5, period = 2, scorerId = "p1", assistId = null, goalkeeperId = "p3", playerId = "p2", type = EventType.RED_CARD)
+        val saved = with(EditEventDraftSaver) { object : androidx.compose.runtime.saveable.SaverScope { override fun canBeSaved(value: Any) = true }.save(draft) }!!
+        assertEquals(draft, EditEventDraftSaver.restore(saved))
+        val none = with(EditEventDraftSaver) { object : androidx.compose.runtime.saveable.SaverScope { override fun canBeSaved(value: Any) = true }.save(null) }!!
+        assertNull(EditEventDraftSaver.restore(none))
+    }
+
     // ---- The summary under the title ----
 
     @Test
@@ -210,6 +230,21 @@ class EditEventDraftTest {
         assertEquals(Res.string.sub_clash_event, reason(EventType.CORNER).resource)
         // A yellow turned red is the same card rule.
         assertEquals(Res.string.edit_clash_later_foul, copy(clash(SubstitutionClashKind.EVENT_PLAYER_NOT_ON_PITCH, "p2", EventType.FOUL), edited = event("y", EventType.YELLOW_CARD, 20, "p2")).resource)
+    }
+
+    @Test
+    fun aRedCardThatTakesAPlayerOffBeforeASubstitutionOrTheirOwnGoalSaysThatRedCardIsWhy() {
+        val red = event("r", EventType.RED_CARD, 5, "p1")
+        val out = copy(clash(SubstitutionClashKind.OUT_PLAYER_NOT_ON_PITCH, "p1", EventType.SUBSTITUTION_OUT, minute = 10), edited = red)
+        assertEquals(Res.string.edit_clash_red_before_sub to listOf("Ana Costa", "10'"), out.resource to out.args)
+        val yellowToRed = copy(clash(SubstitutionClashKind.OUT_PLAYER_NOT_ON_PITCH, "p1", EventType.SUBSTITUTION_OUT, minute = 10), edited = event("y", EventType.YELLOW_CARD, 5, "p1"))
+        assertEquals(Res.string.edit_clash_red_before_sub, yellowToRed.resource)
+        val comesOn = copy(clash(SubstitutionClashKind.IN_PLAYER_SENT_OFF, "p3", EventType.RED_CARD, minute = 3), edited = event("r", EventType.RED_CARD, 3, "p3"))
+        assertEquals(Res.string.edit_clash_red_before_coming_on to listOf("Tiago Sousa", "3'"), comesOn.resource to comesOn.args)
+        val own = copy(clash(SubstitutionClashKind.EVENT_PLAYER_NOT_ON_PITCH, "p1", EventType.OWN_GOAL, minute = 30), edited = red)
+        assertEquals(Res.string.edit_clash_later_own_goal to listOf("Ana Costa", "30'"), own.resource to own.args)
+        // Not an edit of a card: a goal's refusals about substitutions keep their own words.
+        assertEquals(Res.string.sub_clash_out_not_on, copy(clash(SubstitutionClashKind.OUT_PLAYER_NOT_ON_PITCH, "p1", minute = 10)).resource)
     }
 
     // ---- The shared rule and the words together ----

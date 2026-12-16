@@ -1,6 +1,8 @@
 package com.sportssoftw.squadcall.presentation.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.Saver
+import com.sportssoftw.squadcall.data.remote.ApiException
 import com.sportssoftw.squadcall.model.EditMatchEventRequest
 import com.sportssoftw.squadcall.model.EventPlayerOption
 import com.sportssoftw.squadcall.model.EventType
@@ -17,6 +19,12 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.edit_clash_assist_without_scorer
+import squadcall.app.shared.generated.resources.edit_clash_red_before_coming_on
+import squadcall.app.shared.generated.resources.edit_clash_red_before_sub
+import squadcall.app.shared.generated.resources.edit_clash_later_own_goal
+import squadcall.app.shared.generated.resources.edit_save_conflict_body
+import squadcall.app.shared.generated.resources.edit_save_failed_body
+import squadcall.app.shared.generated.resources.msg_permission_denied
 import squadcall.app.shared.generated.resources.edit_clash_comes_on
 import squadcall.app.shared.generated.resources.edit_clash_did_not_play
 import squadcall.app.shared.generated.resources.edit_clash_later_assist
@@ -73,8 +81,8 @@ internal data class EditEventDraft(
     /** A half picked: the minute stays inside it ([range]). */
     fun inHalf(half: Int, range: IntRange) = copy(period = half, minute = minute.coerceIn(range.first, range.last))
 
-    /** A scorer picked (null: none). Without a scorer there's no assist, so it goes too. */
-    fun withScorer(id: String?) = copy(scorerId = id, assistId = if (id == null) null else assistId)
+    /** A scorer picked (null: none). Without a scorer there's no assist, so it goes too; so does an assist given by the one now scoring. */
+    fun withScorer(id: String?) = copy(scorerId = id, assistId = if (id == null || id == assistId) null else assistId)
 }
 
 /** The draft of [event] as logged: [assist] is the ASSIST linked to it (an our-goal's), [half] where it happened. */
@@ -142,9 +150,10 @@ internal fun editClashCopy(clash: SubstitutionClash, edited: MatchEvent?, option
         SubstitutionClashKind.ASSIST_WITHOUT_SCORER -> SubstitutionClashCopy(Res.string.edit_clash_assist_without_scorer, emptyList())
         SubstitutionClashKind.PLAYER_NOT_CALLED_UP -> SubstitutionClashCopy(Res.string.edit_clash_not_called_up, listOf(who))
         SubstitutionClashKind.EVENT_PLAYER_NOT_ON_PITCH ->
-            if (edited?.type == EventType.YELLOW_CARD || edited?.type == EventType.RED_CARD) {
+            if (edited.isCard()) {
                 val resource = when (clash.eventType) {
                     EventType.GOAL -> Res.string.edit_clash_later_goal
+                    EventType.OWN_GOAL -> Res.string.edit_clash_later_own_goal
                     EventType.ASSIST -> Res.string.edit_clash_later_assist
                     EventType.SHOT, EventType.SHOT_ON_GOAL -> Res.string.edit_clash_later_shot
                     EventType.FOUL -> Res.string.edit_clash_later_foul
@@ -163,9 +172,16 @@ internal fun editClashCopy(clash: SubstitutionClash, edited: MatchEvent?, option
                     PlayerAvailability.ON_PITCH, null -> SubstitutionClashCopy(Res.string.sub_clash_out_not_on, listOf(who, at))
                 }
             }
+        // A red card (new, moved, given to another or turned from a yellow) is why a substitution or a substitution-in no longer fits.
+        SubstitutionClashKind.OUT_PLAYER_NOT_ON_PITCH ->
+            if (edited.isCard()) SubstitutionClashCopy(Res.string.edit_clash_red_before_sub, listOf(who, at)) else substitutionClashCopy(clash, nameOf)
+        SubstitutionClashKind.IN_PLAYER_SENT_OFF ->
+            if (edited.isCard()) SubstitutionClashCopy(Res.string.edit_clash_red_before_coming_on, listOf(who, at)) else substitutionClashCopy(clash, nameOf)
         else -> substitutionClashCopy(clash, nameOf)
     }
 }
+
+private fun MatchEvent?.isCard() = this?.type == EventType.YELLOW_CARD || this?.type == EventType.RED_CARD
 
 /** [editClashCopy] as text outside composition: a view model's refusal line. */
 internal suspend fun editClashMessage(clash: SubstitutionClash, edited: MatchEvent?, options: List<EventPlayerOption>, nameOf: (String) -> String): String {
@@ -193,3 +209,29 @@ internal suspend fun editRefusalMessage(
     clash: SubstitutionClash,
     nameOf: (String) -> String
 ): String = editClashMessage(clash, events.firstOrNull { it.id == eventId }, eventPlayerOptions(match, callUps, events, request.minute, request.period), nameOf)
+
+/** Keeps a draft (or none) across a rotation: its fields as a list, an empty list for none. */
+internal val EditEventDraftSaver: Saver<EditEventDraft?, Any> = Saver(
+    save = { draft ->
+        if (draft == null) emptyList<Any?>()
+        else listOf(draft.minute, draft.period, draft.scorerId, draft.assistId, draft.goalkeeperId, draft.playerId, draft.type.name)
+    },
+    restore = { saved ->
+        val list = saved as List<*>
+        if (list.isEmpty()) null
+        else EditEventDraft(
+            minute = list[0] as Int, period = list[1] as Int, scorerId = list[2] as String?, assistId = list[3] as String?,
+            goalkeeperId = list[4] as String?, playerId = list[5] as String?, type = EventType.valueOf(list[6] as String)
+        )
+    }
+)
+
+/**
+ * Which text says why a save failed for a reason other than the rule: the game changed under the edit (404, 409, or a
+ * 400 without a clash), the phone isn't allowed any more (403, the app's permission text), anything else (the connection).
+ */
+internal fun editFailureBody(e: Throwable): StringResource = when {
+    e is ApiException && e.statusCode == 403 -> Res.string.msg_permission_denied
+    e is ApiException && e.statusCode in setOf(400, 404, 409) -> Res.string.edit_save_conflict_body
+    else -> Res.string.edit_save_failed_body
+}

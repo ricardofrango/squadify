@@ -13,6 +13,7 @@ import com.sportssoftw.squadcall.data.remote.ApiException
 import com.sportssoftw.squadcall.model.EditMatchEventRequest
 import com.sportssoftw.squadcall.model.MoveSubstitutionRequest
 import com.sportssoftw.squadcall.model.substitutionPairs
+import com.sportssoftw.squadcall.presentation.ui.components.editFailureBody
 import com.sportssoftw.squadcall.presentation.ui.components.editRefusalMessage
 import com.sportssoftw.squadcall.presentation.ui.components.substitutionClashMessage
 import com.sportssoftw.squadcall.domain.usecase.UpdateMatchUseCase
@@ -38,7 +39,7 @@ import com.sportssoftw.squadcall.model.MatchLineup
 import com.sportssoftw.squadcall.model.SetMatchLineupRequest
 import com.sportssoftw.squadcall.presentation.errorMessage
 import squadcall.app.shared.generated.resources.Res
-import squadcall.app.shared.generated.resources.edit_save_failed_body
+import squadcall.app.shared.generated.resources.edit_not_allowed_body
 import squadcall.app.shared.generated.resources.msg_failed_to_load_match
 import squadcall.app.shared.generated.resources.msg_live_match_action_failed
 import squadcall.app.shared.generated.resources.msg_live_match_remove_event_refused
@@ -314,7 +315,7 @@ class LiveMatchViewModel(
     }
 
     override fun clearError() {
-        _state.update { if (it is LiveMatchUiState.Idle) it.copy(error = null, editRefusal = null) else it }
+        _state.update { if (it is LiveMatchUiState.Idle) it.copy(error = null, editRefusal = null, editFailure = null) else it }
     }
 
     /**
@@ -551,13 +552,17 @@ class LiveMatchViewModel(
     /**
      * Edits a goal or card: the answer brings the events (the goal's assist rewritten, created or removed with it) and the
      * score. A refusal by the server's rule keeps the rows and shows why in the edit sheet ([LiveMatchUiState.Idle.editRefusal]);
-     * any other failure is the error popup, with nothing changed. Not while the game isn't on (half time included), nor for a
+     * any other failure is its own popup ([LiveMatchUiState.Idle.editFailure]) after the game is read again, since the save may have gone through. Not while the game isn't on (half time included), nor for a
      * phone that doesn't manage it.
      */
     override fun onEditEvent(eventId: String, request: EditMatchEventRequest) = runSubmitting { current ->
         val details = current.details
         val on = details.match.status == MatchStatus.LIVE || details.match.status == MatchStatus.HALF_TIME
-        if (!on || !details.canManageLiveMatch || details.liveManagedByOther) return@runSubmitting { it }
+        if (!on || !details.canManageLiveMatch || details.liveManagedByOther) {
+            // Not sent: say so, so the sheet doesn't close as if it had saved.
+            val message = getString(Res.string.edit_not_allowed_body)
+            return@runSubmitting { s -> s.copy(editFailure = message) }
+        }
         val edited = try {
             editMatchEventUseCase(matchId, eventId, request)
         } catch (e: CancellationException) {
@@ -569,8 +574,19 @@ class LiveMatchViewModel(
                 val message = editRefusalMessage(details.match, details.callUps.map { it.callUp }, current.events, eventId, request, clash) { id -> players[id]?.let { "${it.firstName} ${it.lastName}" } ?: "-" }
                 return@runSubmitting { s -> s.copy(editRefusal = message) }
             }
-            val popup = errorMessage(e, Res.string.edit_save_failed_body)
-            return@runSubmitting { s -> s.copy(error = popup) }
+            val body = getString(editFailureBody(e))
+            // The save may have gone through before its answer was lost: read the game again, so the rows are the server's.
+            val reloaded = try {
+                getMatchEventsUseCase(matchId) to getMatchScoreUseCase(matchId)
+            } catch (r: CancellationException) {
+                throw r
+            } catch (r: Exception) {
+                null
+            }
+            return@runSubmitting { s ->
+                val base = if (reloaded != null) s.copy(events = reloaded.first.sortedBy { it.minute }, score = reloaded.second) else s
+                base.copy(editFailure = body)
+            }
         }
         ({ it.copy(events = edited.events.sortedBy { e -> e.minute }, score = edited.score) })
     }
@@ -595,7 +611,7 @@ class LiveMatchViewModel(
     private fun runSubmitting(block: suspend (LiveMatchUiState.Idle) -> (LiveMatchUiState.Idle) -> LiveMatchUiState.Idle) {
         if (_state.value !is LiveMatchUiState.Idle) return
         submitsInFlight++
-        _state.update { (it as? LiveMatchUiState.Idle)?.copy(isSubmitting = true, error = null, editRefusal = null) ?: it }
+        _state.update { (it as? LiveMatchUiState.Idle)?.copy(isSubmitting = true, error = null, editRefusal = null, editFailure = null) ?: it }
         viewModelScope.launch {
             submitMutex.withLock {
                 try {

@@ -33,6 +33,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.EditableMinuteChip
 import com.sportssoftw.squadcall.presentation.ui.components.editEventKind
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import com.sportssoftw.squadcall.presentation.ui.theme.OnDarkSurface
 import com.sportssoftw.squadcall.presentation.navigation.collectSettledState
@@ -333,8 +334,9 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
     var moveSaved by remember { mutableStateOf(false) }
     // The goal or card whose edit sheet is open (its row tapped), and whether that sheet has sent a save: it closes once
     // the save is back with nothing refused or failed, and stays on a refusal (the reason under the minute) or a failure.
-    var editingEvent by remember { mutableStateOf<MatchEvent?>(null) }
-    var editSaved by remember { mutableStateOf(false) }
+    // Saveable (the id, not the record): a rotation keeps the sheet open, and its draft with it.
+    var editingEventId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editSaved by rememberSaveable { mutableStateOf(false) }
     var tick by remember { mutableStateOf(0) }
     val isPaused = details.match.pausedAt != null
 
@@ -503,7 +505,7 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
                 } else null,
                 // Tapping a goal or card edits it (TECHNICAL_DECISIONS §101); the ✕ still deletes it.
                 onEventClick = if (canManage && (status == MatchStatus.LIVE || status == MatchStatus.HALF_TIME)) {
-                    { editingEvent = it; editSaved = false }
+                    { editingEventId = it.id; editSaved = false }
                 } else null
             )
         }
@@ -655,10 +657,15 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
     // A server error is a popup the user dismisses. Not for the one the minute sheet shows inline.
     state.error?.takeUnless { movingSub != null && moveSaved }?.let {
         MessageDialog(
-            title = stringResource(if (editingEvent != null) Res.string.edit_save_failed_title else Res.string.title_action_failed),
+            title = stringResource(Res.string.title_action_failed),
             body = it,
             onDismiss = actions::clearError
         )
+    }
+    // A goal or card edit that failed for another reason, or was refused with no sheet open to show why (it was closed or
+    // the record is gone): "Couldn't save", never "Nothing was changed" unless nothing was.
+    (state.editFailure ?: state.editRefusal.takeIf { editingEventId == null })?.let {
+        MessageDialog(title = stringResource(Res.string.edit_save_failed_title), body = it, onDismiss = actions::clearError)
     }
     movingSub?.let { sub ->
         // The pair as it is now (another phone may have changed it); gone: nothing left to move.
@@ -688,13 +695,13 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
             )
         }
     }
-    editingEvent?.let { target ->
+    editingEventId?.let { targetId ->
         // The record as it is now (another phone may have changed or deleted it); gone: nothing left to edit.
-        val event = remember(state.events, target) { state.events.firstOrNull { it.id == target.id } }
-        LaunchedEffect(event == null) { if (event == null) editingEvent = null }
-        LaunchedEffect(state.isSubmitting, state.error, state.editRefusal) {
+        val event = remember(state.events, targetId) { state.events.firstOrNull { it.id == targetId } }
+        LaunchedEffect(event == null) { if (event == null) editingEventId = null }
+        LaunchedEffect(state.isSubmitting, state.error, state.editRefusal, state.editFailure) {
             if (editSaved && !state.isSubmitting) {
-                if (state.error == null && state.editRefusal == null) editingEvent = null else editSaved = false
+                if (state.error == null && state.editRefusal == null && state.editFailure == null) editingEventId = null else editSaved = false
             }
         }
         if (event != null) {
@@ -710,7 +717,7 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
                     editSaved = true
                     actions.onEditEvent(event.id, request)
                 },
-                onDismiss = { editingEvent = null },
+                onDismiss = { editingEventId = null },
                 error = state.editRefusal
             )
         }
@@ -1117,13 +1124,14 @@ private fun EventRow(de: DisplayEvent, details: MatchDetails, onDelete: (() -> U
 private fun EditableEventRow(minute: Int, glyph: String, glyphColor: Color, text: String, title: String, onClick: () -> Unit, onDelete: (() -> Unit)?) {
     val bodyPressed = remember { MutableInteractionSource() }
     val isBodyPressed by bodyPressed.collectIsPressedAsState()
+    val minuteDescription = stringResource(Res.string.edit_minute_desc, minute)
     Surface(Modifier.fillMaxWidth(), shape = CardShape, color = CarbonGray) {
         Row(Modifier.height(IntrinsicSize.Min).heightIn(min = 52.dp)) {
             Row(
                 Modifier.weight(1f).fillMaxHeight()
                     .background(if (isBodyPressed) Color.White.copy(alpha = 0.08f) else Color.Transparent)
-                    .clickable(interactionSource = bodyPressed, indication = null, onClickLabel = title, onClick = onClick)
-                    .semantics(mergeDescendants = true) { contentDescription = "$minute', $text, $title" }
+                    .clickable(interactionSource = bodyPressed, indication = null, role = Role.Button, onClickLabel = title, onClick = onClick)
+                    .semantics(mergeDescendants = true) { contentDescription = "$minuteDescription, $text, $title" }
                     .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

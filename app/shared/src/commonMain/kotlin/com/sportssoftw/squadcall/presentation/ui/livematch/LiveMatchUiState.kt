@@ -30,6 +30,8 @@ sealed class LiveMatchUiState {
         val error: String? = null,
         // The server's refusal of the last goal or card edit, in words: the edit sheet shows it under the minute (not a popup).
         val editRefusal: String? = null,
+        // A goal or card edit that failed for another reason (the game changed, no connection): its own popup, "Couldn't save".
+        val editFailure: String? = null,
         // The live socket is down and being reopened: what's shown may be behind.
         val reconnecting: Boolean = false
     ) : LiveMatchUiState()

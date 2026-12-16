@@ -79,7 +79,7 @@ sealed interface SubstitutionMoveCheck {
 data class MoveSubstitutionRequest(val outEventId: String, val inEventId: String, val minute: Int, val period: Int)
 
 /** Player events that need their player on the pitch. Cards, corners and the goalkeeper never clash. */
-internal val playerEventTypes = setOf(
+private val playerEventTypes = setOf(
     EventType.GOAL, EventType.OWN_GOAL, EventType.ASSIST, EventType.SHOT, EventType.SHOT_ON_GOAL, EventType.FOUL
 )
 
@@ -176,8 +176,8 @@ internal class Spell(val start: Int, var end: Int?)
 // One comparable number per (half, minute). Starters' first spell starts before (1, 0).
 internal fun position(half: Int, minute: Int) = half * 1_000_000 + minute
 
-/** What the replay of a game learns: its clashes (earliest first), each player's spells on the pitch, and where each was sent off. */
-internal class Replay(val clashes: List<FoundClash>, val spells: Map<String, List<Spell>>, val sentOff: Map<String, MatchEvent>, val sentOffAt: Map<String, Int>)
+/** What the replay of a game learns: its clashes (earliest first), each player's spells on the pitch, and where each was sent off (position). */
+internal class Replay(val clashes: List<FoundClash>, val spells: Map<String, List<Spell>>, val sentOffAt: Map<String, Int>)
 
 /** The clashes in [events], earliest first (half, minute, createdAt). */
 internal fun findClashes(
@@ -254,5 +254,5 @@ internal fun replay(
         }
     }
 
-    return Replay(found.sortedWith(compareBy<FoundClash>({ it.half }, { it.minute }, { it.createdAt })), spells, sentOff, sentOffAt)
+    return Replay(found.sortedWith(compareBy<FoundClash>({ it.half }, { it.minute }, { it.createdAt })), spells, sentOffAt)
 }

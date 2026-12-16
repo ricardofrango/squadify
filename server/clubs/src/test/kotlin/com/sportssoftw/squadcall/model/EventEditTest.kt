@@ -181,9 +181,39 @@ class EventEditTest {
     }
 
     @Test
-    fun aRedCardTurnedYellowIsAllowed() {
-        val events = listOf(ev(EventType.RED_CARD, "a", 20, id = "r"))
+    fun aRedCardTurnedYellowIsAllowedEvenWithLaterEventsOfThePlayer() {
+        // a was sent off at 20' and still has a goal and a shot later: already impossible. Turning the red into a
+        // yellow puts a back on the pitch, so the edit is fine (and a red that stays a red is not blamed for them either).
+        val events = listOf(ev(EventType.RED_CARD, "a", 20, id = "r"), goal("g", "a", 30), ev(EventType.SHOT, "a", 44, 1, id = "shot"))
         assertEquals(SubstitutionMoveCheck.Allowed, edit(events, "r", 20, scorer = "a", type = EventType.YELLOW_CARD))
+        assertEquals(SubstitutionMoveCheck.Allowed, edit(events, "r", 21, scorer = "a"))
+    }
+
+    @Test
+    fun aYellowTurnedRedForAStarterSubstitutedOffLaterRefusesTheSubstitution() {
+        // a starts and goes off at 10'. A red at 5' would take a off first, so the later substitution can't happen.
+        val events = subAB() + ev(EventType.YELLOW_CARD, "a", 5, id = "y")
+        assertRefused(SubstitutionClashKind.OUT_PLAYER_NOT_ON_PITCH, edit(events, "y", 5, scorer = "a", type = EventType.RED_CARD), "a", "outA")
+        // As a yellow, or as a red after the substitution, nothing changes.
+        assertEquals(SubstitutionMoveCheck.Allowed, edit(events, "y", 5, scorer = "a"))
+    }
+
+    @Test
+    fun aRedCardForABenchPlayerWhoComesOnLaterIsRefusedAsSentOff() {
+        // b is on the bench and comes on at 10'. A yellow for b at 3' turned red would have b sent off before he comes on.
+        val events = subAB() + ev(EventType.YELLOW_CARD, "b", 3, id = "y")
+        assertRefused(SubstitutionClashKind.IN_PLAYER_SENT_OFF, edit(events, "y", 3, scorer = "b", type = EventType.RED_CARD), "b", "y")
+        assertEquals(SubstitutionMoveCheck.Allowed, edit(events, "y", 3, scorer = "b"))
+    }
+
+    @Test
+    fun aRedCardForAPlayerWithALaterOwnGoalIsRefusedAsAnEventOffThePitch() {
+        val own = ev(EventType.OWN_GOAL, "a", 30, 1, id = "own")
+        val events = listOf(ev(EventType.YELLOW_CARD, "a", 20, id = "y"), own)
+        val clash = clashOf(edit(events, "y", 20, scorer = "a", type = EventType.RED_CARD))
+        assertEquals(SubstitutionClashKind.EVENT_PLAYER_NOT_ON_PITCH, clash.kind)
+        assertEquals(EventType.OWN_GOAL, clash.eventType)
+        assertEquals("own", clash.eventId)
     }
 
     @Test
@@ -203,8 +233,16 @@ class EventEditTest {
     fun aCardNeedsItsPlayerExceptTheOpponents() {
         val ours = listOf(ev(EventType.YELLOW_CARD, "a", 5, id = "y"))
         assertRefused(SubstitutionClashKind.PLAYER_NOT_CALLED_UP, edit(ours, "y", 5, scorer = null))
-        val theirs = listOf(ev(EventType.YELLOW_CARD, null, 5, id = "oy", opponent = true))
+    }
+
+    @Test
+    fun anOpponentsCardTakesNoPlayerAndNeverAffectsOurPlayers() {
+        // Our a scores later; the opponent's yellow turned red, moved and given a player in the request changes nothing of ours.
+        val theirs = listOf(ev(EventType.YELLOW_CARD, null, 5, id = "oy", opponent = true), goal("g", "a", 30))
         assertEquals(SubstitutionMoveCheck.Allowed, edit(theirs, "oy", 9, type = EventType.RED_CARD))
+        assertEquals(SubstitutionMoveCheck.Allowed, edit(theirs, "oy", 9, scorer = "zed", type = EventType.RED_CARD))
+        // Still a card of theirs: not a goal.
+        assertRefused(SubstitutionClashKind.EVENT_NOT_EDITABLE, edit(theirs, "oy", 9, type = EventType.GOAL))
     }
 
     // ---- other kinds of record

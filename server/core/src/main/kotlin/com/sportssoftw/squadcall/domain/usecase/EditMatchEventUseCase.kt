@@ -69,6 +69,10 @@ class EditMatchEventUseCase(
             val changed = after.filter { beforeById[it.id] != null && beforeById[it.id] != it }
             val created = after.filter { it.id !in beforeById }
             val removed = before.filter { it.id !in afterIds }
+            // An edit that changes nothing writes and publishes nothing (no stats rebuild either).
+            if (changed.isEmpty() && created.isEmpty() && removed.isEmpty()) {
+                return@runInTransaction MatchEventsState(before, matchEventRepository.getScoreByMatch(matchId))
+            }
             changed.forEach { matchEventRepository.updateEvent(it) }
             created.forEach { matchEventRepository.addEvent(it) }
             removed.forEach { matchEventRepository.deleteEvent(it.id) }

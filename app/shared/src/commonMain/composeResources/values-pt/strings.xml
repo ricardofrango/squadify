@@ -996,7 +996,7 @@
     <string name="edit_logged_half">Registado aos %1$d' · %2$s</string>
     <string name="edit_logged">Registado aos %1$d'</string>
     <string name="edit_save_failed_title">Não foi possível guardar</string>
-    <string name="edit_save_failed_body">Verifica a ligação e tenta outra vez. Nada foi alterado.</string>
+    <string name="edit_save_failed_body">Verifica a ligação e tenta outra vez.</string>
     <string name="edit_clash_comes_on">%1$s só entra aos %2$s</string>
     <string name="edit_clash_went_off">%1$s saiu aos %2$s</string>
     <string name="edit_clash_did_not_play">%1$s não jogou</string>
@@ -1008,6 +1008,14 @@
     <string name="edit_clash_later_assist">%1$s fez uma assistência aos %2$s e não estaria em campo</string>
     <string name="edit_clash_later_shot">%1$s rematou aos %2$s e não estaria em campo</string>
     <string name="edit_clash_later_foul">%1$s fez uma falta aos %2$s e não estaria em campo</string>
+    <string name="edit_saved_not_refreshed_body">Guardado, mas não foi possível atualizar o jogo. Puxa para recarregar.</string>
+    <string name="edit_save_conflict_body">O jogo mudou. Atualiza e tenta de novo.</string>
+    <string name="edit_not_allowed_body">Este jogo não pode ser editado agora.</string>
+    <string name="edit_minute_desc">Minuto %1$d</string>
+    <string name="edit_assist_needs_scorer">Escolhe primeiro o marcador</string>
+    <string name="edit_clash_red_before_sub">Um cartão vermelho tiraria %1$s do campo antes da substituição aos %2$s</string>
+    <string name="edit_clash_red_before_coming_on">Um cartão vermelho aos %2$s expulsaria %1$s antes de entrar</string>
+    <string name="edit_clash_later_own_goal">%1$s marcou um autogolo aos %2$s e não estaria em campo</string>
     <string name="lm_share_short">média ≈ %1$s</string>
     <string name="lm_match_minutes">%1$s de jogo</string>
     <string name="lm_half_time_sub">1.ª parte · %1$s</string>

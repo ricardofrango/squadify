@@ -999,7 +999,7 @@
     <string name="edit_logged_half">Logged at %1$d' · %2$s</string>
     <string name="edit_logged">Logged at %1$d'</string>
     <string name="edit_save_failed_title">Couldn't save</string>
-    <string name="edit_save_failed_body">Check the connection and try again. Nothing was changed.</string>
+    <string name="edit_save_failed_body">Check the connection and try again.</string>
     <string name="edit_clash_comes_on">%1$s only comes on at %2$s</string>
     <string name="edit_clash_went_off">%1$s went off at %2$s</string>
     <string name="edit_clash_did_not_play">%1$s didn't play</string>
@@ -1011,6 +1011,14 @@
     <string name="edit_clash_later_assist">%1$s assisted at %2$s and would have been off</string>
     <string name="edit_clash_later_shot">%1$s had a shot at %2$s and would have been off</string>
     <string name="edit_clash_later_foul">%1$s committed a foul at %2$s and would have been off</string>
+    <string name="edit_saved_not_refreshed_body">Saved, but the game could not be refreshed. Pull to reload.</string>
+    <string name="edit_save_conflict_body">The game has changed. Reload it and try again.</string>
+    <string name="edit_not_allowed_body">This game can't be edited right now.</string>
+    <string name="edit_minute_desc">Minute %1$d</string>
+    <string name="edit_assist_needs_scorer">Pick a scorer first</string>
+    <string name="edit_clash_red_before_sub">A red card would take %1$s off the pitch before the substitution at %2$s</string>
+    <string name="edit_clash_red_before_coming_on">A red card at %2$s would send %1$s off before they come on</string>
+    <string name="edit_clash_later_own_goal">%1$s scored an own goal at %2$s and would have been off</string>
     <string name="lm_share_short">share ≈ %1$s</string>
     <string name="lm_match_minutes">%1$s match</string>
     <string name="lm_half_time_sub">1st half · %1$s</string>

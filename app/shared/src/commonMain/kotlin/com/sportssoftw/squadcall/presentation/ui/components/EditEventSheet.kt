@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +70,9 @@ import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.btn_cancel
 import squadcall.app.shared.generated.resources.btn_save
 import squadcall.app.shared.generated.resources.btn_saving_changes
+import squadcall.app.shared.generated.resources.edit_assist_needs_scorer
 import squadcall.app.shared.generated.resources.edit_back
+import squadcall.app.shared.generated.resources.edit_minute_desc
 import squadcall.app.shared.generated.resources.edit_card_title
 import squadcall.app.shared.generated.resources.edit_colour_red
 import squadcall.app.shared.generated.resources.edit_colour_yellow
@@ -112,6 +116,8 @@ import squadcall.app.shared.generated.resources.sub_move_range_half
 
 private enum class Picker { SCORER, ASSIST, GOALKEEPER, PLAYER }
 
+private val PickerSaver: Saver<Picker?, Any> = Saver(save = { it?.name ?: "" }, restore = { (it as String).takeIf { n -> n.isNotEmpty() }?.let(Picker::valueOf) })
+
 /**
  * Edits [event], one of the match's goals or cards. [callUps]: the squad, in the call-up's order. [liveMinute]: the running
  * clock's minute while a half is played (no later minute can be picked); null at half time and after the game. [saving]: the
@@ -145,10 +151,12 @@ internal fun EditEventSheet(
         val assist = events.firstOrNull { it.type == EventType.ASSIST && it.relatedEventId == event.id }
         editEventDraft(event, assist, eventHalf(event, match, halves.size))
     }
-    var draft by remember(event.id) { mutableStateOf(initial) }
-    var picking by remember(event.id) { mutableStateOf<Picker?>(null) }
+    // Saveable: a rotation keeps the draft, the open picker and the draft last sent.
+    var draftOrNull by rememberSaveable(event.id, stateSaver = EditEventDraftSaver) { mutableStateOf<EditEventDraft?>(initial) }
+    val draft = draftOrNull ?: initial
+    var picking by rememberSaveable(event.id, stateSaver = PickerSaver) { mutableStateOf<Picker?>(null) }
     // The draft last sent: the server's [error] is about it, and only it.
-    var lastSaved by remember(event.id) { mutableStateOf<EditEventDraft?>(null) }
+    var lastSaved by rememberSaveable(event.id, stateSaver = EditEventDraftSaver) { mutableStateOf<EditEventDraft?>(null) }
 
     val request = draft.toRequest(kind, opponentCard)
     val clash = remember(match, squad, events, event.id, request, liveMinute) {
@@ -234,7 +242,7 @@ internal fun EditEventSheet(
                                     options = listOf(1, 2),
                                     selected = draft.period,
                                     label = { stringResource(if (it == 1) Res.string.label_first_half else Res.string.label_second_half) },
-                                    onSelected = { half -> halves.getOrNull(half - 1)?.let { draft = draft.inHalf(half, it) } },
+                                    onSelected = { half -> halves.getOrNull(half - 1)?.let { draftOrNull = draft.inHalf(half, it) } },
                                     modifier = Modifier.padding(top = if (landscape) 4.dp else 18.dp),
                                     ink = ink.text,
                                     inkOn = ink.sheet,
@@ -248,7 +256,7 @@ internal fun EditEventSheet(
                                 ink = ink,
                                 enabled = !saving,
                                 modifier = Modifier.padding(top = if (landscape) 12.dp else 20.dp),
-                                onMinute = { draft = draft.copy(minute = it) }
+                                onMinute = { draftOrNull = draft.copy(minute = it) }
                             )
                             val now = if (liveMinute != null && range.last == liveMinute && (!twoHalves || draft.period == 2)) " " + stringResource(Res.string.sub_move_now) else ""
                             Text(
@@ -272,7 +280,8 @@ internal fun EditEventSheet(
                                     PickerFieldRow(
                                         stringResource(Res.string.edit_field_assist),
                                         draft.assistId?.let(::nameOf) ?: stringResource(Res.string.edit_none_assist),
-                                        none = draft.assistId == null, onClick = { picking = Picker.ASSIST }, ink = ink, enabled = !saving && draft.scorerId != null
+                                        none = draft.assistId == null, onClick = { picking = Picker.ASSIST }, ink = ink, enabled = !saving && draft.scorerId != null,
+                                        disabledReason = if (draft.scorerId == null) stringResource(Res.string.edit_assist_needs_scorer) else null
                                     )
                                 }
                                 EditEventKind.OPPONENT_GOAL -> PickerFieldRow(
@@ -293,7 +302,7 @@ internal fun EditEventSheet(
                                             options = listOf(EventType.YELLOW_CARD, EventType.RED_CARD),
                                             selected = draft.type,
                                             label = { stringResource(if (it == EventType.RED_CARD) Res.string.edit_colour_red else Res.string.edit_colour_yellow) },
-                                            onSelected = { draft = draft.copy(type = it) },
+                                            onSelected = { draftOrNull = draft.copy(type = it) },
                                             modifier = Modifier.padding(top = 6.dp),
                                             ink = ink.text,
                                             inkOn = ink.sheet,
@@ -346,7 +355,7 @@ internal fun EditEventSheet(
                         picker = current, draft = draft, match = match, callUps = callUps, options = options, squad = squad, events = events,
                         half = halfLabel, twoHalves = twoHalves, ink = ink, liveMinute = liveMinute,
                         onPick = { picked ->
-                            draft = when (current) {
+                            draftOrNull = when (current) {
                                 Picker.SCORER -> draft.withScorer(picked)
                                 Picker.ASSIST -> draft.copy(assistId = picked)
                                 Picker.GOALKEEPER -> draft.copy(goalkeeperId = picked)
@@ -391,6 +400,7 @@ internal fun EditEventSheet(
 @Composable
 private fun MinuteStepper(minute: Int, range: IntRange, red: Boolean, ink: SheetInk, enabled: Boolean, modifier: Modifier = Modifier, onMinute: (Int) -> Unit) {
     val label = mins(minute)
+    val description = stringResource(Res.string.edit_minute_desc, minute)
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         RoundStepButton("", onClick = { onMinute((minute - 1).coerceIn(range.first, range.last)) }, enabled = minute > range.first && enabled, dark = ink.dark, size = 64.dp, symbol = StepSymbol.Minus, description = stringResource(Res.string.sub_move_earlier))
         Text(
@@ -398,7 +408,7 @@ private fun MinuteStepper(minute: Int, range: IntRange, red: Boolean, ink: Sheet
             color = if (red) ink.error else ink.text,
             style = MaterialTheme.typography.displayMedium.copy(fontSize = 56.sp, lineHeight = 64.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 20.dp).width(128.dp).semantics { contentDescription = label }
+            modifier = Modifier.padding(horizontal = 20.dp).width(128.dp).semantics { contentDescription = description }
         )
         RoundStepButton("", onClick = { onMinute((minute + 1).coerceIn(range.first, range.last)) }, enabled = minute < range.last && enabled, dark = ink.dark, size = 64.dp, symbol = StepSymbol.Plus, description = stringResource(Res.string.sub_move_later))
     }
@@ -455,10 +465,12 @@ private fun PickerStep(
                 badgeText = "–", photoUrl = null, selected = current == null, onClick = { onPick(null) }, ink = ink, none = true
             )
         }
-        val (on, off) = choices.partition { it.choosable }
+        // The scorer of the goal is on the pitch: dimmed at the end of that group ("is the scorer"), never under "not on the pitch".
+        val (scorer, rest) = choices.partition { it.availability == PlayerAvailability.IS_SCORER }
+        val (on, off) = rest.partition { it.choosable }
         val grouped = picker == Picker.SCORER || picker == Picker.ASSIST
-        if (grouped && on.isNotEmpty()) GroupHeading(stringResource(Res.string.edit_group_on_pitch), ink)
-        on.forEach { option -> byId[option.playerId]?.let { PlayerRow(it, option, current, ink, onPick) } }
+        if (grouped && (on.isNotEmpty() || scorer.isNotEmpty())) GroupHeading(stringResource(Res.string.edit_group_on_pitch), ink)
+        (on + scorer).forEach { option -> byId[option.playerId]?.let { PlayerRow(it, option, current, ink, onPick) } }
         if (off.isNotEmpty()) {
             GroupHeading(stringResource(Res.string.edit_group_off_pitch, draft.minute), ink)
             off.forEach { option -> byId[option.playerId]?.let { PlayerRow(it, option, current, ink, onPick) } }

@@ -39,7 +39,9 @@ import com.sportssoftw.squadcall.presentation.ui.livematch.EventFilterType
 import org.jetbrains.compose.resources.getString
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.edit_clash_scorer_is_assist
+import squadcall.app.shared.generated.resources.edit_save_conflict_body
 import squadcall.app.shared.generated.resources.edit_save_failed_body
+import squadcall.app.shared.generated.resources.edit_saved_not_refreshed_body
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -72,7 +74,9 @@ class MatchDetailsMoveSubstitutionTest {
         val movesSent = mutableListOf<MoveSubstitutionRequest>()
         var moveRefusal: Exception? = null
 
-        override suspend fun getMatchDetails(matchId: String): MatchDetails { detailReads++; return details }
+        // Set: reading the details fails (the connection drops after a save).
+        var detailsFail: Exception? = null
+        override suspend fun getMatchDetails(matchId: String): MatchDetails { detailReads++; detailsFail?.let { throw it }; return details }
         override suspend fun moveSubstitution(matchId: String, request: MoveSubstitutionRequest): MatchEventsState {
             movesSent += request
             moveRefusal?.let { throw it }
@@ -218,15 +222,72 @@ class MatchDetailsMoveSubstitutionTest {
     }
 
     @Test
-    fun aFailureThatIsNotTheRuleIsThePopup() = runTest {
+    fun aFailureThatIsNotTheRuleIsItsOwnPopup() = runTest {
         withGoal()
         viewModel.load("m1")
         server.editRefusal = IllegalStateException("offline")
 
         viewModel.onEditEvent("g1", request)
 
-        assertEquals(getString(Res.string.edit_save_failed_body), idle.transientError)
+        assertEquals(getString(Res.string.edit_save_failed_body), idle.editFailure)
+        assertNull(idle.transientError)
         assertNull(idle.editRefusal)
+        assertFalse(idle.isUpdatingMatch)
+    }
+
+    @Test
+    fun aGameThatChangedUnderTheEditIsSaidSo() = runTest {
+        withGoal()
+        viewModel.load("m1")
+        server.editRefusal = ApiException(409, "CONFLICT", "changed")
+
+        viewModel.onEditEvent("g1", request)
+
+        assertEquals(getString(Res.string.edit_save_conflict_body), idle.editFailure)
+    }
+
+    @Test
+    fun aSavedEditWhoseRereadFailsNeverSaysNothingWasChanged() = runTest {
+        withGoal()
+        viewModel.load("m1")
+        server.detailsFail = IllegalStateException("offline")
+
+        viewModel.onEditEvent("g1", request)
+
+        // The save went through: the popup says so, not "Nothing was changed", and the sheet may close.
+        assertEquals(1, server.editsSent.size)
+        assertEquals(getString(Res.string.edit_saved_not_refreshed_body), idle.editFailure)
+        assertTrue(idle.editSavedNotRefreshed)
+        assertNull(idle.transientError)
+        assertFalse(idle.isUpdatingMatch)
+
+        viewModel.clearTransientError()
+        assertNull(idle.editFailure)
+        assertFalse(idle.editSavedNotRefreshed)
+    }
+
+    @Test
+    fun aSavedEditWhoseAnswerWasLostReadsTheGameAgain() = runTest {
+        withGoal()
+        viewModel.load("m1")
+        server.details = server.details.copy(events = server.details.events.map { if (it.id == "g1") it.copy(minute = 8) else it })
+        server.editRefusal = IllegalStateException("connection reset")
+
+        viewModel.onEditEvent("g1", request)
+
+        assertEquals(8, idle.details.events.first { it.id == "g1" }.minute)
+        assertEquals(getString(Res.string.edit_save_failed_body), idle.editFailure)
+    }
+
+    @Test
+    fun anEditIsNotSentUnlessTheGameIsFinished() = runTest {
+        withGoal()
+        server.details = server.details.copy(match = server.details.match.copy(status = MatchStatus.SCHEDULED))
+        viewModel.load("m1", forceReload = true)
+
+        viewModel.onEditEvent("g1", request)
+
+        assertEquals(0, server.editsSent.size)
         assertFalse(idle.isUpdatingMatch)
     }
 

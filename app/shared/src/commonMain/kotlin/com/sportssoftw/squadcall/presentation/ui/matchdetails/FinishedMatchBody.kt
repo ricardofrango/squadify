@@ -147,11 +147,17 @@ internal fun FinishedMatchBody(
     var moveSaved by remember { mutableStateOf(false) }
     // The goal or card whose edit sheet is open, and whether it sent a save: it closes once the save is back with nothing
     // refused or failed; a refusal shows under its minute, a failure is the popup.
-    var editing by remember { mutableStateOf<MatchEvent?>(null) }
-    var editSaved by remember { mutableStateOf(false) }
+    // Saveable (the record's id): a rotation keeps the sheet open, and its draft with it.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var editSaved by rememberSaveable { mutableStateOf(false) }
     state.transientError?.takeUnless { moving != null && moveSaved }?.let {
+        MessageDialog(title = stringResource(Res.string.title_action_failed), body = it, onDismiss = onClearError)
+    }
+    // A goal or card edit that failed for another reason (or was saved but couldn't be refreshed), or was refused with no
+    // sheet open to show why: "Couldn't save" popup.
+    (state.editFailure ?: state.editRefusal.takeIf { editing == null })?.let {
         MessageDialog(
-            title = stringResource(if (editing != null) Res.string.edit_save_failed_title else Res.string.title_action_failed),
+            title = stringResource(if (state.editSavedNotRefreshed) Res.string.title_action_failed else Res.string.edit_save_failed_title),
             body = it,
             onDismiss = onClearError
         )
@@ -484,8 +490,8 @@ private fun EventsTab(
     onMoveSavedChange: (Boolean) -> Unit,
     onClearError: () -> Unit,
     onEditEvent: ((eventId: String, request: EditMatchEventRequest) -> Unit)?,
-    editing: MatchEvent?,
-    onEditingChange: (MatchEvent?) -> Unit,
+    editing: String?,
+    onEditingChange: (String?) -> Unit,
     editSaved: Boolean,
     onEditSavedChange: (Boolean) -> Unit
 ) {
@@ -531,7 +537,7 @@ private fun EventsTab(
                 val editsEvent = canEdit && event is DisplayEvent.Simple && editEventKind(event.event) != null
                 val onClick = when {
                     canMove && event is DisplayEvent.Substitution -> { { onMovingChange(SubstitutionPair(event.out, event.into)); onMoveSavedChange(false) } }
-                    editsEvent -> { { onEditingChange(event.event); onEditSavedChange(false) } }
+                    editsEvent -> { { onEditingChange(event.event.id); onEditSavedChange(false) } }
                     else -> null
                 }
                 val label = when {
@@ -575,13 +581,15 @@ private fun EventsTab(
         }
     }
 
-    editing?.let { target ->
+    editing?.let { targetId ->
         // The record as the details have it now: after a save they're read again.
-        val event = remember(details.events, target) { details.events.firstOrNull { it.id == target.id } }
+        val event = remember(details.events, targetId) { details.events.firstOrNull { it.id == targetId } }
         LaunchedEffect(event == null) { if (event == null) onEditingChange(null) }
-        LaunchedEffect(state.isUpdatingMatch, state.transientError, state.editRefusal) {
+        LaunchedEffect(state.isUpdatingMatch, state.transientError, state.editRefusal, state.editFailure) {
             if (editSaved && !state.isUpdatingMatch) {
-                if (state.transientError == null && state.editRefusal == null) onEditingChange(null) else onEditSavedChange(false)
+                // Saved but not refreshed: the edit went through, so the sheet closes.
+                val failed = state.transientError != null || state.editRefusal != null || (state.editFailure != null && !state.editSavedNotRefreshed)
+                if (!failed) onEditingChange(null) else onEditSavedChange(false)
             }
         }
         if (event != null && onEditEvent != null) {
