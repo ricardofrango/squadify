@@ -84,7 +84,6 @@ import kotlin.time.Duration
 interface LiveMatchActions {
     /** How far the device's clock is from the server's; the running clock counts with it. */
     val clockOffset: StateFlow<Duration>
-    fun clearFlash()
     /** Dismisses the error popup: the server's refusal is gone once the user has read it. */
     fun clearError()
     fun onDeleteEvent(eventId: String)
@@ -418,13 +417,9 @@ class LiveMatchViewModel(
     }
 
     /** The match as the server has it now, applied onto the latest state. */
-    private suspend fun withFetchedDetails(flash: LiveFlash? = null): (LiveMatchUiState.Idle) -> LiveMatchUiState.Idle {
+    private suspend fun withFetchedDetails(): (LiveMatchUiState.Idle) -> LiveMatchUiState.Idle {
         val details = fetchDetails()
-        return { it.copy(details = details, flash = flash ?: it.flash) }
-    }
-
-    override fun clearFlash() {
-        _state.update { if (it is LiveMatchUiState.Idle) it.copy(flash = null) else it }
+        return { it.copy(details = details) }
     }
 
     /**
@@ -452,7 +447,7 @@ class LiveMatchViewModel(
      */
     override fun onSetMinute(minute: Int) = runSubmitting { _ ->
         setMatchMinuteUseCase(matchId, minute)
-        withFetchedDetails(flash = LiveFlash.ClockSet(minute))
+        withFetchedDetails()
     }
 
     /** Our score box (unattributed) or the opponent's -- see LiveMatchScreen's score row. */
@@ -472,7 +467,7 @@ class LiveMatchViewModel(
     override fun onSubstitute(outPlayerId: String, inPlayerId: String, minute: Int) = runSubmitting { _ ->
         val outEvent = addMatchEventUseCase(matchId, CreateMatchEventRequest(EventType.SUBSTITUTION_OUT, minute, playerId = outPlayerId))
         val inEvent = addMatchEventUseCase(matchId, CreateMatchEventRequest(EventType.SUBSTITUTION_IN, minute, playerId = inPlayerId))
-        ({ it.copy(events = it.events.with(outEvent, inEvent), flash = LiveFlash.Substitution(minute, inPlayerId, outPlayerId)) })
+        ({ it.copy(events = it.events.with(outEvent, inEvent)) })
     }
 
     // Refetched: the details say who manages the game now, for this phone.

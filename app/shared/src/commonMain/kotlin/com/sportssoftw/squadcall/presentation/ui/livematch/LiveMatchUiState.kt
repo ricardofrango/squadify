@@ -6,12 +6,6 @@ import com.sportssoftw.squadcall.model.MatchScore
 
 enum class LiveMatchTab { PITCH, SQUAD, EVENTS }
 
-/** A one-line confirmation shown above the squad for a few seconds (design 36b/36c). */
-sealed class LiveFlash {
-    data class Substitution(val minute: Int, val inPlayerId: String, val outPlayerId: String) : LiveFlash()
-    data class ClockSet(val minute: Int) : LiveFlash()
-}
-
 /**
  * One [Idle] state covers every phase of the match (pre-kickoff, live, half-time, full-time) --
  * the screen branches on `details.match.status` to decide which layout to render, the same way
@@ -32,7 +26,6 @@ sealed class LiveMatchUiState {
         // control so a slow connection can't be double-tapped.
         val isSubmitting: Boolean = false,
         val error: String? = null,
-        val flash: LiveFlash? = null,
         // The live socket is down and being reopened: what's shown may be behind.
         val reconnecting: Boolean = false
     ) : LiveMatchUiState()

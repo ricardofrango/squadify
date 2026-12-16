@@ -341,14 +341,6 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
             }
         }
     }
-    // The confirmation line under the share (a substitution, a clock correction) fades after a while.
-    LaunchedEffect(state.flash) {
-        if (state.flash != null) {
-            delay(5_000)
-            actions.clearFlash()
-        }
-    }
-
     // A clock correction is server-persisted (onSetMinute) -- once applied, this recomputes straight
     // from the corrected details.match like any other change.
     // Counted on the server's clock (see LiveMatchViewModel.clockOffset), since every match timestamp is the server's.
@@ -363,6 +355,7 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
     // Minutes are recomputed every whole minute (and on any event or clock change), not every tick.
     val minutes = remember(details, state.events, liveMinute) { squadMinutes(details, state.events, liveMinute) }
     val squad = remember(details, state.events, minutes) { deriveSquad(details, state.events, minutes) }
+    val teamStats = remember(state.events) { teamSummary(state.events) }
     val displayEvents = remember(state.events) { buildDisplayEvents(state.events) }
     val playersById = remember(details) { details.callUps.associate { it.callUp.playerId to it.player } }
 
@@ -389,16 +382,6 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
         else -> halfLabel
     }
     val firstHalfEnd = details.match.firstHalfEndMinute ?: halfLength
-    val flashText = when (val f = state.flash) {
-        is LiveFlash.Substitution -> stringResource(
-            Res.string.lm_sub_done,
-            mins(f.minute),
-            playersById[f.inPlayerId]?.let { "${it.firstName} ${it.lastName}" } ?: "-",
-            playersById[f.outPlayerId]?.let { "${it.firstName} ${it.lastName}" } ?: "-"
-        )
-        is LiveFlash.ClockSet -> stringResource(Res.string.lm_clock_set, f.minute)
-        null -> null
-    }
 
     val scoreEnabled = canManage && status == MatchStatus.LIVE && !isPaused && !state.isSubmitting
     // The scoreboard (design "Squadcall Pitch View"): home first, as football reads it, our club first
@@ -491,10 +474,10 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
             LiveMatchTab.SQUAD -> SquadMinutesTab(
                 squad = squad,
                 minutes = minutes,
+                summary = teamStats,
+                // Slot 0 of the pitch is the goalkeeper: the "GK · N conceded" tag follows whoever stands there.
+                goalkeeperId = currentSlotIds[0],
                 isPaused = isPaused,
-                isHalfTime = status == MatchStatus.HALF_TIME,
-                firstHalfLabel = firstHalfLabel(halfLength, firstHalfEnd),
-                flash = flashText,
                 canManage = canManage,
                 sideBySide = sideBySide
             ) { row, onPitch ->
@@ -1342,7 +1325,6 @@ private fun summaryGoals(details: MatchDetails, events: List<MatchEvent>): Pair<
 /** Does nothing: the previews' stand-in for [LiveMatchViewModel]. */
 private object PreviewLiveMatchActions : LiveMatchActions {
     override val clockOffset: StateFlow<Duration> = MutableStateFlow(Duration.ZERO)
-    override fun clearFlash() {}
     override fun clearError() {}
     override fun onDeleteEvent(eventId: String) {}
     override fun onDeleteSubstitution(outEventId: String, inEventId: String) {}
