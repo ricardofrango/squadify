@@ -34,6 +34,7 @@ fun Route.gameRoutes(tokens: JwtTokens) {
     val deleteMatchEventUseCase by inject<DeleteMatchEventUseCase>()
     val saveMatchRecordUseCase by inject<SaveMatchRecordUseCase>()
     val moveSubstitutionUseCase by inject<MoveSubstitutionUseCase>()
+    val editMatchEventUseCase by inject<EditMatchEventUseCase>()
     val getMatchEventsUseCase by inject<GetMatchEventsUseCase>()
     val getMatchScoreUseCase by inject<GetMatchScoreUseCase>()
     val getLiveMatchUpdatesUseCase by inject<GetLiveMatchUpdatesUseCase>()
@@ -264,6 +265,15 @@ fun Route.gameRoutes(tokens: JwtTokens) {
                         } else {
                             call.respond(HttpStatusCode.Created, event)
                         }
+                    }
+
+                    // During the game or after it: edit a goal or card in place (minute, half, scorer, assist, goalkeeper, colour).
+                    patch("/{eventId}") {
+                        val currentUserId = call.userId ?: return@patch call.respond(HttpStatusCode.Unauthorized)
+                        val matchId = call.parameters["matchId"] ?: return@patch call.respond(HttpStatusCode.BadRequest)
+                        val eventId = call.parameters["eventId"] ?: return@patch call.respond(HttpStatusCode.BadRequest)
+                        val request = call.receive<EditMatchEventRequest>()
+                        call.respond(editMatchEventUseCase(currentUserId, matchId, eventId, request))
                     }
 
                     delete("/{eventId}") {

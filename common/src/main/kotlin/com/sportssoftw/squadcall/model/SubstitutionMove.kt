@@ -45,7 +45,14 @@ enum class SubstitutionClashKind {
     OUT_PLAYER_NOT_ON_PITCH,
     IN_PLAYER_ALREADY_ON_PITCH,
     IN_PLAYER_SENT_OFF,
-    EVENT_PLAYER_NOT_ON_PITCH
+    EVENT_PLAYER_NOT_ON_PITCH,
+
+    // Editing a goal or a card (EventEdit.kt): a record that can't be edited that way, a scorer who is also
+    // the assist-giver, an assist on a goal without a scorer, a player who wasn't called up.
+    EVENT_NOT_EDITABLE,
+    ASSIST_IS_SCORER,
+    ASSIST_WITHOUT_SCORER,
+    PLAYER_NOT_CALLED_UP
 }
 
 /**
@@ -72,7 +79,7 @@ sealed interface SubstitutionMoveCheck {
 data class MoveSubstitutionRequest(val outEventId: String, val inEventId: String, val minute: Int, val period: Int)
 
 /** Player events that need their player on the pitch. Cards, corners and the goalkeeper never clash. */
-private val playerEventTypes = setOf(
+internal val playerEventTypes = setOf(
     EventType.GOAL, EventType.OWN_GOAL, EventType.ASSIST, EventType.SHOT, EventType.SHOT_ON_GOAL, EventType.FOUL
 )
 
@@ -112,7 +119,7 @@ fun checkSubstitutionMove(
 }
 
 /** Refuses with the earliest clash [after] has that [before] didn't: a clash that was already there is never the change's fault. */
-private fun firstNewClash(
+internal fun firstNewClash(
     match: Match,
     callUps: List<MatchCallUp>,
     before: List<MatchEvent>,
@@ -157,25 +164,35 @@ fun substitutionMoveOptions(
     }
 }
 
-private fun refusedWith(kind: SubstitutionClashKind) =
+internal fun refusedWith(kind: SubstitutionClashKind) =
     SubstitutionMoveCheck.Refused(SubstitutionClash(kind))
 
-private class FoundClash(val clash: SubstitutionClash, val half: Int, val minute: Int, val createdAt: kotlin.time.Instant) {
+internal class FoundClash(val clash: SubstitutionClash, val half: Int, val minute: Int, val createdAt: kotlin.time.Instant) {
     val key = Triple(clash.kind, clash.playerId, clash.eventId)
 }
 
-private class Spell(val start: Int, var end: Int?)
+internal class Spell(val start: Int, var end: Int?)
 
 // One comparable number per (half, minute). Starters' first spell starts before (1, 0).
-private fun position(half: Int, minute: Int) = half * 1_000_000 + minute
+internal fun position(half: Int, minute: Int) = half * 1_000_000 + minute
+
+/** What the replay of a game learns: its clashes (earliest first), each player's spells on the pitch, and where each was sent off. */
+internal class Replay(val clashes: List<FoundClash>, val spells: Map<String, List<Spell>>, val sentOff: Map<String, MatchEvent>, val sentOffAt: Map<String, Int>)
 
 /** The clashes in [events], earliest first (half, minute, createdAt). */
-private fun findClashes(
+internal fun findClashes(
     match: Match,
     callUps: List<MatchCallUp>,
     events: List<MatchEvent>,
     liveMinute: Int?
-): List<FoundClash> {
+): List<FoundClash> = replay(match, callUps, events, liveMinute).clashes
+
+internal fun replay(
+    match: Match,
+    callUps: List<MatchCallUp>,
+    events: List<MatchEvent>,
+    liveMinute: Int?
+): Replay {
     val singleHalf = matchHalves(match, liveMinute).size == 1
     fun halfOf(event: MatchEvent): Int = if (singleHalf) 1 else eventHalf(event, match.secondHalfStartedAt)
 
@@ -183,6 +200,7 @@ private fun findClashes(
     val spells = HashMap<String, MutableList<Spell>>()
     callUps.filter { it.isStarting }.forEach { spells[it.playerId] = mutableListOf(Spell(position(1, 0) - 1, null)) }
     val sentOff = HashMap<String, MatchEvent>()
+    val sentOffAt = HashMap<String, Int>()
     val found = mutableListOf<FoundClash>()
 
     fun onPitch(player: String) = spells[player]?.lastOrNull()?.end == null && spells[player]?.isNotEmpty() == true
@@ -214,6 +232,7 @@ private fun findClashes(
                 else -> { // RED_CARD
                     if (onPitch(player)) spells.getValue(player).last().end = now
                     sentOff[player] = event
+                    if (player !in sentOffAt) sentOffAt[player] = now
                 }
             }
         }
@@ -235,5 +254,5 @@ private fun findClashes(
         }
     }
 
-    return found.sortedWith(compareBy<FoundClash>({ it.half }, { it.minute }, { it.createdAt }))
+    return Replay(found.sortedWith(compareBy<FoundClash>({ it.half }, { it.minute }, { it.createdAt })), spells, sentOff, sentOffAt)
 }

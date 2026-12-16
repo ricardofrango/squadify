@@ -111,6 +111,11 @@ internal fun substitutionClashCopy(clash: SubstitutionClash, nameOf: (String) ->
                 else -> Res.string.sub_clash_event
             }
         )
+        // The edit-a-goal-or-card kinds (EventEdit.kt) never come from a substitution's move; the edit sheet words them.
+        SubstitutionClashKind.EVENT_NOT_EDITABLE,
+        SubstitutionClashKind.ASSIST_IS_SCORER,
+        SubstitutionClashKind.ASSIST_WITHOUT_SCORER,
+        SubstitutionClashKind.PLAYER_NOT_CALLED_UP -> SubstitutionClashCopy(Res.string.sub_clash_not_a_sub, emptyList())
     }
 }
 

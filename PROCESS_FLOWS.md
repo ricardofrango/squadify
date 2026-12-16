@@ -2084,6 +2084,48 @@ graph TD
 
 - **Tests:** `MoveSubstitutionUseCaseTest` (clubs), `SubstitutionMoveTest` (the rule), `CoachSubstitutionMoveTest` (coach).
 
+### 8.1e Edit a Goal or Card (`EditMatchEventUseCase`) — during the game and after it
+
+`PATCH /v1/matches/{matchId}/events/{eventId}`. Edits a logged goal, own goal or card in place (minute, half, scorer, assist-giver, the opponent goal's goalkeeper, a card's player and colour), refusing an edit that would make the game impossible. The goal's linked assist follows it. See `TECHNICAL_DECISIONS.md` §100.
+
+```mermaid
+graph TD
+    A["Start: userId, matchId, eventId, EditMatchEventRequest"] --> B[Fetch Match by id]
+    B -- not found --> N1(["Throw NotFoundException"])
+    B -- found --> C["AccessPolicy.requireManageLiveMatch (match scope)"]
+    C -- denied --> F(["Throw ForbiddenException"])
+    C -- allowed --> S{match.status}
+    S -- "SCHEDULED / CANCELLED" --> VS(["Throw ValidationException: only during the game or after it"])
+    S -- "FINISHED and enteredAfterGame" --> VS
+    S -- "LIVE / HALF_TIME" --> LM{"requireLiveManager?"}
+    LM -- "No" --> F2(["Throw ConflictException (409)"])
+    LM -- Yes --> LV["liveMinute = elapsed clock / 60 while LIVE; none at HALF_TIME"]
+    S -- "FINISHED (followed live)" --> LV2["liveMinute = none"]
+    LV --> LD
+    LV2 --> LD["Load call-ups and events"]
+    LD --> EX{"eventId among the match's events?"}
+    EX -- No --> N2(["Throw NotFoundException"])
+    EX -- Yes --> CK["checkEventEdit(match, callUps, events, eventId, request, liveMinute)"]
+    CK --> CK1{"Goal / own goal / yellow / red, and a type change only yellow to red or back?"}
+    CK1 -- No --> RF
+    CK1 -- Yes --> CK2{"period a half of the match? minute inside that half (not past the live clock)?"}
+    CK2 -- No --> RF
+    CK2 -- Yes --> CK3{"Assist-giver is the scorer, or an assist without a scorer? A changed scorer, assist-giver, goalkeeper or card player not called up?"}
+    CK3 -- Yes --> RF
+    CK3 -- No --> CK4["eventsAfterEdit: replay the game before and after (the assist follows, is changed, created or removed). Clashes: scorer / assist-giver not on the pitch at the new minute; a red card's player with later events. A yellow, and any card for a bench player, never clash"]
+    CK4 --> CK5{"A clash only in the after list?"}
+    CK5 -- Yes --> RF(["Throw SubstitutionClashException (SUB_001, 400) with substitutionClash"])
+    CK5 -- No --> UP["Write only the difference: updateEvent for the edited goal / card and a changed or moved assist, addEvent for a new assist, deleteEvent for a removed one; createdAt kept; nothing else touched"]
+    UP --> ST{"FINISHED and fullTimeMinute set?"}
+    ST -- No --> PB
+    ST -- Yes --> RS["MatchPlayerStatsCalculator: replace the stats lines; each player keeps started and rating"]
+    RS --> PB["Publish LiveMatchUpdate(event, score) for each changed or created record, LiveMatchUpdate(deletedEventId) for a removed assist; ClubMatchesUpdate(score)"]
+    PB --> TX["Transaction commits (the check and the save are one transaction)"]
+    TX --> Z(["Return MatchEventsState (events, score; the score is unchanged)"])
+```
+
+- **Tests:** `EditMatchEventUseCaseTest` (clubs), `EventEditTest` (the rule and the picker), `CoachEditMatchEventTest` (coach).
+
 ### 8.2 Update Match Status (`UpdateMatchStatusUseCase`)
 
 ```mermaid
