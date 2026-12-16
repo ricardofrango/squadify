@@ -1980,12 +1980,17 @@ graph TD
     LV -- Yes --> D[Fetch Event by id]
     D -- not found --> N2(["Throw NotFoundException"])
     D -- event.matchId != matchId --> V(["Throw ValidationException"])
-    D -- ok --> E["Delete any ASSIST linked to it (relatedEventId == eventId), then the event itself"]
+    D -- ok --> R["Removal set: the event, its linked ASSISTs (relatedEventId == eventId), and its pair partner when it is a substitution record in a pair (substitutionPairs)"]
+    R --> K{"checkEventsRemoval: a NEW clash once they are gone? (live minute only while LIVE)"}
+    K -- yes --> KR(["Throw SubstitutionClashException SUB_001 (400) — nothing deleted, nothing published"])
+    K -- no --> E["Delete the linked assists and the partner, then the event itself"]
     E --> G[Recalculate score]
-    G --> H["Publish LiveMatchUpdate(score, deletedEventId) via LiveMatchBus"]
+    G --> H["Publish LiveMatchUpdate(score, deletedEventId) via LiveMatchBus, one per removed record"]
     H --> H2["Publish ClubMatchesUpdate(score) via ClubMatchesBus for match.clubId (§8.5)"]
     H2 --> Z(["Return success"])
 ```
+
+One call removes a whole substitution (TECHNICAL_DECISIONS §97): either record's id removes both, or the removal is refused when a later substitution, goal or assist needs it (A→B, B→C, D→B, then removing B→C). A build from before this sends a second DELETE that answers 404.
 
 Events can only be added (§8.1) or removed (here) one at a time while the match is `LIVE` or `HALF_TIME`. Before kickoff there is nothing to log. After the game, its goals and cards are corrected all at once through the match record (§8.1c), which rebuilds the stored player stats in the same transaction.
 
