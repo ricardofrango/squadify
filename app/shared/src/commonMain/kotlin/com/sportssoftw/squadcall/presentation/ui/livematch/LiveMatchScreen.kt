@@ -69,6 +69,7 @@ import com.sportssoftw.squadcall.model.pitchSpot
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.sportssoftw.squadcall.presentation.ui.components.ClubLogo
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
+import com.sportssoftw.squadcall.presentation.ui.components.SecondaryButton
 import com.sportssoftw.squadcall.presentation.ui.components.MessageDialog
 import squadcall.app.shared.generated.resources.title_action_failed
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
@@ -804,15 +805,19 @@ private fun PlayerActionSheet(
 
                 is ActionSheet.PickAssist -> {
                     SheetPlayerHeader(pitch.players[sheet.scorerId], stringResource(Res.string.title_pick_assist, sheet.scorerName), null, Modifier.padding(bottom = 8.dp))
-                    // The assist is optional: "No assist" first, then the scorer's teammates on the pitch.
-                    SheetAction(stringResource(Res.string.action_no_assist), enabled = enabled) {
-                        actions.onLogPlayerGoal(sheet.scorerId, assistPlayerId = null, minute = sheet.minute); onDismiss()
-                    }
+                    // The assist is optional: the scorer's teammates on the pitch, then a "No assist" button at the bottom.
                     squad.onPitch.filter { it.player.id != sheet.scorerId }.forEach { row ->
                         SheetAction(pickLabel(row.player), enabled = enabled, player = row.player) {
                             actions.onLogPlayerGoal(sheet.scorerId, assistPlayerId = row.player.id, minute = sheet.minute); onDismiss()
                         }
                     }
+                    SecondaryButton(
+                        text = stringResource(Res.string.action_no_assist),
+                        onClick = { actions.onLogPlayerGoal(sheet.scorerId, assistPlayerId = null, minute = sheet.minute); onDismiss() },
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                        enabled = enabled,
+                        color = Color.White
+                    )
                 }
 
                 is ActionSheet.PickGoingOff -> SubstitutionPicker(sheet.incoming, takingOff = false, candidates = squad.onPitch, minutes = minutes, enabled = enabled) { outgoing ->
