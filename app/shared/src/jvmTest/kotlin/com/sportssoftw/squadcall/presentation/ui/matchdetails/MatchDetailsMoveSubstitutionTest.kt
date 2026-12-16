@@ -10,6 +10,7 @@ import com.sportssoftw.squadcall.domain.usecase.ViewMatchDetailsUseCase
 import com.sportssoftw.squadcall.model.ClubMatchesUpdate
 import com.sportssoftw.squadcall.model.CreateMatchEventRequest
 import com.sportssoftw.squadcall.model.CreateMatchRequest
+import com.sportssoftw.squadcall.model.EditMatchEventRequest
 import com.sportssoftw.squadcall.model.EventType
 import com.sportssoftw.squadcall.model.LiveMatchUpdate
 import com.sportssoftw.squadcall.model.Match
@@ -73,6 +74,8 @@ class MatchDetailsMoveSubstitutionTest {
             })
             return MatchEventsState(details.events, details.score)
         }
+
+        override suspend fun editEvent(matchId: String, eventId: String, request: EditMatchEventRequest): MatchEventsState = error("unused")
 
         override suspend fun createMatch(request: CreateMatchRequest): Match = error("unused")
         override suspend fun getMatchesPage(clubId: String, status: MatchListStatus, seasonId: String?, ageGroupId: String?, teamId: String?, offset: Int, limit: Int): MatchesPage = error("unused")

@@ -154,6 +154,7 @@ class LiveMatchSyncTest {
             }
             return MatchEventsState(events, score)
         }
+        override suspend fun editEvent(matchId: String, eventId: String, request: com.sportssoftw.squadcall.model.EditMatchEventRequest): MatchEventsState = error("unused")
         // Set: the next delete is refused with it, as the server refuses a removal that later substitutions need.
         var deleteRefusal: Exception? = null
         val deletesSent = mutableListOf<String>()

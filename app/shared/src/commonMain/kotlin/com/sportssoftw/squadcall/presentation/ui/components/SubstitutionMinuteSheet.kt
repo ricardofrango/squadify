@@ -111,11 +111,11 @@ internal fun substitutionClashCopy(clash: SubstitutionClash, nameOf: (String) ->
                 else -> Res.string.sub_clash_event
             }
         )
-        // The edit-a-goal-or-card kinds (EventEdit.kt) never come from a substitution's move; the edit sheet words them.
+        // The edit-a-goal-or-card kinds (EventEdit.kt) are worded by editClashCopy; none comes from a substitution's move.
         SubstitutionClashKind.EVENT_NOT_EDITABLE,
         SubstitutionClashKind.ASSIST_IS_SCORER,
         SubstitutionClashKind.ASSIST_WITHOUT_SCORER,
-        SubstitutionClashKind.PLAYER_NOT_CALLED_UP -> SubstitutionClashCopy(Res.string.sub_clash_not_a_sub, emptyList())
+        SubstitutionClashKind.PLAYER_NOT_CALLED_UP -> editClashCopy(clash, null, emptyList(), nameOf)
     }
 }
 
@@ -288,5 +288,5 @@ internal fun SubstitutionMinuteSheet(
 }
 
 // The reason's colour on the dark console and on the light sheet (the design canvas).
-private val ErrorOnDark = Color(0xFFFF8A80)
-private val ErrorOnLight = Color(0xFFC62828)
+internal val ErrorOnDark = Color(0xFFFF8A80)
+internal val ErrorOnLight = Color(0xFFC62828)
