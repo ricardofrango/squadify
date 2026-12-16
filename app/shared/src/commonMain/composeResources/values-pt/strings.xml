@@ -1041,6 +1041,7 @@
     <string name="msg_email_changed">Email alterado. A partir de agora, entre com ele.</string>
     <string name="msg_password_change_wrong_password">Não foi possível alterar a senha: a senha atual está incorreta.</string>
     <string name="title_signed_out">Sessão terminada</string>
+    <string name="title_action_failed">Não foi possível</string>
     <string name="msg_signed_out_wrong_passwords">Introduziu uma senha errada 3 vezes, por isso terminámos a sua sessão por segurança. Entre novamente para continuar.</string>
     <string name="btn_ok">OK</string>
     <!-- Opponents list (design 38) -->

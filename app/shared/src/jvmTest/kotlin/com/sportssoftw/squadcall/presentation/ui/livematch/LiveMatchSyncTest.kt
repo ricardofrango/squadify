@@ -570,4 +570,25 @@ class LiveMatchSyncTest {
         val error = assertNotNull(idle.error)
         assertTrue(error.startsWith(prefix) && error.length > prefix.length && "20'" in error, error)
     }
+
+    @Test
+    fun dismissingTheErrorClearsItAndANewActionDoesNotBringItBack() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        viewModel.load("m1")
+        server.deleteRefusal = com.sportssoftw.squadcall.data.remote.ApiException(
+            400, "SUB_001", "refused",
+            substitutionClash = com.sportssoftw.squadcall.model.SubstitutionClash(
+                com.sportssoftw.squadcall.model.SubstitutionClashKind.IN_PLAYER_ALREADY_ON_PITCH, "p8", minute = 20, period = 1
+            )
+        )
+        viewModel.onDeleteEvent("g5")
+        assertNotNull(idle.error)
+
+        viewModel.clearError()
+        assertNull(idle.error)
+
+        server.deleteRefusal = null
+        viewModel.onDeleteEvent("g5")
+        assertNull(idle.error)
+    }
 }

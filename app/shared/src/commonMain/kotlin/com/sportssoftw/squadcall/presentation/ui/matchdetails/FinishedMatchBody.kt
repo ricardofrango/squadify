@@ -60,6 +60,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.RatingPill
 import com.sportssoftw.squadcall.presentation.ui.components.DetailBottomBar
 import com.sportssoftw.squadcall.presentation.ui.components.DetailRail
 import com.sportssoftw.squadcall.presentation.ui.components.DetailTab
+import com.sportssoftw.squadcall.presentation.ui.components.MessageDialog
 import com.sportssoftw.squadcall.presentation.ui.livematch.DisplayEvent
 import com.sportssoftw.squadcall.presentation.ui.livematch.PitchPanel
 import com.sportssoftw.squadcall.presentation.ui.livematch.PitchTokenInfo
@@ -118,13 +119,22 @@ internal fun FinishedMatchBody(
     onOpenReport: (edit: Boolean) -> Unit,
     // A substitution's minute changed from the Events tab (MatchDetailsViewModel.onMoveSubstitution); null: not offered.
     onMoveSubstitution: ((outEventId: String, inEventId: String, minute: Int, period: Int) -> Unit)? = null,
+    // Dismisses the error popup (MatchDetailsViewModel.clearTransientError).
+    onClearError: () -> Unit = {},
     onOpenPlayer: (playerId: String) -> Unit
 ) {
     val details = state.details
+    // The substitution whose minute is being changed, and whether its sheet saved yet: the sheet shows
+    // a refusal itself, so the popup is only for an error the sheet isn't showing.
+    var moving by remember { mutableStateOf<SubstitutionPair?>(null) }
+    var moveSaved by remember { mutableStateOf(false) }
+    state.transientError?.takeUnless { moving != null && moveSaved }?.let {
+        MessageDialog(title = stringResource(Res.string.title_action_failed), body = it, onDismiss = onClearError)
+    }
     when (tab.takeIf { it in finishedTabs(details.canSeeMatchRecord, !details.match.enteredAfterGame) } ?: FinishedTab.GENERAL) {
         FinishedTab.GENERAL -> GeneralTab(state, modifier, onOpenReport)
         FinishedTab.STATS -> StatsTab(state, modifier, onOpenPlayer)
-        FinishedTab.EVENTS -> EventsTab(state, modifier, onMoveSubstitution)
+        FinishedTab.EVENTS -> EventsTab(state, modifier, onMoveSubstitution, moving, { moving = it }, moveSaved, { moveSaved = it }, onClearError)
         FinishedTab.TIMELINE -> TimelineTab(details, modifier)
     }
 }
@@ -136,7 +146,6 @@ internal fun FinishedMatchBody(
 private fun GeneralTab(state: MatchDetailsUiState.Idle, modifier: Modifier, onOpenReport: (edit: Boolean) -> Unit) {
     val details = state.details
     LazyColumn(modifier, contentPadding = ScreenPadding.Values, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        state.transientError?.let { item { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) } }
         item { ResultCard(details) }
         item { SectionHeader(stringResource(Res.string.label_details_section)) }
         item { DetailsCard(details, onSetType = null) }
@@ -441,14 +450,17 @@ private fun Modifier.bottomHairline() = drawBehind {
 private fun EventsTab(
     state: MatchDetailsUiState.Idle,
     modifier: Modifier,
-    onMoveSubstitution: ((outEventId: String, inEventId: String, minute: Int, period: Int) -> Unit)?
+    onMoveSubstitution: ((outEventId: String, inEventId: String, minute: Int, period: Int) -> Unit)?,
+    moving: SubstitutionPair?,
+    onMovingChange: (SubstitutionPair?) -> Unit,
+    moveSaved: Boolean,
+    onMoveSavedChange: (Boolean) -> Unit,
+    onClearError: () -> Unit
 ) {
     val details = state.details
     // Whoever may manage the game can change a substitution's minute after it, unless it wasn't followed live.
     val canMove = onMoveSubstitution != null && details.canManageLiveMatch && !details.match.enteredAfterGame &&
         details.match.status == MatchStatus.FINISHED
-    var moving by remember { mutableStateOf<SubstitutionPair?>(null) }
-    var moveSaved by remember { mutableStateOf(false) }
     // Anyone but the staff only gets the goals: no filters to pick, and the empty case says so.
     val filtering = details.canSeeMatchRecord
     var filter by rememberSaveable { mutableStateOf(EventFilter.ALL) }
@@ -486,7 +498,7 @@ private fun EventsTab(
                     }
                 }
                 val onClick = if (canMove && event is DisplayEvent.Substitution) {
-                    { moving = SubstitutionPair(event.out, event.into); moveSaved = false }
+                    { onMovingChange(SubstitutionPair(event.out, event.into)); onMoveSavedChange(false) }
                 } else null
                 item(key = event.key) { RecordEventRow(event, details, onClick, onClickLabel = onClick?.let { stringResource(Res.string.sub_move_title) }) }
             }
@@ -496,10 +508,10 @@ private fun EventsTab(
     moving?.let { sub ->
         // The pair as the details have it now: after a save they're read again.
         val pair = remember(details.events, sub) { substitutionPairs(details.events).firstOrNull { it.out.id == sub.out.id && it.into.id == sub.into.id } }
-        LaunchedEffect(pair == null) { if (pair == null) moving = null }
+        LaunchedEffect(pair == null) { if (pair == null) onMovingChange(null) }
         // Closes once the save is back without an error; a refusal keeps it open with the reason.
         LaunchedEffect(state.isUpdatingMatch, state.transientError, details) {
-            if (moveSaved && !state.isUpdatingMatch && state.transientError == null) moving = null
+            if (moveSaved && !state.isUpdatingMatch && state.transientError == null) onMovingChange(null)
         }
         if (pair != null && onMoveSubstitution != null) {
             val players = remember(details) { details.callUps.associate { it.player.id to it.player } }
@@ -514,10 +526,10 @@ private fun EventsTab(
                 liveMinute = null,
                 saving = state.isUpdatingMatch,
                 onSave = { minute, period ->
-                    moveSaved = true
+                    onMoveSavedChange(true)
                     onMoveSubstitution(pair.out.id, pair.into.id, minute, period)
                 },
-                onDismiss = { moving = null },
+                onDismiss = { onMovingChange(null); if (moveSaved) onClearError() },
                 nameOf = { nameOf(it) },
                 error = state.transientError.takeIf { moveSaved }
             )

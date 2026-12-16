@@ -65,6 +65,8 @@ import com.sportssoftw.squadcall.model.pitchSpot
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.sportssoftw.squadcall.presentation.ui.components.ClubLogo
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
+import com.sportssoftw.squadcall.presentation.ui.components.MessageDialog
+import squadcall.app.shared.generated.resources.title_action_failed
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
@@ -546,10 +548,6 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
             }
         }
         Column(modifier) {
-            state.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(8.dp))
-            }
             if (canTakeOver) {
                 TakeOverRow(details.liveManagerName, enabled = !state.isSubmitting, stacked = stacked) { showTakeOverConfirm = true }
             }
@@ -652,6 +650,10 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
             onDismiss = { deletingEvent = null }
         )
     }
+    // A server error is a popup the user dismisses. Not for the one the minute sheet shows inline.
+    state.error?.takeUnless { movingSub != null && moveSaved }?.let {
+        MessageDialog(title = stringResource(Res.string.title_action_failed), body = it, onDismiss = actions::clearError)
+    }
     movingSub?.let { sub ->
         // The pair as it is now (another phone may have changed it); gone: nothing left to move.
         val pair = remember(state.events, sub) { substitutionPairs(state.events).firstOrNull { it.out.id == sub.out.id && it.into.id == sub.into.id } }
@@ -674,7 +676,7 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
                     moveSaved = true
                     actions.onMoveSubstitution(pair.out.id, pair.into.id, minute, period)
                 },
-                onDismiss = { movingSub = null },
+                onDismiss = { movingSub = null; if (moveSaved) actions.clearError() },
                 nameOf = { nameOf(it) },
                 error = state.error.takeIf { moveSaved }
             )
@@ -1283,6 +1285,7 @@ private fun summaryGoals(details: MatchDetails, events: List<MatchEvent>): Pair<
 private object PreviewLiveMatchActions : LiveMatchActions {
     override val clockOffset: StateFlow<Duration> = MutableStateFlow(Duration.ZERO)
     override fun clearFlash() {}
+    override fun clearError() {}
     override fun onDeleteEvent(eventId: String) {}
     override fun onDeleteSubstitution(outEventId: String, inEventId: String) {}
     override fun onMoveSubstitution(outEventId: String, inEventId: String, minute: Int, period: Int) {}

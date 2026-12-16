@@ -1044,6 +1044,7 @@
     <string name="msg_email_changed">Email changed. Sign in with it from now on.</string>
     <string name="msg_password_change_wrong_password">Couldn't change your password: the current password is incorrect.</string>
     <string name="title_signed_out">Signed out</string>
+    <string name="title_action_failed">Couldn't do that</string>
     <string name="msg_signed_out_wrong_passwords">You entered a wrong password 3 times, so you've been signed out for your security. Sign in again to continue.</string>
     <string name="btn_ok">OK</string>
     <!-- Opponents list (design 38) -->

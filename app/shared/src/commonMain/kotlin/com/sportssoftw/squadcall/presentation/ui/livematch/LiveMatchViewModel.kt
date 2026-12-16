@@ -85,6 +85,8 @@ interface LiveMatchActions {
     /** How far the device's clock is from the server's; the running clock counts with it. */
     val clockOffset: StateFlow<Duration>
     fun clearFlash()
+    /** Dismisses the error popup: the server's refusal is gone once the user has read it. */
+    fun clearError()
     fun onDeleteEvent(eventId: String)
     fun onDeleteSubstitution(outEventId: String, inEventId: String)
     /** Moves a logged substitution's two records to [minute] of [period] (TECHNICAL_DECISIONS §97). */
@@ -296,7 +298,7 @@ class LiveMatchViewModel(
         _state.update { if (it is LiveMatchUiState.Idle) it.copy(selectedTab = tab) else it }
     }
 
-    fun clearError() {
+    override fun clearError() {
         _state.update { if (it is LiveMatchUiState.Idle) it.copy(error = null) else it }
     }
 
