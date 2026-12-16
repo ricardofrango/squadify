@@ -19,6 +19,7 @@ import com.sportssoftw.squadcall.presentation.haptics.rememberPickUpHaptic
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -97,6 +98,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sportssoftw.squadcall.model.Player
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import com.sportssoftw.squadcall.model.pitchSpot
+import com.sportssoftw.squadcall.model.moveToZone
+import com.sportssoftw.squadcall.model.MatchLineup
 import com.sportssoftw.squadcall.model.defaultFormation
 import com.sportssoftw.squadcall.model.formationText
 import com.sportssoftw.squadcall.model.parseFormation
@@ -145,6 +151,8 @@ internal sealed interface PitchDropKey {
     data class Bench(val playerId: String) : PitchDropKey
     /** The bench as a whole, outside any one bench player. */
     data object BenchArea : PitchDropKey
+    /** A zone's band (1 defence, 2 midfield, 3 attack) while a player is held: a position that may not exist yet. */
+    data class Zone(val zone: Int) : PitchDropKey
 }
 
 /** The player being dragged (held, then moved) and every place they could be dropped, in window coordinates. */
@@ -168,7 +176,7 @@ internal class PitchDragState {
         val from = source ?: return null
         return targets.entries
             .filter { it.key != from && it.value.contains(pointer) }
-            .minByOrNull { if (it.key is PitchDropKey.BenchArea) 1 else 0 }
+            .minByOrNull { when (it.key) { is PitchDropKey.Zone -> 1; PitchDropKey.BenchArea -> 2; else -> 0 } }
             ?.key
     }
 
@@ -222,6 +230,8 @@ internal fun PitchField(
     modifier: Modifier = Modifier,
     overlays: List<PitchOverlay> = emptyList(),
     sport: SportType = SportType.FOOTBALL,
+    // Drawn on the field under the tokens (the zones' drop bands while a player is held).
+    underlay: (@Composable BoxScope.() -> Unit)? = null,
     slotContent: @Composable (slot: Int) -> Unit
 ) {
     val futsal = sport == SportType.FUTSAL
@@ -231,6 +241,7 @@ internal fun PitchField(
             Canvas(Modifier.fillMaxSize()) {
                 if (futsal) drawFutsalCourt(horizontal, ourGoalAtStart) else drawPitchLines(horizontal, ourGoalAtStart)
             }
+            Box(Modifier.fillMaxSize()) { underlay?.invoke(this) }
             repeat(slots) { slot -> Box { slotContent(slot) } }
             overlays.forEach { Box { it.content() } }
         },
@@ -241,11 +252,13 @@ internal fun PitchField(
     ) { measurables, constraints ->
         val w = constraints.maxWidth
         val h = constraints.maxHeight
-        val lines = measurables.first().measure(Constraints.fixed(w, h))
+        val lines = measurables[0].measure(Constraints.fixed(w, h))
+        val under = measurables[1].measure(Constraints.fixed(w, h))
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val tokens = measurables.drop(1).map { it.measure(loose) }
+        val tokens = measurables.drop(2).map { it.measure(loose) }
         layout(w, h) {
             lines.place(0, 0)
+            under.place(0, 0)
             tokens.forEachIndexed { index, token ->
                 val p = if (index < slots) slotPoint(formation, index, horizontal, ourGoalAtStart)
                 else overlays[index - slots].let { Offset(it.x, it.y) }
@@ -385,7 +398,7 @@ internal fun pitchNames(players: List<Player>): Map<String, String> {
  * short vibration, so the coach feels it (none where the platform has no haptics).
  */
 @Composable
-private fun Modifier.pitchDrag(
+internal fun Modifier.pitchDrag(
     drag: PitchDragState,
     key: PitchDropKey,
     player: Player?,
@@ -579,6 +592,9 @@ internal fun PitchPanel(
     // Null leaves it off the pitch (the starting team shows it above).
     formationLabel: String?,
     onFormationClick: (() -> Unit)?,
+    // Moving a player on the pitch to a zone's band saves the new arrangement (formation, slot -> player id) here.
+    // Null: no bands, the formation changes only from its own sheet.
+    onArrange: ((formation: String, slots: Map<Int, String>) -> Unit)? = null,
     // Lying down: turns the pitch round (a button on the pitch's top corner at the far end).
     onFlip: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -593,6 +609,40 @@ internal fun PitchPanel(
     val hovered = drag.hovered()
     var host by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
+    // Moving to a position that doesn't exist yet (PitchZoneMove.kt): while a player on the pitch is held,
+    // each zone is a band to drop them in.
+    val slotIds = remember(slots) { slots.mapValues { it.value.id } }
+    val heldSlot = (drag.source as? PitchDropKey.Slot)?.slot
+        ?.takeIf { dragEnabled && onArrange != null && it in 1..formation.sum() && slots.containsKey(it) }
+    val heldZone = heldSlot?.let { pitchSpot(formation, it).zone }
+    val hoveredZone = (hovered as? PitchDropKey.Zone)?.zone?.takeIf { heldSlot != null }
+    fun moveTo(zone: Int, pointer: Offset): MatchLineup? {
+        val from = heldSlot ?: return null
+        val band = drag.targets[PitchDropKey.Zone(zone)] ?: return null
+        val count = formation[zone - 1] - if (zone == heldZone) 1 else 0
+        return moveToZone(formation, slotIds, from, zone, zoneInsertIndex(count, acrossFraction(band, pointer, horizontal, ourGoalAtStart)))
+    }
+    val across = hoveredZone?.let { zone -> drag.targets[PitchDropKey.Zone(zone)]?.let { acrossFraction(it, drag.pointer, horizontal, ourGoalAtStart) } }
+    val previewFormation = hoveredZone?.takeIf { it != heldZone }?.let { moveTo(it, drag.pointer) }?.formation
+        ?.let { parseFormation(it, formation.sum() + 1) }
+    var lastMove by remember { mutableStateOf<FormationMove?>(null) }
+    val currentLineup = MatchLineup(formation.formationText(), slotIds)
+    // The notice stays while the pitch is as the move left it, for a few seconds.
+    val shownMove = lastMove?.takeIf { it.after == currentLineup }
+    LaunchedEffect(lastMove) { if (lastMove != null) { delay(FormationMoveUndoMillis.toLong()); lastMove = null } }
+    val bandHaptic = rememberPickUpHaptic()
+    LaunchedEffect(hoveredZone) { if (hoveredZone != null && hoveredZone != heldZone) bandHaptic() }
+    val handleDrop: (PitchDropKey, PitchDropKey?) -> Unit = { from, to ->
+        if (from is PitchDropKey.Slot && to is PitchDropKey.Zone && onArrange != null) {
+            // Dropped on a band: the player joins that zone where the finger is (the pointer is still where it let go).
+            val after = moveTo(to.zone, drag.pointer)
+            if (after != null && after != currentLineup) {
+                onArrange(after.formation, after.slots)
+                if (after.formation != currentLineup.formation) lastMove = FormationMove(currentLineup, after)
+            }
+        } else onDrop(from, to)
+    }
+
     val pitch: @Composable (Modifier) -> Unit = { pitchModifier ->
       BoxWithConstraints(pitchModifier) {
         // Each token gets the room its zone leaves it: the most crowded line (four defenders across a
@@ -604,11 +654,20 @@ internal fun PitchPanel(
         // down, the flip button is in the top corner at the far end.
         val ourEndX = if (!horizontal || ourGoalAtStart) 0f else 1f
         val formationAt = if (horizontal) Offset(ourEndX, 1f) else Offset(1f, 1f)
+        // The chip shows the result while a held player hovers a new zone, even where the formation is shown elsewhere.
+        val chip: (@Composable () -> Unit)? = when {
+            previewFormation != null -> { { FormationPreviewChip(previewFormation, formation) } }
+            // "Change" is dimmed while a player is held.
+            formationLabel != null -> { { FormationChip(formationLabel, onFormationClick?.takeIf { drag.source == null }) } }
+            else -> null
+        }
         val overlays = listOfNotNull(
-            formationLabel?.let { label -> PitchOverlay(formationAt.x, formationAt.y) { Box(Modifier.padding(6.dp)) { FormationChip(label, onFormationClick) } } },
+            chip?.let { content -> PitchOverlay(formationAt.x, formationAt.y) { Box(Modifier.padding(6.dp)) { content() } } },
             onFlip?.takeIf { horizontal }?.let { flip -> PitchOverlay(1f - ourEndX, 0f) { Box(Modifier.padding(6.dp)) { FlipPitchButton(flip) } } }
         )
-        PitchField(formation, horizontal, ourGoalAtStart, Modifier.fillMaxSize(), overlays, sport) { slot ->
+        val bands: (@Composable BoxScope.() -> Unit)? =
+            if (heldSlot != null && heldZone != null) ({ ZoneBands(horizontal, ourGoalAtStart, heldZone, hoveredZone, formation, across, drag, handleDrop) }) else null
+        PitchField(formation, horizontal, ourGoalAtStart, Modifier.fillMaxSize(), overlays, sport, underlay = bands) { slot ->
             val key = PitchDropKey.Slot(slot)
             val player = slots[slot]
             val tap = onSlotTap?.let { { it(slot, player) } }
@@ -619,10 +678,10 @@ internal fun PitchPanel(
                     highlighted = hovered == key,
                     dimmed = drag.source == key,
                     onClick = tap,
-                    modifier = Modifier.pitchDrag(drag, key, player, dragEnabled, onDrop)
+                    modifier = Modifier.pitchDrag(drag, key, player, dragEnabled, handleDrop)
                 )
             } else {
-                EmptySlotToken(photo, hovered == key, tap, Modifier.pitchDrag(drag, key, null, false, onDrop))
+                EmptySlotToken(photo, hovered == key, tap, Modifier.pitchDrag(drag, key, null, false, handleDrop))
             }
         }
       }
@@ -634,7 +693,7 @@ internal fun PitchPanel(
             highlighted = hovered == key,
             dimmed = drag.source == key,
             onClick = onBenchTap?.let { { it(player) } },
-            modifier = Modifier.pitchDrag(drag, key, player, dragEnabled, onDrop, sideways = true)
+            modifier = Modifier.pitchDrag(drag, key, player, dragEnabled, handleDrop, sideways = true)
         )
     }
     val sentOffLine: @Composable () -> Unit = {
@@ -650,7 +709,7 @@ internal fun PitchPanel(
             }
         }
     }
-    val benchArea = Modifier.pitchDrag(drag, PitchDropKey.BenchArea, null, false, onDrop)
+    val benchArea = Modifier.pitchDrag(drag, PitchDropKey.BenchArea, null, false, handleDrop)
 
     Box(modifier.onGloballyPositioned { host = it }) {
         // The pitch, with the bench in a row under it (and anyone sent off). Upright the screen's side
@@ -678,6 +737,15 @@ internal fun PitchPanel(
             }
         } else {
             stack(Modifier.fillMaxSize())
+        }
+
+        // After a move to a new position: the formation now, with an Undo for a few seconds, over the bench.
+        shownMove?.let { move ->
+            FormationMoveToast(
+                move.after.formation,
+                onUndo = { onArrange?.invoke(move.before.formation, move.before.slots); lastMove = null },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = 24.dp).widthIn(max = 360.dp).fillMaxWidth()
+            )
         }
 
         // The player being dragged follows the finger.

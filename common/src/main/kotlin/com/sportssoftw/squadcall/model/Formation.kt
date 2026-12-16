@@ -73,6 +73,31 @@ fun pitchSpot(formation: List<Int>, slot: Int): PitchSpot {
 }
 
 /**
+ * The arrangement after the player standing in [fromSlot] moves to the zone [toZone] (1 defence, 2 midfield,
+ * 3 attack), to stand at [toIndex] among that zone's positions (left to right, as they will be after the
+ * move; past the end is the end). Moving to another zone takes a position from the one they leave and adds
+ * one to the other, so the formation changes with it (2-3-1, a defender to attack: 1-3-2); to the same zone
+ * it only reorders it. Everyone else stays in their own zone, in their order, and an empty position stays
+ * empty in its zone. Null when there's nothing to move: the goalkeeper (slot 0), an empty position, a slot
+ * outside the formation, or a zone that isn't an outfield one.
+ */
+fun moveToZone(formation: List<Int>, slots: Map<Int, String>, fromSlot: Int, toZone: Int, toIndex: Int): MatchLineup? {
+    if (formation.size != 3 || toZone !in 1..3 || fromSlot !in 1..formation.sum() || fromSlot !in slots) return null
+    val zones = formation.indices.map { zone ->
+        val first = 1 + formation.take(zone).sum()
+        (first until first + formation[zone]).map { slots[it] }.toMutableList()
+    }
+    val fromZone = pitchSpot(formation, fromSlot).zone - 1
+    val mover = zones[fromZone].removeAt(pitchSpot(formation, fromSlot).index)
+    zones[toZone - 1].add(toIndex.coerceIn(0, zones[toZone - 1].size), mover)
+    val arranged = mutableMapOf<Int, String>()
+    slots[0]?.let { arranged[0] = it }
+    var slot = 1
+    zones.forEach { zone -> zone.forEach { player -> player?.let { arranged[slot] = it }; slot++ } }
+    return MatchLineup(zones.map { it.size }.formationText(), arranged)
+}
+
+/**
  * Places [players] (in their listed order) by their positions, for a match with no saved arrangement
  * (one kicked off before the pitch view): a goalkeeper in goal, defenders in defence, midfielders and
  * wingers in midfield, strikers up front; whoever doesn't fit takes the first free slots.

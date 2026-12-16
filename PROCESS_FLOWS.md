@@ -1906,6 +1906,8 @@ This is the "KICK OFF" action on the live match console's pre-kickoff pitch (cli
 
 `PUT /v1/matches/{matchId}/lineup` with `SetMatchLineupRequest(formation, slots, teamSize?)`, `slots` being position → player id. Before kickoff `teamSize` changes how many a side the match is played (§7.1); the formation and slots are then for the new count. A formation is "D-M-A" (defenders-midfielders-attackers) adding up to the team size with the goalkeeper. Positions are numbered 0 (the goalkeeper), then defence, midfield and attack, each zone left to right (`common/model/Formation.kt`).
 
+**Moving a player to a new position** (`TECHNICAL_DECISIONS.md` §102) is not a different flow: the app works out the new formation and slots with `moveToZone` (`common/model/Formation.kt`) and sends them in this same request, so the checks below apply unchanged (the formation adds up to the team size, the slots are called-up players, and during the game only players on the pitch).
+
 ```mermaid
 graph TD
     A[Start: userId, matchId, formation, slots, teamSize?] --> B[Fetch Match by id]
