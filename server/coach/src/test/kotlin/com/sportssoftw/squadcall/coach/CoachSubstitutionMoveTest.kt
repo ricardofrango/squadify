@@ -28,6 +28,7 @@ import com.sportssoftw.squadcall.model.SubstitutionClashKind
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
@@ -123,5 +124,47 @@ class CoachSubstitutionMoveTest {
         val listed = api.get("/v1/matches/${game.matchId}/events") { bearerAuth(game.owner) }.body<List<MatchEvent>>()
         assertEquals(8, listed.single { it.id == bOut.id }.minute)
         assertEquals(8, listed.single { it.id == cIn.id }.minute)
+    }
+
+    // Removing a substitution through DELETE /v1/matches/{id}/events/{eventId}: one call takes both
+    // records, and a removal that later substitutions depend on answers 400 SUB_001 and deletes nothing.
+    private suspend fun HttpClient.chain(game: LiveGame): List<MatchEvent> = listOf(
+        // A->B 2', B->C 4', D->B 6'
+        log(game, EventType.SUBSTITUTION_OUT, game.a, 2), log(game, EventType.SUBSTITUTION_IN, game.b, 2),
+        log(game, EventType.SUBSTITUTION_OUT, game.b, 4), log(game, EventType.SUBSTITUTION_IN, game.c, 4),
+        log(game, EventType.SUBSTITUTION_OUT, game.k, 6), log(game, EventType.SUBSTITUTION_IN, game.b, 6)
+    )
+
+    @Test
+    fun removingASubstitutionThatLaterOnesDependOnAnswers400AndDeletesNothing() = testApplication {
+        application { module() }
+        val api = jsonClient()
+        val game = api.liveGame()
+        val events = api.chain(game)
+
+        val response = api.delete("/v1/matches/${game.matchId}/events/${events[2].id}?include=state") { bearerAuth(game.owner) }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        val error = response.body<ErrorResponse>()
+        assertEquals("SUB_001", error.code)
+        assertEquals(SubstitutionClashKind.IN_PLAYER_ALREADY_ON_PITCH, error.substitutionClash?.kind)
+        assertEquals(events[5].id, error.substitutionClash?.eventId)
+        val listed = api.get("/v1/matches/${game.matchId}/events") { bearerAuth(game.owner) }.body<List<MatchEvent>>()
+        assertEquals(events.map { it.id }.toSet(), listed.map { it.id }.toSet())
+    }
+
+    @Test
+    fun oneDeleteRemovesBothRecordsOfAValidSubstitution() = testApplication {
+        application { module() }
+        val api = jsonClient()
+        val game = api.liveGame()
+        val events = api.chain(game)
+
+        // The last substitution (D->B), through its IN record.
+        val response = api.delete("/v1/matches/${game.matchId}/events/${events[5].id}") { bearerAuth(game.owner) }
+
+        assertEquals(HttpStatusCode.NoContent, response.status, response.bodyAsText())
+        val listed = api.get("/v1/matches/${game.matchId}/events") { bearerAuth(game.owner) }.body<List<MatchEvent>>()
+        assertEquals(events.take(4).map { it.id }.toSet(), listed.map { it.id }.toSet())
     }
 }

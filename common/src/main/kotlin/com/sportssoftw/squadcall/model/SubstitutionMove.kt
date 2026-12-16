@@ -105,12 +105,39 @@ fun checkSubstitutionMove(
     if (period !in 1..halves.size) return refusedWith(SubstitutionClashKind.HALF_NOT_PLAYED)
     if (minute !in halves[period - 1]) return refusedWith(SubstitutionClashKind.MINUTE_OUTSIDE_HALF)
 
-    val before = findClashes(match, callUps, events, liveMinute).map { it.key }.toSet()
     val moved = events.map {
         if (it.id == outEventId || it.id == inEventId) it.copy(minute = minute, period = period) else it
     }
-    val firstNew = findClashes(match, callUps, moved, liveMinute).firstOrNull { it.key !in before }
+    return firstNewClash(match, callUps, events, moved, liveMinute)
+}
+
+/** Refuses with the earliest clash [after] has that [before] didn't: a clash that was already there is never the change's fault. */
+private fun firstNewClash(
+    match: Match,
+    callUps: List<MatchCallUp>,
+    before: List<MatchEvent>,
+    after: List<MatchEvent>,
+    liveMinute: Int?
+): SubstitutionMoveCheck {
+    val existing = findClashes(match, callUps, before, liveMinute).map { it.key }.toSet()
+    val firstNew = findClashes(match, callUps, after, liveMinute).firstOrNull { it.key !in existing }
     return if (firstNew == null) SubstitutionMoveCheck.Allowed else SubstitutionMoveCheck.Refused(firstNew.clash)
+}
+
+/**
+ * Whether removing the events [removedEventIds] (a substitution's two records, a goal and its assist...)
+ * is allowed: refuses with the earliest clash the removal creates, in timeline order. The set is judged
+ * together, so a substitution's pair is taken out as a unit. A clash that was already there is never
+ * the removal's fault. Removing a goal or a card never clashes by itself.
+ */
+fun checkEventsRemoval(
+    match: Match,
+    callUps: List<MatchCallUp>,
+    events: List<MatchEvent>,
+    removedEventIds: Set<String>,
+    liveMinute: Int? = null
+): SubstitutionMoveCheck {
+    return firstNewClash(match, callUps, events, events.filter { it.id !in removedEventIds }, liveMinute)
 }
 
 /** Every minute of [period]'s range (see [matchHalves]) with its verdict, for the picker. Empty when the half isn't played. */
