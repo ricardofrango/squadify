@@ -2350,7 +2350,7 @@ Closes Phase 5's last open item, "Historical match statistics (post-match analys
 - **Older events:** events logged before `period` existed still fall back to that comparison. It's approximate, but the best available.
 - **Why a separate migration:** `period` is in `V6` rather than folded into `V4`. The server test suite's `ApplicationTest` boots against the local `squadcall_dev` database, so `V4` had already been applied there, and editing it would break Flyway's checksum validation.
 
-**An assist is attached to its goal** (added after the first version, at the developer's request). In the live console, logging a goal goes straight to an optional "Who assisted {scorer}?" step: "No assist" first, then the scorer's teammates on the pitch. The separate "Assist" action was removed, so assists are only logged through their goal.
+**An assist is attached to its goal** (added after the first version, at the developer's request). In the live console, logging a goal goes straight to an optional "Who assisted {scorer}?" step: the scorer's teammates on the pitch, then a "No assist" button at the bottom of the sheet. The separate "Assist" action was removed, so assists are only logged through their goal.
 - **One request:** `CreateMatchEventRequest.assistPlayerId` carries the assist, and `AddMatchEventUseCase` saves the goal and the ASSIST event in the same transaction. The assist gets the same minute and half as the goal, and points at it through `MatchEvent.relatedEventId` (`V8`).
 - **Why one request:** two requests could leave a goal saved without the assist the coach picked.
 - **Validation:** the assist must be on one of our goals, by a different player, who was called up.
