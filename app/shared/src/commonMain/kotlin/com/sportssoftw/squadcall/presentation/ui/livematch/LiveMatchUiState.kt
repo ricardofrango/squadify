@@ -28,6 +28,8 @@ sealed class LiveMatchUiState {
         // control so a slow connection can't be double-tapped.
         val isSubmitting: Boolean = false,
         val error: String? = null,
+        // The server's refusal of the last goal or card edit, in words: the edit sheet shows it under the minute (not a popup).
+        val editRefusal: String? = null,
         // The live socket is down and being reopened: what's shown may be behind.
         val reconnecting: Boolean = false
     ) : LiveMatchUiState()

@@ -5,9 +5,12 @@ import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.domain.usecase.DeleteMatchUseCase
+import com.sportssoftw.squadcall.domain.usecase.EditMatchEventUseCase
 import com.sportssoftw.squadcall.domain.usecase.MoveSubstitutionUseCase
 import com.sportssoftw.squadcall.data.remote.ApiException
+import com.sportssoftw.squadcall.model.EditMatchEventRequest
 import com.sportssoftw.squadcall.model.MoveSubstitutionRequest
+import com.sportssoftw.squadcall.presentation.ui.components.editRefusalMessage
 import com.sportssoftw.squadcall.presentation.ui.components.substitutionClashMessage
 import com.sportssoftw.squadcall.domain.usecase.ViewMatchDetailsUseCase
 import com.sportssoftw.squadcall.domain.usecase.UpdateMatchUseCase
@@ -16,6 +19,7 @@ import com.sportssoftw.squadcall.presentation.ui.livematch.EventFilter
 import com.sportssoftw.squadcall.model.UpdateMatchRequest
 import com.sportssoftw.squadcall.presentation.errorMessage
 import squadcall.app.shared.generated.resources.Res
+import squadcall.app.shared.generated.resources.edit_save_failed_body
 import squadcall.app.shared.generated.resources.msg_failed_to_load_match
 import squadcall.app.shared.generated.resources.msg_match_change_failed
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,7 +35,8 @@ class MatchDetailsViewModel(
     private val getMatchDetailsUseCase: ViewMatchDetailsUseCase,
     private val updateMatchUseCase: UpdateMatchUseCase,
     private val deleteMatchUseCase: DeleteMatchUseCase,
-    private val moveSubstitutionUseCase: MoveSubstitutionUseCase
+    private val moveSubstitutionUseCase: MoveSubstitutionUseCase,
+    private val editMatchEventUseCase: EditMatchEventUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<MatchDetailsUiState>(MatchDetailsUiState.Loading)
@@ -105,7 +110,7 @@ class MatchDetailsViewModel(
         }
     }
 
-    fun clearTransientError() = updateIdle { it.copy(transientError = null) }
+    fun clearTransientError() = updateIdle { it.copy(transientError = null, editRefusal = null) }
 
     fun onEditMatch(request: UpdateMatchRequest) {
         val current = idle() ?: return
@@ -152,6 +157,40 @@ class MatchDetailsViewModel(
                     errorMessage(e, Res.string.msg_match_change_failed)
                 }
                 _state.update { (it as? MatchDetailsUiState.Idle)?.copy(isUpdatingMatch = false, transientError = message) ?: it }
+            }
+        }
+    }
+
+    /**
+     * After the game, edits a goal or card in place from the Events tab (TECHNICAL_DECISIONS §101), for the staff who can
+     * change the game's record (the same gate as [onMoveSubstitution], and never a game entered after it was played). The
+     * server rebuilds the stats, so the details are read again. A refusal by its rule is [MatchDetailsUiState.Idle.editRefusal]
+     * (the edit sheet shows why, under the minute); any other failure is the transient error popup, with nothing changed.
+     */
+    fun onEditEvent(eventId: String, request: EditMatchEventRequest) {
+        val current = idle() ?: return
+        val details = current.details
+        if (!details.canManageLiveMatch || details.match.enteredAfterGame || details.match.status != MatchStatus.FINISHED) return
+        updateIdle { it.copy(isUpdatingMatch = true, transientError = null, editRefusal = null) }
+        viewModelScope.launch {
+            try {
+                editMatchEventUseCase(matchId, eventId, request)
+                val fresh = getMatchDetailsUseCase(matchId)
+                updateIdle { it.copy(details = fresh, isUpdatingMatch = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val clash = (e as? ApiException)?.substitutionClash
+                if (clash != null) {
+                    val players = details.callUps.associate { it.callUp.playerId to it.player }
+                    val message = editRefusalMessage(details.match, details.callUps.map { it.callUp }, details.events, eventId, request, clash) { id ->
+                        players[id]?.let { "${it.firstName} ${it.lastName}" } ?: "-"
+                    }
+                    updateIdle { it.copy(isUpdatingMatch = false, editRefusal = message) }
+                } else {
+                    val message = errorMessage(e, Res.string.edit_save_failed_body)
+                    updateIdle { it.copy(isUpdatingMatch = false, transientError = message) }
+                }
             }
         }
     }

@@ -28,7 +28,9 @@ import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.model.MatchScore
 import com.sportssoftw.squadcall.model.substitutionPairs
 import com.sportssoftw.squadcall.presentation.ui.components.SubstitutionMinuteSheet
+import com.sportssoftw.squadcall.presentation.ui.components.EditEventSheet
 import com.sportssoftw.squadcall.presentation.ui.components.EditableMinuteChip
+import com.sportssoftw.squadcall.presentation.ui.components.editEventKind
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -329,6 +331,10 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
     // the sheet closes once a save comes back without an error, and stays with the reason when refused.
     var movingSub by remember { mutableStateOf<DisplayEvent.Substitution?>(null) }
     var moveSaved by remember { mutableStateOf(false) }
+    // The goal or card whose edit sheet is open (its row tapped), and whether that sheet has sent a save: it closes once
+    // the save is back with nothing refused or failed, and stays on a refusal (the reason under the minute) or a failure.
+    var editingEvent by remember { mutableStateOf<MatchEvent?>(null) }
+    var editSaved by remember { mutableStateOf(false) }
     var tick by remember { mutableStateOf(0) }
     val isPaused = details.match.pausedAt != null
 
@@ -494,6 +500,10 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
                 // Tapping a substitution changes its minute; the ✕ still deletes it.
                 onSubstitutionClick = if (canManage && (status == MatchStatus.LIVE || status == MatchStatus.HALF_TIME)) {
                     { movingSub = it; moveSaved = false }
+                } else null,
+                // Tapping a goal or card edits it (TECHNICAL_DECISIONS §101); the ✕ still deletes it.
+                onEventClick = if (canManage && (status == MatchStatus.LIVE || status == MatchStatus.HALF_TIME)) {
+                    { editingEvent = it; editSaved = false }
                 } else null
             )
         }
@@ -644,7 +654,11 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
     }
     // A server error is a popup the user dismisses. Not for the one the minute sheet shows inline.
     state.error?.takeUnless { movingSub != null && moveSaved }?.let {
-        MessageDialog(title = stringResource(Res.string.title_action_failed), body = it, onDismiss = actions::clearError)
+        MessageDialog(
+            title = stringResource(if (editingEvent != null) Res.string.edit_save_failed_title else Res.string.title_action_failed),
+            body = it,
+            onDismiss = actions::clearError
+        )
     }
     movingSub?.let { sub ->
         // The pair as it is now (another phone may have changed it); gone: nothing left to move.
@@ -671,6 +685,33 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
                 onDismiss = { movingSub = null; if (moveSaved) actions.clearError() },
                 nameOf = { nameOf(it) },
                 error = state.error.takeIf { moveSaved }
+            )
+        }
+    }
+    editingEvent?.let { target ->
+        // The record as it is now (another phone may have changed or deleted it); gone: nothing left to edit.
+        val event = remember(state.events, target) { state.events.firstOrNull { it.id == target.id } }
+        LaunchedEffect(event == null) { if (event == null) editingEvent = null }
+        LaunchedEffect(state.isSubmitting, state.error, state.editRefusal) {
+            if (editSaved && !state.isSubmitting) {
+                if (state.error == null && state.editRefusal == null) editingEvent = null else editSaved = false
+            }
+        }
+        if (event != null) {
+            EditEventSheet(
+                match = details.match,
+                callUps = details.callUps,
+                events = state.events,
+                event = event,
+                opponentName = details.opponent.shortName ?: details.opponent.name,
+                liveMinute = liveMinute,
+                saving = state.isSubmitting,
+                onSave = { request ->
+                    editSaved = true
+                    actions.onEditEvent(event.id, request)
+                },
+                onDismiss = { editingEvent = null },
+                error = state.editRefusal
             )
         }
     }
@@ -964,7 +1005,8 @@ private fun EventsTab(
     filter: EventFilter,
     onFilterChange: (EventFilter) -> Unit,
     onDeleteRequest: ((DisplayEvent) -> Unit)?,
-    onSubstitutionClick: ((DisplayEvent.Substitution) -> Unit)? = null
+    onSubstitutionClick: ((DisplayEvent.Substitution) -> Unit)? = null,
+    onEventClick: ((MatchEvent) -> Unit)? = null
 ) {
     if (displayEvents.isEmpty()) {
         Box(Modifier.fillMaxSize().screenContentPadding(), contentAlignment = Alignment.Center) {
@@ -990,7 +1032,11 @@ private fun EventsTab(
                 EventRow(
                     de, details,
                     onDelete = onDeleteRequest?.let { { it(de) } },
-                    onClick = if (de is DisplayEvent.Substitution) onSubstitutionClick?.let { { it(de) } } else null
+                    onClick = when {
+                        de is DisplayEvent.Substitution -> onSubstitutionClick?.let { { it(de) } }
+                        de is DisplayEvent.Simple && editEventKind(de.event) != null -> onEventClick?.let { { it(de.event) } }
+                        else -> null
+                    }
                 )
             }
             item { Spacer(Modifier.height(8.dp)) }
@@ -1015,8 +1061,15 @@ private fun EventRow(de: DisplayEvent, details: MatchDetails, onDelete: (() -> U
         )
     }
 
-    if (de is DisplayEvent.Substitution && onClick != null) {
-        EditableSubstitutionRow(de.minute, glyph, glyphColor, text, onClick, onDelete)
+    if (onClick != null) {
+        val title = stringResource(
+            when {
+                de is DisplayEvent.Substitution -> Res.string.sub_move_title
+                de is DisplayEvent.Simple && (de.event.type == EventType.YELLOW_CARD || de.event.type == EventType.RED_CARD) -> Res.string.edit_card_title
+                else -> Res.string.edit_goal_title
+            }
+        )
+        EditableEventRow(de.minute, glyph, glyphColor, text, title, onClick, onDelete)
         return
     }
     Surface(
@@ -1056,12 +1109,12 @@ private fun EventRow(de: DisplayEvent, details: MatchDetails, onDelete: (() -> U
 
 
 /**
- * A substitution row whose minute can be changed (the design canvas): the body (minute chip, glyph, text) opens
- * Change minute; a 1dp divider, then a 48dp-wide target for the delete cross, which turns red while pressed.
+ * A row that can be edited (the design canvas): a substitution (its minute), a goal or a card. The body (minute chip, glyph,
+ * text) opens its sheet, [title] ("Change minute", "Edit goal"); a 1dp divider, then a 48dp-wide target for the delete
+ * cross, which turns red while pressed.
  */
 @Composable
-private fun EditableSubstitutionRow(minute: Int, glyph: String, glyphColor: Color, text: String, onClick: () -> Unit, onDelete: (() -> Unit)?) {
-    val title = stringResource(Res.string.sub_move_title)
+private fun EditableEventRow(minute: Int, glyph: String, glyphColor: Color, text: String, title: String, onClick: () -> Unit, onDelete: (() -> Unit)?) {
     val bodyPressed = remember { MutableInteractionSource() }
     val isBodyPressed by bodyPressed.collectIsPressedAsState()
     Surface(Modifier.fillMaxWidth(), shape = CardShape, color = CarbonGray) {
@@ -1345,6 +1398,7 @@ private object PreviewLiveMatchActions : LiveMatchActions {
     override fun onDeleteEvent(eventId: String) {}
     override fun onDeleteSubstitution(outEventId: String, inEventId: String) {}
     override fun onMoveSubstitution(outEventId: String, inEventId: String, minute: Int, period: Int) {}
+    override fun onEditEvent(eventId: String, request: com.sportssoftw.squadcall.model.EditMatchEventRequest) {}
     override fun onFullTime() {}
     override fun onHalfTime() {}
     override fun onKickOff(halfLengthMinutes: Int) {}

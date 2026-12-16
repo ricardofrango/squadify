@@ -2124,7 +2124,8 @@ graph TD
     TX --> Z(["Return MatchEventsState (events, score; the score is unchanged)"])
 ```
 
-- **Tests:** `EditMatchEventUseCaseTest` (clubs), `EventEditTest` (the rule and the picker), `CoachEditMatchEventTest` (coach).
+- **App (§101):** on the live Events tab the row of a goal or card opens the Edit goal / Edit card sheet (live manager, LIVE or HALF_TIME); on the finished Events tab the whole card does (staff who can edit, not a game entered after it was played). The sheet runs `checkEventEdit` on every change and shows the reason under the minute (Save off); the server's refusal (`SUB_001`) stays there until something changes, any other failure is the dismissable "Couldn't save" popup.
+- **Tests:** `EditMatchEventUseCaseTest` (clubs), `EventEditTest` (the rule and the picker), `CoachEditMatchEventTest` (coach), `EditEventDraftTest` and the view-model tests (app).
 
 ### 8.2 Update Match Status (`UpdateMatchStatusUseCase`)
 
@@ -2370,7 +2371,7 @@ Together, §8.0–§8.2 (the writers) and §8.3 (the reader) implement the hybri
 
 Every mutating action applies its own REST response to local state immediately, so the coach driving the match never waits on the socket; `GetLiveMatchUpdatesUseCase`'s WebSocket (§8.3) is a second listener that folds in changes from other devices watching the same match. It reopens itself when it drops (1s, 2s, 5s, then every 15s), and each time it's back after a drop the match, events and score are reloaded, after this phone's own pending actions; it closes in the background and reopens (and reloads) on return, with "Reconnecting…" under the scoreboard while it's down (`TECHNICAL_DECISIONS.md` §75). The one exception is Pause/Resume (§8.2c/§8.2d): rather than compute the new local state itself, the client refetches `MatchDetails` after either action, since the server is the sole time authority (both the pause instant and the resume-time shift math happen server-side, with no client clock trusted for either) — see `TECHNICAL_DECISIONS.md` §29.
 
-**Server errors are a popup.** A refused or failed action in the live console (and a refused after-game substitution move) opens a dismissable dialog with the reason and OK; dismissing clears the error. It is not a line that stays on the screen. The "Change minute" sheet shows its own refusal inside the sheet, and the popup is not shown for that one.
+**Server errors are a popup.** A refused or failed action in the live console (and a refused after-game substitution move) opens a dismissable dialog with the reason and OK; dismissing clears the error. It is not a line that stays on the screen. The "Change minute" sheet shows its own refusal inside the sheet, and the popup is not shown for that one. The same for the Edit goal / Edit card sheet (§8.1e, TECHNICAL_DECISIONS §101): a refusal by the rule is its reason (`editRefusal`), any other failure is the popup "Couldn't save".
 
 **Quick actions in a row stay in step** (a de-sync seen in a real game, 2026-10-24, fixed in `LiveMatchViewModel`): a swap or substitution made before the previous one's reply came back started moving the wrong players, since each swap sends the whole pitch worked out from what the screen shows.
 - **Lineup saves go one at a time, in order.** The pitch updates at once; taps made while a save is in flight collapse into the latest arrangement, sent when it returns.

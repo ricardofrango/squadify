@@ -4,6 +4,7 @@ import com.sportssoftw.squadcall.data.remote.ApiException
 import com.sportssoftw.squadcall.domain.repository.MatchRepository
 import com.sportssoftw.squadcall.domain.service.SocketEvent
 import com.sportssoftw.squadcall.domain.usecase.DeleteMatchUseCase
+import com.sportssoftw.squadcall.domain.usecase.EditMatchEventUseCase
 import com.sportssoftw.squadcall.domain.usecase.MoveSubstitutionUseCase
 import com.sportssoftw.squadcall.domain.usecase.UpdateMatchUseCase
 import com.sportssoftw.squadcall.domain.usecase.ViewMatchDetailsUseCase
@@ -35,6 +36,10 @@ import com.sportssoftw.squadcall.model.SubstitutionClashKind
 import com.sportssoftw.squadcall.model.UpdateMatchRequest
 import com.sportssoftw.squadcall.presentation.ui.livematch.EventFilter
 import com.sportssoftw.squadcall.presentation.ui.livematch.EventFilterType
+import org.jetbrains.compose.resources.getString
+import squadcall.app.shared.generated.resources.Res
+import squadcall.app.shared.generated.resources.edit_clash_scorer_is_assist
+import squadcall.app.shared.generated.resources.edit_save_failed_body
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -48,6 +53,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /**
@@ -75,7 +82,14 @@ class MatchDetailsMoveSubstitutionTest {
             return MatchEventsState(details.events, details.score)
         }
 
-        override suspend fun editEvent(matchId: String, eventId: String, request: EditMatchEventRequest): MatchEventsState = error("unused")
+        val editsSent = mutableListOf<Pair<String, EditMatchEventRequest>>()
+        var editRefusal: Exception? = null
+        override suspend fun editEvent(matchId: String, eventId: String, request: EditMatchEventRequest): MatchEventsState {
+            editsSent += eventId to request
+            editRefusal?.let { throw it }
+            details = details.copy(events = details.events.map { if (it.id == eventId) it.copy(minute = request.minute, period = request.period) else it })
+            return MatchEventsState(details.events, details.score)
+        }
 
         override suspend fun createMatch(request: CreateMatchRequest): Match = error("unused")
         override suspend fun getMatchesPage(clubId: String, status: MatchListStatus, seasonId: String?, ageGroupId: String?, teamId: String?, offset: Int, limit: Int): MatchesPage = error("unused")
@@ -105,7 +119,7 @@ class MatchDetailsMoveSubstitutionTest {
         previewFinishedDetails(canSeeRecord = true).let { it.copy(match = it.match.copy(id = "m1"), events = listOf(subOut, subIn)) }
     )
     private val viewModel = MatchDetailsViewModel(
-        ViewMatchDetailsUseCase(server), UpdateMatchUseCase(server), DeleteMatchUseCase(server), MoveSubstitutionUseCase(server)
+        ViewMatchDetailsUseCase(server), UpdateMatchUseCase(server), DeleteMatchUseCase(server), MoveSubstitutionUseCase(server), EditMatchEventUseCase(server)
     )
 
     private val idle get() = viewModel.state.value as MatchDetailsUiState.Idle
@@ -154,5 +168,87 @@ class MatchDetailsMoveSubstitutionTest {
         assertNotNull(idle.transientError)
         assertEquals(listOf(10, 10), idle.details.events.filter { it.id == "so" || it.id == "si" }.map { it.minute })
         assertFalse(idle.isUpdatingMatch)
+    }
+
+    // ---- Editing a goal or card after the game (TECHNICAL_DECISIONS §101) ----
+
+    private val goal = MatchEvent("g1", "m1", EventType.GOAL, 12, "p7", period = 1, createdAt = Instant.fromEpochMilliseconds(12))
+    private val request = EditMatchEventRequest(minute = 8, period = 1, playerId = "p7")
+
+    private fun withGoal() {
+        server.details = server.details.copy(events = listOf(goal, subOut, subIn))
+    }
+
+    @Test
+    fun anEditAfterTheGameRefetchesTheDetails() = runTest {
+        withGoal()
+        viewModel.load("m1")
+        val readsBefore = server.detailReads
+
+        viewModel.onEditEvent("g1", request)
+
+        assertEquals(listOf("g1" to request), server.editsSent)
+        // Read again: the stats and the timeline come from the server's rebuild.
+        assertEquals(readsBefore + 1, server.detailReads)
+        assertEquals(8, idle.details.events.first { it.id == "g1" }.minute)
+        assertFalse(idle.isUpdatingMatch)
+        assertNull(idle.transientError)
+        assertNull(idle.editRefusal)
+    }
+
+    @Test
+    fun aRefusedEditIsTheSheetsReasonNotThePopup() = runTest {
+        withGoal()
+        viewModel.load("m1")
+        server.editRefusal = ApiException(
+            400, "SUB_001", "refused",
+            substitutionClash = SubstitutionClash(SubstitutionClashKind.ASSIST_IS_SCORER, "p7", eventType = EventType.GOAL, minute = 8, period = 1)
+        )
+
+        viewModel.onEditEvent("g1", request)
+
+        assertEquals(getString(Res.string.edit_clash_scorer_is_assist), idle.editRefusal)
+        assertNull(idle.transientError)
+        assertEquals(12, idle.details.events.first { it.id == "g1" }.minute)
+        assertFalse(idle.isUpdatingMatch)
+
+        // Dismissing clears it.
+        viewModel.clearTransientError()
+        assertNull(idle.editRefusal)
+    }
+
+    @Test
+    fun aFailureThatIsNotTheRuleIsThePopup() = runTest {
+        withGoal()
+        viewModel.load("m1")
+        server.editRefusal = IllegalStateException("offline")
+
+        viewModel.onEditEvent("g1", request)
+
+        assertEquals(getString(Res.string.edit_save_failed_body), idle.transientError)
+        assertNull(idle.editRefusal)
+        assertFalse(idle.isUpdatingMatch)
+    }
+
+    @Test
+    fun anEditIsOnlySentForStaffAfterAGameFollowedLive() = runTest {
+        // Staff, a game followed live: sent.
+        withGoal()
+        viewModel.load("m1")
+        viewModel.onEditEvent("g1", request)
+        assertEquals(1, server.editsSent.size)
+
+        // Without the right to change the game: nothing is sent.
+        server.details = server.details.copy(canManageLiveMatch = false)
+        viewModel.load("m1", forceReload = true)
+        viewModel.onEditEvent("g1", request)
+        assertEquals(1, server.editsSent.size)
+
+        // A game entered after it was played: nothing is sent.
+        server.details = server.details.copy(canManageLiveMatch = true, match = server.details.match.copy(enteredAfterGame = true))
+        viewModel.load("m1", forceReload = true)
+        viewModel.onEditEvent("g1", request)
+        assertEquals(1, server.editsSent.size)
+        assertTrue(server.editsSent.all { it.first == "g1" })
     }
 }

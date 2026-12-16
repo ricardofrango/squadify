@@ -45,7 +45,7 @@ import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
  * null: none picked yet. A bar too narrow for its segments (under 280dp, or text at 200%) breaks into
  * rows of three, in the same outline. [ink]: the Change minute sheet's look (the design canvas), a bar drawn in that
  * ink on the sheet's own colour ([inkOn]): the selected segment filled with the ink, the rest transparent.
- * [enabled] false locks it.
+ * [enabled] false locks it. [leading]: something drawn before a segment's label (the card colour's swatch).
  */
 @Composable
 fun <T> ChoiceSegments(
@@ -56,7 +56,8 @@ fun <T> ChoiceSegments(
     modifier: Modifier = Modifier,
     ink: Color? = null,
     inkOn: Color = Color.White,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    leading: (@Composable (T) -> Unit)? = null
 ) {
     val shape = RoundedCornerShape(12.dp)
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -80,7 +81,8 @@ fun <T> ChoiceSegments(
                             modifier = Modifier.weight(1f),
                             ink = ink,
                             inkOn = inkOn,
-                            enabled = enabled
+                            enabled = enabled,
+                            leading = leading?.let { draw -> { draw(option) } }
                         )
                     }
                 }
@@ -97,7 +99,8 @@ private fun ChoiceSegment(
     modifier: Modifier = Modifier,
     ink: Color? = null,
     inkOn: Color = Color.White,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null
 ) {
     Box(
         modifier
@@ -112,18 +115,21 @@ private fun ChoiceSegment(
             .padding(horizontal = 2.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
-                fontFeatureSettings = "tnum"
-            ),
-            color = if (ink != null) (if (isSelected) inkOn else ink) else if (isSelected) Color.White else DeepCarbon,
-            textAlign = TextAlign.Center
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            leading?.invoke()
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                    fontFeatureSettings = "tnum"
+                ),
+                color = if (ink != null) (if (isSelected) inkOn else ink) else if (isSelected) Color.White else DeepCarbon,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

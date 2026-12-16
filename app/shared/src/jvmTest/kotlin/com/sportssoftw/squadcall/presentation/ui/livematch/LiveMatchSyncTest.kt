@@ -58,6 +58,9 @@ import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import squadcall.app.shared.generated.resources.Res
+import squadcall.app.shared.generated.resources.edit_clash_comes_on
+import squadcall.app.shared.generated.resources.edit_clash_scorer_is_assist
+import squadcall.app.shared.generated.resources.edit_save_failed_body
 import squadcall.app.shared.generated.resources.msg_live_match_remove_event_refused
 import squadcall.app.shared.generated.resources.msg_live_match_remove_refused
 import kotlin.test.Test
@@ -154,7 +157,15 @@ class LiveMatchSyncTest {
             }
             return MatchEventsState(events, score)
         }
-        override suspend fun editEvent(matchId: String, eventId: String, request: com.sportssoftw.squadcall.model.EditMatchEventRequest): MatchEventsState = error("unused")
+        // Set: the next edit is refused with it, as the server refuses a goal or card edit that makes the game impossible.
+        var editRefusal: Exception? = null
+        val editsSent = mutableListOf<Pair<String, com.sportssoftw.squadcall.model.EditMatchEventRequest>>()
+        override suspend fun editEvent(matchId: String, eventId: String, request: com.sportssoftw.squadcall.model.EditMatchEventRequest): MatchEventsState {
+            editsSent += eventId to request
+            editRefusal?.let { throw it }
+            events = events.map { if (it.id == eventId) it.copy(minute = request.minute, period = request.period, playerId = request.playerId ?: it.playerId) else it }
+            return MatchEventsState(events, score)
+        }
         // Set: the next delete is refused with it, as the server refuses a removal that later substitutions need.
         var deleteRefusal: Exception? = null
         val deletesSent = mutableListOf<String>()
@@ -177,7 +188,8 @@ class LiveMatchSyncTest {
         GetMatchDetailsUseCase(server), GetMatchEventsUseCase(server), GetMatchScoreUseCase(server), StartMatchUseCase(server),
         UpdateMatchStatusUseCase(server), PauseMatchUseCase(server), ResumeMatchUseCase(server), SetMatchMinuteUseCase(server),
         AddMatchEventUseCase(server), DeleteMatchEventUseCase(server), ObserveLiveMatchUseCase(server), SetMatchLineupUseCase(server),
-        TakeOverLiveMatchUseCase(server), UpdateMatchUseCase(server), com.sportssoftw.squadcall.domain.usecase.MoveSubstitutionUseCase(server)
+        TakeOverLiveMatchUseCase(server), UpdateMatchUseCase(server), com.sportssoftw.squadcall.domain.usecase.MoveSubstitutionUseCase(server),
+        com.sportssoftw.squadcall.domain.usecase.EditMatchEventUseCase(server)
     )
 
     // The view model's own dispatcher: its clock moves only when a test advances it (the reconnect waits).
@@ -627,5 +639,119 @@ class LiveMatchSyncTest {
         server.deleteRefusal = null
         viewModel.onDeleteEvent("g5")
         assertNull(idle.error)
+    }
+
+    // ---- Editing a goal or card in place (TECHNICAL_DECISIONS §101) ----
+
+    private fun clash(kind: com.sportssoftw.squadcall.model.SubstitutionClashKind, player: String?, minute: Int? = null, type: EventType? = null) =
+        com.sportssoftw.squadcall.data.remote.ApiException(
+            400, "SUB_001", "refused",
+            substitutionClash = com.sportssoftw.squadcall.model.SubstitutionClash(kind, player, eventType = type, minute = minute, period = 1)
+        )
+
+    @Test
+    fun editingAGoalReplacesTheRowsFromTheAnswer() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        server.score = MatchScore("m1", 1, 0)
+        viewModel.load("m1")
+        val request = com.sportssoftw.squadcall.model.EditMatchEventRequest(minute = 3, period = 1, playerId = "p4")
+
+        viewModel.onEditEvent("g5", request)
+
+        assertEquals(listOf("g5" to request), server.editsSent)
+        assertEquals(listOf("g5", "so", "si"), idle.events.map { it.id })
+        assertEquals(listOf(3, 10, 10), idle.events.map { it.minute })
+        assertEquals("p4", idle.events.first().playerId)
+        assertEquals(MatchScore("m1", 1, 0), idle.score)
+        assertNull(idle.error)
+        assertNull(idle.editRefusal)
+        assertFalse(idle.isSubmitting)
+    }
+
+    @Test
+    fun aRefusedEditKeepsTheRowsAndTheReasonIsForTheSheetNotThePopup() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        viewModel.load("m1")
+        server.editRefusal = clash(com.sportssoftw.squadcall.model.SubstitutionClashKind.ASSIST_IS_SCORER, "p4", type = EventType.GOAL)
+
+        viewModel.onEditEvent("g5", com.sportssoftw.squadcall.model.EditMatchEventRequest(3, 1, playerId = "p4", assistPlayerId = "p4"))
+
+        assertEquals(listOf(goalAt5, subOut, subIn).sortedBy { it.minute }, idle.events)
+        assertEquals(org.jetbrains.compose.resources.getString(Res.string.edit_clash_scorer_is_assist), idle.editRefusal)
+        assertNull(idle.error)
+        assertFalse(idle.isSubmitting)
+    }
+
+    @Test
+    fun aScorerNotOnThePitchIsExplainedByWhenTheyComeOn() = runTest {
+        // Rafael (p8) comes on at 10': a goal at 3' can't be his, and the reason says when he does come on.
+        server.events = listOf(goalAt5, subOut, subIn)
+        viewModel.load("m1")
+        server.editRefusal = clash(com.sportssoftw.squadcall.model.SubstitutionClashKind.EVENT_PLAYER_NOT_ON_PITCH, "p8", minute = 3, type = EventType.GOAL)
+
+        viewModel.onEditEvent("g5", com.sportssoftw.squadcall.model.EditMatchEventRequest(3, 1, playerId = "p8"))
+
+        assertEquals(org.jetbrains.compose.resources.getString(Res.string.edit_clash_comes_on, "Rafael Lopes", "10'"), idle.editRefusal)
+    }
+
+    @Test
+    fun aFailureThatIsNotTheRuleIsThePopupAndLeavesNoReasonForTheSheet() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        viewModel.load("m1")
+        server.editRefusal = IllegalStateException("offline")
+
+        viewModel.onEditEvent("g5", com.sportssoftw.squadcall.model.EditMatchEventRequest(3, 1, playerId = "p4"))
+
+        assertEquals(org.jetbrains.compose.resources.getString(Res.string.edit_save_failed_body), idle.error)
+        assertNull(idle.editRefusal)
+        assertEquals(listOf(goalAt5, subOut, subIn).sortedBy { it.minute }, idle.events)
+    }
+
+    @Test
+    fun theReasonGoesWithTheNextActionOrDismissingTheError() = runTest {
+        server.events = listOf(goalAt5, subOut, subIn)
+        viewModel.load("m1")
+        server.editRefusal = clash(com.sportssoftw.squadcall.model.SubstitutionClashKind.ASSIST_IS_SCORER, "p4")
+        viewModel.onEditEvent("g5", com.sportssoftw.squadcall.model.EditMatchEventRequest(3, 1, playerId = "p4"))
+        assertNotNull(idle.editRefusal)
+
+        viewModel.clearError()
+        assertNull(idle.editRefusal)
+
+        viewModel.onEditEvent("g5", com.sportssoftw.squadcall.model.EditMatchEventRequest(3, 1, playerId = "p4"))
+        assertNotNull(idle.editRefusal)
+        server.editRefusal = null
+        viewModel.onEditEvent("g5", com.sportssoftw.squadcall.model.EditMatchEventRequest(4, 1, playerId = "p4"))
+        assertNull(idle.editRefusal)
+    }
+
+    @Test
+    fun anEditIsOnlySentWhileTheGameIsOnAndThisPhoneManagesIt() = runTest {
+        server.events = listOf(goalAt5)
+        val request = com.sportssoftw.squadcall.model.EditMatchEventRequest(3, 1, playerId = "p4")
+
+        // Half time: allowed.
+        server.details = start.copy(match = start.match.copy(status = MatchStatus.HALF_TIME))
+        viewModel.load("m1")
+        viewModel.onEditEvent("g5", request)
+        assertEquals(1, server.editsSent.size)
+
+        // Someone else manages the game: nothing is sent.
+        server.details = start.copy(liveManagedByOther = true)
+        viewModel.load("m1")
+        viewModel.onEditEvent("g5", request)
+        assertEquals(1, server.editsSent.size)
+
+        // Without the right to manage it: nothing is sent.
+        server.details = start.copy(canManageLiveMatch = false)
+        viewModel.load("m1")
+        viewModel.onEditEvent("g5", request)
+        assertEquals(1, server.editsSent.size)
+
+        // Not started: nothing is sent.
+        server.details = start.copy(match = start.match.copy(status = MatchStatus.SCHEDULED))
+        viewModel.load("m1")
+        viewModel.onEditEvent("g5", request)
+        assertEquals(1, server.editsSent.size)
     }
 }
