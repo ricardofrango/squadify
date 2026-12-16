@@ -274,6 +274,25 @@ class LiveMatchSyncTest {
         assertEquals(filter, idle.eventFilter)
     }
 
+    @Test
+    fun loadingTheSameGameAgainKeepsTheFilterAndTabButAnotherGameStartsEmpty() = runTest {
+        viewModel.load("m1")
+        val filter = EventFilter(setOf(EventFilterType.CARDS))
+        viewModel.onEventFilterChange(filter)
+        viewModel.onTabSelected(LiveMatchTab.EVENTS)
+
+        // The screen came back after a rotation.
+        viewModel.load("m1")
+        assertEquals(filter, idle.eventFilter)
+        assertEquals(LiveMatchTab.EVENTS, idle.selectedTab)
+
+        // Another game: the state is rebuilt empty.
+        server.details = server.details.copy(match = server.details.match.copy(id = "m2"))
+        viewModel.load("m2")
+        assertEquals(EventFilter(), idle.eventFilter)
+        assertEquals(LiveMatchTab.PITCH, idle.selectedTab)
+    }
+
     // ---- A change answers with the events and the score: no reads after it (TECHNICAL_DECISIONS §94) ----
 
     @Test

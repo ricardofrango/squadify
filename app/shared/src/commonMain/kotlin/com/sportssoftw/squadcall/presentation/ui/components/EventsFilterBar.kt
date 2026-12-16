@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -167,11 +169,12 @@ internal fun EventsFilterBar(
             }
             item(key = "sep-2") { Separator(palette) }
             item(key = "player") {
+                // A player who isn't in the call-up list (stale id) reads as no player.
                 val chosen = players.firstOrNull { it.id == filter.playerId }
                 MenuChip(
                     label = chosen?.name?.substringBefore(' ') ?: stringResource(Res.string.ef_player),
                     leading = Res.drawable.ic_player,
-                    active = filter.playerId != null,
+                    active = chosen != null,
                     palette = palette,
                     description = chosen?.name?.let { stringResource(Res.string.ef_player) + ": " + it },
                     onClick = { playerSheet = true }
@@ -206,7 +209,7 @@ internal fun EventsFilterBar(
 @Composable
 internal fun EventsFilterEmpty(onClear: () -> Unit, dark: Boolean, modifier: Modifier = Modifier) {
     val palette = remember(dark) { FilterPalette(dark) }
-    Column(modifier.fillMaxWidth().padding(top = 48.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 48.dp, start = 24.dp, end = 24.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(56.dp).background(palette.emptyCircle, CircleShape), contentAlignment = Alignment.Center) {
             Icon(painterResource(Res.drawable.ic_ev_filter_off), contentDescription = null, tint = palette.secondary, modifier = Modifier.size(26.dp))
         }

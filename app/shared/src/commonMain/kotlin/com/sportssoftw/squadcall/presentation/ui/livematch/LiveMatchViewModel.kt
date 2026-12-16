@@ -180,6 +180,8 @@ class LiveMatchViewModel(
 
     fun load(matchId: String) {
         this.matchId = matchId
+        // Loading the same game again (the screen came back after a rotation) keeps its tab and Events filter.
+        val previous = (_state.value as? LiveMatchUiState.Idle)?.takeIf { it.details.match.id == matchId }
         viewModelScope.launch {
             _state.update { LiveMatchUiState.Loading }
             try {
@@ -187,7 +189,7 @@ class LiveMatchViewModel(
                 val started = details.match.status != MatchStatus.SCHEDULED
                 val events = if (started) getMatchEventsUseCase(matchId) else emptyList()
                 val score = if (started) getMatchScoreUseCase(matchId) else MatchScore(matchId, 0, 0)
-                _state.update { LiveMatchUiState.Idle(details = details, events = events, score = score) }
+                _state.update { LiveMatchUiState.Idle(details = details, events = events, score = score, selectedTab = previous?.selectedTab ?: LiveMatchTab.PITCH, eventFilter = previous?.eventFilter ?: EventFilter()) }
                 subscribeToLiveUpdates()
             } catch (e: Exception) {
                 _state.update { LiveMatchUiState.Error(getString(Res.string.msg_failed_to_load_match)) }

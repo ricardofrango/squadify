@@ -1586,9 +1586,6 @@
     <string name="md_name_assists">Assistências</string>
     <string name="md_unused">Não utilizados: %1$s</string>
     <string name="md_no_stats">Não há estatísticas de jogadores neste jogo.</string>
-    <string name="md_filter_all">Todos</string>
-    <string name="md_filter_goals">Golos</string>
-    <string name="md_filter_subs">Substituições</string>
     <string name="md_filter_cards">Cartões</string>
     <string name="md_no_events">Não há eventos deste tipo.</string>
     <string name="md_goals">Golos</string>
