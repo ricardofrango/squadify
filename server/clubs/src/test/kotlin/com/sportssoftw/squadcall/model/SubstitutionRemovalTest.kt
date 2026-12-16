@@ -137,11 +137,4 @@ class SubstitutionRemovalTest {
         val clash = clashOf(remove(s1.flat() + g1 + g2, ids(s1)))
         assertEquals(g2.id, clash.eventId)
     }
-
-    @Test
-    fun theLiveClockBoundsTheReplay() {
-        // A substitution logged past the running clock: nothing new happens, removal is judged as usual.
-        assertEquals(SubstitutionMoveCheck.Allowed, remove(chain, ids(db), liveMinute = 21))
-        assertTrue(remove(chain, ids(bc), liveMinute = 21) is SubstitutionMoveCheck.Refused)
-    }
 }

@@ -37,6 +37,7 @@ import com.sportssoftw.squadcall.presentation.errorMessage
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.msg_failed_to_load_match
 import squadcall.app.shared.generated.resources.msg_live_match_action_failed
+import squadcall.app.shared.generated.resources.msg_live_match_remove_event_refused
 import squadcall.app.shared.generated.resources.msg_live_match_remove_refused
 import com.sportssoftw.squadcall.model.MatchEvent
 import kotlinx.coroutines.Job
@@ -482,7 +483,7 @@ class LiveMatchViewModel(
         val after = try {
             deleteMatchEventUseCase(matchId, eventId)
         } catch (e: ApiException) {
-            return@runSubmitting removalRefusal(e, current)
+            return@runSubmitting removalRefusal(e, current, current.events.any { it.id == eventId && it.type in substitutionTypes })
         }
         // Deleting a goal also removes its linked assist on the server, and a substitution record its pair
         // -- drop them here too.
@@ -502,17 +503,19 @@ class LiveMatchViewModel(
         val after = try {
             deleteMatchEventUseCase(matchId, outEventId)
         } catch (e: ApiException) {
-            return@runSubmitting removalRefusal(e, current)
+            return@runSubmitting removalRefusal(e, current, true)
         }
         ({ it.copy(events = it.events.filterNot { e -> e.id == outEventId || e.id == inEventId }, score = after.score) })
     }
 
+    private val substitutionTypes = setOf(EventType.SUBSTITUTION_OUT, EventType.SUBSTITUTION_IN)
+
     /** The server's refusal of a removal (SUB_001) as the error line, prefixed so it reads as the removal being refused; anything else is rethrown. */
-    private suspend fun removalRefusal(e: ApiException, current: LiveMatchUiState.Idle): (LiveMatchUiState.Idle) -> LiveMatchUiState.Idle {
+    private suspend fun removalRefusal(e: ApiException, current: LiveMatchUiState.Idle, isSubstitution: Boolean): (LiveMatchUiState.Idle) -> LiveMatchUiState.Idle {
         val clash = e.substitutionClash ?: throw e
         val players = current.details.callUps.associate { it.callUp.playerId to it.player }
         val reason = substitutionClashMessage(clash) { id -> players[id]?.let { "${it.firstName} ${it.lastName}" } ?: "-" }
-        val message = getString(Res.string.msg_live_match_remove_refused, reason)
+        val message = getString(if (isSubstitution) Res.string.msg_live_match_remove_refused else Res.string.msg_live_match_remove_event_refused, reason)
         return { it.copy(error = message) }
     }
 

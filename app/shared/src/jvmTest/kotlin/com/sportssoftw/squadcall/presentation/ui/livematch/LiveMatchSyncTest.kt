@@ -58,6 +58,7 @@ import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import squadcall.app.shared.generated.resources.Res
+import squadcall.app.shared.generated.resources.msg_live_match_remove_event_refused
 import squadcall.app.shared.generated.resources.msg_live_match_remove_refused
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -562,10 +563,11 @@ class LiveMatchSyncTest {
             )
         )
 
-        viewModel.onDeleteEvent("so")
+        viewModel.onDeleteEvent("g5")
 
         assertEquals(3, idle.events.size)
-        val prefix = org.jetbrains.compose.resources.getString(Res.string.msg_live_match_remove_refused, "")
-        assertTrue(assertNotNull(idle.error).startsWith(prefix))
+        val prefix = org.jetbrains.compose.resources.getString(Res.string.msg_live_match_remove_event_refused, "")
+        val error = assertNotNull(idle.error)
+        assertTrue(error.startsWith(prefix) && error.length > prefix.length && "20'" in error, error)
     }
 }

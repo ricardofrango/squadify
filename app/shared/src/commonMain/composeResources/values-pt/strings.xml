@@ -375,6 +375,7 @@
     <!-- Live Match Console -->
     <string name="msg_live_match_action_failed">Ocorreu um erro. Por favor, tente novamente.</string>
     <string name="msg_live_match_remove_refused">Não é possível remover esta substituição: %1$s</string>
+    <string name="msg_live_match_remove_event_refused">Não é possível remover este evento: %1$s</string>
     <string name="msg_live_match_read_only">Pode acompanhar aqui, mas só um treinador ou membro da equipa técnica pode iniciar o jogo, registar eventos ou gerir o cronómetro.</string>
     <string name="label_half_length">Duração da parte</string>
     <string name="label_starting_xi">Equipa inicial</string>
