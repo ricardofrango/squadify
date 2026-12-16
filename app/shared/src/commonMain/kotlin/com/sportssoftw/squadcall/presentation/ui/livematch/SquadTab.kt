@@ -27,6 +27,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,8 +39,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -63,6 +66,7 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import squadcall.app.shared.generated.resources.*
 
@@ -144,7 +148,7 @@ internal fun SquadMinutesTab(
                 rows(sorted.sentOff, RowKind.SENT_OFF)
             }
         }
-        val listPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
+        val listPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
 
         if (sideBySide) {
             Column(Modifier.fillMaxSize()) {
@@ -152,6 +156,7 @@ internal fun SquadMinutesTab(
                     TeamSummaryCard(summary, Modifier.width(330.dp))
                     SortButtons(sort, { sort = it }, Modifier.weight(1f))
                 }
+                HeaderDivider()
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = listPadding, verticalArrangement = spacing) { onPitch() }
                     LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = listPadding, verticalArrangement = spacing) { benchAndSentOff() }
@@ -164,6 +169,7 @@ internal fun SquadMinutesTab(
                     TeamSummaryCard(summary, Modifier.fillMaxWidth())
                     SortButtons(sort, { sort = it }, Modifier.fillMaxWidth())
                 }
+                HeaderDivider()
                 LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = listPadding, verticalArrangement = spacing) {
                     onPitch(); benchAndSentOff()
                 }
@@ -175,6 +181,12 @@ internal fun SquadMinutesTab(
 // ---------------------------------------------------------------------------------------------
 // Fixed header
 // ---------------------------------------------------------------------------------------------
+
+/** The line under the fixed header: the list scrolls beneath it. */
+@Composable
+private fun HeaderDivider() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+}
 
 /** Shots, on goal, fouls and corners: "us – them", ours in white and theirs dimmer. */
 @Composable
@@ -239,15 +251,15 @@ private fun SortButtons(selected: LiveSquadSort, onSelect: (LiveSquadSort) -> Un
         LiveSquadSort.entries.forEach { sort ->
             val on = sort == selected
             val color = if (on) DeepCarbon else Color.White
-            // A 48dp touch target around the 44dp button.
-            Box(
-                Modifier.weight(1f).height(48.dp).selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(sort) }),
-                contentAlignment = Alignment.Center
-            ) {
+            // The IconButton pattern: a 48dp touch target around the 44dp button, whose ripple is clipped to its shape.
+            val shape = RoundedCornerShape(12.dp)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Column(
-                    Modifier.fillMaxWidth().height(44.dp)
-                        .background(if (on) Color.White else Color.Transparent, RoundedCornerShape(12.dp))
-                        .border(1.dp, if (on) Color.White else Color.White.copy(alpha = 0.24f), RoundedCornerShape(12.dp)),
+                    Modifier.fillMaxWidth().minimumInteractiveComponentSize().heightIn(min = 44.dp)
+                        .clip(shape)
+                        .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(sort) })
+                        .background(if (on) Color.White else Color.Transparent, shape)
+                        .border(1.dp, if (on) Color.White else Color.White.copy(alpha = 0.24f), shape),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                 ) {
@@ -304,8 +316,14 @@ private fun SquadStatRow(
     }
     // Looks tappable by an arrow; without one (a viewer, a sent-off player) the strip runs to the edge.
     val tappable = onClick != null
-    Surface(onClick = onClick ?: {}, enabled = tappable, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp), color = bg, border = border) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = look.padding), verticalArrangement = Arrangement.spacedBy(look.lineGap)) {
+    // One description for the whole row, naming only the stats that aren't zero; the visible texts and icons add nothing to it.
+    val description = rowDescription(row, minutes.minutes(id), isGoalkeeper, sentOff)
+    Surface(
+        onClick = onClick ?: {}, enabled = tappable,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = description },
+        shape = RoundedCornerShape(14.dp), color = bg, border = border
+    ) {
+        Column(Modifier.clearAndSetSemantics { }.padding(horizontal = 10.dp, vertical = look.padding), verticalArrangement = Arrangement.spacedBy(look.lineGap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // The badge's own width (photo size + 8dp) is the gap to the name, and the strip's indent below.
                 PlayerBadge(
@@ -351,13 +369,36 @@ private fun SquadStatRow(
     }
 }
 
+/** 1 is the singular; anything else (0 too) the plural, whatever the language's own rule for zero. */
+private fun quantity(n: Int) = if (n == 1) 1 else 2
+
+/** "Rodrigo Silva, 22 minutes, 2 goals, 1 assist, 3 of 4 shots on goal, 2 fouls, yellow card": the non-zero stats only. */
+@Composable
+private fun rowDescription(row: SquadPlayerRow, minutes: Int, isGoalkeeper: Boolean, sentOff: Boolean): String {
+    val stats = row.stats
+    val parts = buildList {
+        add("${row.player.firstName} ${row.player.lastName}")
+        add(pluralStringResource(Res.plurals.lm_cd_minutes, quantity(minutes), minutes))
+        if (isGoalkeeper) add(pluralStringResource(Res.plurals.lm_cd_conceded, quantity(stats.conceded), stats.conceded).let { "${stringResource(Res.string.lm_cd_goalkeeper)}, $it" })
+        if (stats.goals > 0) add(pluralStringResource(Res.plurals.lm_cd_goals, quantity(stats.goals), stats.goals))
+        if (stats.assists > 0) add(pluralStringResource(Res.plurals.lm_cd_assists, quantity(stats.assists), stats.assists))
+        if (stats.shots > 0) add(stringResource(Res.string.lm_cd_shots, stats.shotsOnGoal, stats.shots))
+        if (stats.fouls > 0) add(pluralStringResource(Res.plurals.lm_cd_fouls, quantity(stats.fouls), stats.fouls))
+        if (stats.ownGoals > 0) add(pluralStringResource(Res.plurals.lm_cd_own_goals, quantity(stats.ownGoals), stats.ownGoals))
+        if (stats.redCards > 0) add(stringResource(Res.string.lm_cd_red_card))
+        else if (stats.yellowCards > 0) add(stringResource(Res.string.lm_cd_yellow_card))
+        if (sentOff) add(stringResource(Res.string.label_sent_off))
+    }
+    return parts.joinToString(", ")
+}
+
 /** A small label next to the name: "GK · 2 conceded", "OG". */
 @Composable
 private fun Tag(text: String) {
     Text(
         text, color = Color.White.copy(alpha = 0.85f), maxLines = 1, softWrap = false,
         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold),
-        modifier = Modifier.height(18.dp).background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp)
+        modifier = Modifier.heightIn(min = 18.dp).background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp)
     )
 }
 
@@ -377,7 +418,7 @@ private fun StatStrip(stats: PlayerLiveStats, look: RowLook, textColor: Color, m
 private fun RowScope.StatCell(icon: DrawableResource, value: String, iconColor: Color, textColor: Color) {
     // Nothing to show: the icon alone, dimmed.
     Row(
-        Modifier.weight(1f).height(20.dp).alpha(if (value.isEmpty()) 0.22f else 1f),
+        Modifier.weight(1f).heightIn(min = 20.dp).alpha(if (value.isEmpty()) 0.22f else 1f),
         horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -392,7 +433,7 @@ private fun RowScope.StatCell(icon: DrawableResource, value: String, iconColor: 
 @Composable
 private fun RowScope.CardCell(stats: PlayerLiveStats) {
     val color = if (stats.redCards > 0) RedCard else if (stats.yellowCards > 0) YellowCard else null
-    Box(Modifier.weight(1f).height(20.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.weight(1f).heightIn(min = 20.dp), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(1.5.dp)
         Box(
             Modifier.size(width = 6.dp, height = 10.dp)

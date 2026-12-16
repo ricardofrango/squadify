@@ -929,6 +929,16 @@
     <string name="lm_own_goal_tag">AG</string>
     <string name="lm_sort_players_by">Ordenar jogadores por</string>
     <string name="lm_team_stats_desc">Estatísticas da equipa, nós – eles</string>
+    <string name="lm_cd_goalkeeper">guarda-redes</string>
+    <string name="lm_cd_shots">%1$d de %2$d remates à baliza</string>
+    <string name="lm_cd_yellow_card">cartão amarelo</string>
+    <string name="lm_cd_red_card">cartão vermelho</string>
+    <plurals name="lm_cd_minutes"><item quantity="one">%1$d minuto</item><item quantity="other">%1$d minutos</item></plurals>
+    <plurals name="lm_cd_conceded"><item quantity="one">%1$d sofrido</item><item quantity="other">%1$d sofridos</item></plurals>
+    <plurals name="lm_cd_goals"><item quantity="one">%1$d golo</item><item quantity="other">%1$d golos</item></plurals>
+    <plurals name="lm_cd_assists"><item quantity="one">%1$d assistência</item><item quantity="other">%1$d assistências</item></plurals>
+    <plurals name="lm_cd_fouls"><item quantity="one">%1$d falta</item><item quantity="other">%1$d faltas</item></plurals>
+    <plurals name="lm_cd_own_goals"><item quantity="one">%1$d autogolo</item><item quantity="other">%1$d autogolos</item></plurals>
     <string name="lm_pause_cd">Pausar o tempo de jogo</string>
     <string name="lm_resume_cd">Retomar o tempo de jogo</string>
     <string name="lm_correct_clock">Acertar o tempo</string>

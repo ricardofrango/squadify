@@ -932,6 +932,16 @@
     <string name="lm_own_goal_tag">OG</string>
     <string name="lm_sort_players_by">Sort players by</string>
     <string name="lm_team_stats_desc">Team stats, us – them</string>
+    <string name="lm_cd_goalkeeper">goalkeeper</string>
+    <string name="lm_cd_shots">%1$d of %2$d shots on goal</string>
+    <string name="lm_cd_yellow_card">yellow card</string>
+    <string name="lm_cd_red_card">red card</string>
+    <plurals name="lm_cd_minutes"><item quantity="one">%1$d minute</item><item quantity="other">%1$d minutes</item></plurals>
+    <plurals name="lm_cd_conceded"><item quantity="one">%1$d conceded</item><item quantity="other">%1$d conceded</item></plurals>
+    <plurals name="lm_cd_goals"><item quantity="one">%1$d goal</item><item quantity="other">%1$d goals</item></plurals>
+    <plurals name="lm_cd_assists"><item quantity="one">%1$d assist</item><item quantity="other">%1$d assists</item></plurals>
+    <plurals name="lm_cd_fouls"><item quantity="one">%1$d foul</item><item quantity="other">%1$d fouls</item></plurals>
+    <plurals name="lm_cd_own_goals"><item quantity="one">%1$d own goal</item><item quantity="other">%1$d own goals</item></plurals>
     <string name="lm_pause_cd">Pause match clock</string>
     <string name="lm_resume_cd">Resume match clock</string>
     <string name="lm_correct_clock">Correct the clock</string>

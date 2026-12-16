@@ -1,6 +1,8 @@
 package com.sportssoftw.squadcall.presentation.ui.livematch
 
 import com.sportssoftw.squadcall.model.EventType
+import com.sportssoftw.squadcall.model.Match
+import com.sportssoftw.squadcall.model.MatchStatus
 import com.sportssoftw.squadcall.model.MatchEvent
 import com.sportssoftw.squadcall.model.Player
 import com.sportssoftw.squadcall.model.PlayerMinutes
@@ -114,6 +116,14 @@ class LiveSquadStatsTest {
     }
 
     @Test
+    fun theOpponentsGoalsAloneAreTheirShotsAndShotsOnGoal() {
+        // Nothing but goals recorded: matchTallies leaves their shots null, but live the summary still counts them.
+        val summary = teamSummary(listOf(event(EventType.GOAL, isOpponent = true), event(EventType.GOAL, isOpponent = true)))
+        assertEquals(2, summary.onGoal.them)
+        assertEquals(2, summary.shots.them)
+    }
+
+    @Test
     fun anEmptyGameHasZeroEverywhere() {
         val summary = teamSummary(emptyList())
         assertEquals(TeamSummary(UsThem(0, 0), UsThem(0, 0), UsThem(0, 0), UsThem(0, 0)), summary)
@@ -130,16 +140,17 @@ class LiveSquadStatsTest {
     )
 
     private val minutes = minutesOf("a" to 20, "b" to 12, "c" to 12, "d" to 0, "e" to 8, "f" to 8, "x" to 9, "y" to 15)
+    // The groups come in an order no sort produces (most minutes last, fewest first on the pitch...), so a sort that is dropped fails.
     private val squad = DerivedSquad(
         onPitch = listOf(
+            row("c", 3, PlayerLiveStats(goals = 2, assists = 1, shots = 1, shotsOnGoal = 1, fouls = 3)),
             row("a", 1, PlayerLiveStats(goals = 1, assists = 0, shots = 2, shotsOnGoal = 1, fouls = 3)),
-            row("b", 2, PlayerLiveStats(goals = 2, assists = 1, shots = 5, shotsOnGoal = 2, fouls = 0)),
-            row("c", 3, PlayerLiveStats(goals = 2, assists = 1, shots = 1, shotsOnGoal = 1, fouls = 3))
+            row("b", 2, PlayerLiveStats(goals = 2, assists = 1, shots = 5, shotsOnGoal = 2, fouls = 0))
         ),
         bench = listOf(
-            row("d", 4, PlayerLiveStats(goals = 0)),
+            row("f", 6, PlayerLiveStats(goals = 1, assists = 0, shots = 3, shotsOnGoal = 0, fouls = 1)),
             row("e", 5, PlayerLiveStats(goals = 1, assists = 2, shots = 1, shotsOnGoal = 1, fouls = 1)),
-            row("f", 6, PlayerLiveStats(goals = 1, assists = 0, shots = 3, shotsOnGoal = 0, fouls = 1))
+            row("d", 4, PlayerLiveStats(goals = 0))
         ),
         sentOff = listOf(
             row("x", 7, PlayerLiveStats(fouls = 1)),
@@ -148,6 +159,23 @@ class LiveSquadStatsTest {
     )
 
     private fun DerivedSquad.ids() = Triple(onPitch.map { it.player.id }, bench.map { it.player.id }, sentOff.map { it.player.id })
+
+    // ---- deriveSquad ----
+
+    @Test
+    fun deriveSquadAttachesEachPlayersStatsAndAPlayerWithNoEventsGetsZeros() {
+        val match = Match(id = "m1", clubId = "c1", teamId = "t1", opponentId = "o1", dateTime = Instant.fromEpochMilliseconds(0), status = MatchStatus.LIVE)
+        val details = previewLiveDetails(match)
+        val events = listOf(event(EventType.GOAL, "p7"), event(EventType.FOUL, "p7"), event(EventType.GOAL, isOpponent = true, goalkeeper = "p1"))
+        val squadMinutes = squadMinutes(details, events, liveMinute = 10)
+        val derived = deriveSquad(details, events, squadMinutes)
+        val all = (derived.onPitch + derived.bench + derived.sentOff).associateBy { it.player.id }
+        assertEquals(9, all.size)
+        assertEquals(PlayerLiveStats(goals = 1, shots = 1, shotsOnGoal = 1, fouls = 1), all.getValue("p7").stats)
+        assertEquals(1, all.getValue("p1").stats.conceded)
+        assertEquals(PlayerLiveStats(), all.getValue("p2").stats)
+        assertEquals(PlayerLiveStats(), all.getValue("p9").stats)
+    }
 
     @Test
     fun byMinutesThePitchHasMostFirstAndTheBenchFewestFirst() {
