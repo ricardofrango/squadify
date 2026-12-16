@@ -1,5 +1,26 @@
 package com.sportssoftw.squadcall.presentation.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.unit.sp
+import org.jetbrains.compose.resources.painterResource
+import squadcall.app.shared.generated.resources.ic_warning
+import squadcall.app.shared.generated.resources.sub_move_earlier
+import squadcall.app.shared.generated.resources.sub_move_later
+import squadcall.app.shared.generated.resources.sub_move_now
+import squadcall.app.shared.generated.resources.sub_move_range
+import squadcall.app.shared.generated.resources.sub_move_range_half
+import squadcall.app.shared.generated.resources.sub_move_logged
+import squadcall.app.shared.generated.resources.sub_move_logged_half
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -142,7 +163,10 @@ internal fun SubstitutionMinuteSheet(
 ) {
     val dark = match.status != MatchStatus.FINISHED
     val text = if (dark) Color.White else DeepCarbon
-    val muted = text.copy(alpha = 0.6f)
+    val sheetColor = if (dark) CarbonGray else Color.White
+    val secondary = text.copy(alpha = 0.78f)
+    val muted = text.copy(alpha = 0.62f)
+    val errorColor = if (dark) ErrorOnDark else ErrorOnLight
 
     val halves = matchHalves(match, liveMinute)
     val initialPeriod = remember(pair.out.id) {
@@ -164,16 +188,25 @@ internal fun SubstitutionMinuteSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (dark) CarbonGray else Color.White
+        containerColor = sheetColor,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        scrimColor = Color.Black.copy(alpha = if (dark) 0.55f else 0.32f),
+        dragHandle = {
+            Box(Modifier.padding(top = 10.dp).size(width = 32.dp, height = 4.dp).background(if (dark) Color.White.copy(alpha = 0.3f) else CarbonGray.copy(alpha = 0.25f), RoundedCornerShape(2.dp)))
+        }
     ) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Column {
-                Text(stringResource(Res.string.sub_move_title), color = text, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
-                Spacer(Modifier.height(4.dp))
-                Text("$outName → $inName", color = muted, style = MaterialTheme.typography.bodyMedium)
+        // While saving, everything but the Save button's own spinner is locked and faded.
+        val lock = if (saving) 0.38f else 1f
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 34.dp).navigationBarsPadding()) {
+            Column(Modifier.alpha(lock)) {
+                Text(stringResource(Res.string.sub_move_title), color = text, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold))
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(24.dp).background(if (dark) Color.White.copy(alpha = 0.12f) else DeepCarbon.copy(alpha = 0.08f), CircleShape), contentAlignment = Alignment.Center) {
+                        Text("⇄", color = text, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text("$outName → $inName", color = secondary, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium))
+                }
             }
             if (halves.size == 2) {
                 ChoiceSegments(
@@ -183,45 +216,72 @@ internal fun SubstitutionMinuteSheet(
                     onSelected = { half ->
                         period = half
                         halves.getOrNull(half - 1)?.let { minute = minute.coerceIn(it.first, it.last) }
-                    }
+                    },
+                    modifier = Modifier.padding(top = 20.dp).alpha(lock),
+                    ink = text,
+                    inkOn = sheetColor,
+                    enabled = !saving
                 )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                RoundStepButton("−", onClick = { minute = (minute - 1).coerceIn(range.first, range.last) }, enabled = minute > range.first, dark = dark)
-                Text(
-                    minuteLabel,
-                    color = text,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(min = 112.dp).semantics { contentDescription = minuteLabel }
-                )
-                RoundStepButton("+", onClick = { minute = (minute + 1).coerceIn(range.first, range.last) }, enabled = minute < range.last, dark = dark)
             }
             val reason = substitutionMoveReason(refused?.let { substitutionClashText(it, nameOf) }, error, lastSaved, minute to period)
-            if (reason != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 22.dp).alpha(lock), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                RoundStepButton("", onClick = { minute = (minute - 1).coerceIn(range.first, range.last) }, enabled = minute > range.first && !saving, dark = dark, size = 64.dp, symbol = StepSymbol.Minus, description = stringResource(Res.string.sub_move_earlier))
                 Text(
-                    reason,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
+                    minuteLabel,
+                    color = if (reason != null) errorColor else text,
+                    style = MaterialTheme.typography.displayMedium.copy(fontSize = 56.sp, lineHeight = 64.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.padding(horizontal = 20.dp).width(128.dp).semantics { contentDescription = minuteLabel }
                 )
+                RoundStepButton("", onClick = { minute = (minute + 1).coerceIn(range.first, range.last) }, enabled = minute < range.last && !saving, dark = dark, size = 64.dp, symbol = StepSymbol.Plus, description = stringResource(Res.string.sub_move_later))
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val halfLabel = stringResource(if (period == 1) Res.string.label_first_half else Res.string.label_second_half)
+            val now = if (liveMinute != null && range.last == liveMinute && (halves.size < 2 || period == 2)) " " + stringResource(Res.string.sub_move_now) else ""
+            Text(
+                (if (halves.size == 2) stringResource(Res.string.sub_move_range_half, halfLabel, range.first, range.last) else stringResource(Res.string.sub_move_range, range.first, range.last)) + now,
+                color = muted,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp).alpha(lock)
+            )
+            // A fixed two-line slot, so the buttons don't jump when a reason appears.
+            Box(Modifier.fillMaxWidth().padding(top = 14.dp).heightIn(min = 44.dp).alpha(lock), contentAlignment = Alignment.TopCenter) {
+                if (reason != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) {
+                        Icon(painterResource(Res.drawable.ic_warning), contentDescription = null, tint = errorColor, modifier = Modifier.size(20.dp))
+                        Text(reason, color = errorColor, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f, fill = false))
+                    }
+                } else {
+                    Text(
+                        if (halves.size == 2) stringResource(Res.string.sub_move_logged_half, minute, halfLabel) else stringResource(Res.string.sub_move_logged, minute),
+                        color = muted,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SecondaryButton(
+                    text = stringResource(Res.string.btn_cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f).alpha(lock),
+                    enabled = !saving,
+                    neutral = !dark,
+                    color = if (dark) Color.White else null
+                )
                 PrimaryLoadingButton(
                     text = Res.string.sub_move_save,
                     submittingText = Res.string.btn_saving_changes,
                     isLoading = saving,
+                    modifier = Modifier.weight(1f),
                     enabled = refused == null && !unchanged,
                     onClick = { lastSaved = minute to period; onSave(minute, period) }
-                )
-                SecondaryButton(
-                    text = stringResource(Res.string.btn_cancel),
-                    onClick = onDismiss,
-                    neutral = !dark,
-                    color = if (dark) Color.White else null
                 )
             }
         }
     }
 }
+
+// The reason's colour on the dark console and on the light sheet (the design canvas).
+private val ErrorOnDark = Color(0xFFFF8A80)
+private val ErrorOnLight = Color(0xFFC62828)

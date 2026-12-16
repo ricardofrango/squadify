@@ -43,7 +43,9 @@ import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
  * One choice out of a few, as equal segments in one outlined bar: the selected one filled with the
  * club's accent (PitchGreen), each at least 48dp tall, its label centred in both directions. [selected]
  * null: none picked yet. A bar too narrow for its segments (under 280dp, or text at 200%) breaks into
- * rows of three, in the same outline.
+ * rows of three, in the same outline. [ink]: the Change minute sheet's look (the design canvas), a bar drawn in that
+ * ink on the sheet's own colour ([inkOn]): the selected segment filled with the ink, the rest transparent.
+ * [enabled] false locks it.
  */
 @Composable
 fun <T> ChoiceSegments(
@@ -51,7 +53,10 @@ fun <T> ChoiceSegments(
     selected: T?,
     label: @Composable (T) -> String,
     onSelected: (T) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    ink: Color? = null,
+    inkOn: Color = Color.White,
+    enabled: Boolean = true
 ) {
     val shape = RoundedCornerShape(12.dp)
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -61,18 +66,21 @@ fun <T> ChoiceSegments(
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .border(1.5.dp, CarbonGray.copy(alpha = 0.16f), shape)
+                .border(1.5.dp, if (ink != null) ink.copy(alpha = if (ink == Color.White) 0.2f else 0.16f) else CarbonGray.copy(alpha = 0.16f), shape)
         ) {
             rows.forEachIndexed { rowIndex, rowOptions ->
-                if (rowIndex > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(CarbonGray.copy(alpha = 0.12f)))
+                if (rowIndex > 0) Box(Modifier.fillMaxWidth().height(1.dp).background((ink ?: CarbonGray).copy(alpha = if (ink != null) 0.2f else 0.12f)))
                 Row(Modifier.fillMaxWidth()) {
                     rowOptions.forEachIndexed { index, option ->
-                        if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(CarbonGray.copy(alpha = 0.12f)))
+                        if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background((ink ?: CarbonGray).copy(alpha = if (ink != null) 0.2f else 0.12f)))
                         ChoiceSegment(
                             text = label(option),
                             isSelected = option == selected,
                             onClick = { onSelected(option) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            ink = ink,
+                            inkOn = inkOn,
+                            enabled = enabled
                         )
                     }
                 }
@@ -86,18 +94,21 @@ private fun ChoiceSegment(
     text: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    ink: Color? = null,
+    inkOn: Color = Color.White,
+    enabled: Boolean = true
 ) {
     Box(
         modifier
             .heightIn(min = 48.dp)
-            .background(if (isSelected) PitchGreen else Color.White)
+            .background(if (ink != null) (if (isSelected) ink else Color.Transparent) else if (isSelected) PitchGreen else Color.White)
             .semantics(mergeDescendants = true) {
                 role = Role.RadioButton
                 this.selected = isSelected
                 contentDescription = text
             }
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 2.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -110,7 +121,7 @@ private fun ChoiceSegment(
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
                 fontFeatureSettings = "tnum"
             ),
-            color = if (isSelected) Color.White else DeepCarbon,
+            color = if (ink != null) (if (isSelected) inkOn else ink) else if (isSelected) Color.White else DeepCarbon,
             textAlign = TextAlign.Center
         )
     }

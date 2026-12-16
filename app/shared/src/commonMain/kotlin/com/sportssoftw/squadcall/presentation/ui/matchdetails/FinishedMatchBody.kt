@@ -4,6 +4,10 @@ import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.StatsNotInPlanMessage
 import com.sportssoftw.squadcall.presentation.ui.components.SegmentedFilter
 import com.sportssoftw.squadcall.presentation.ui.components.SubstitutionMinuteSheet
+import com.sportssoftw.squadcall.presentation.ui.components.EditableMinuteChip
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.sportssoftw.squadcall.model.SubstitutionPair
 import com.sportssoftw.squadcall.model.MatchStatus
 import com.sportssoftw.squadcall.model.substitutionPairs
@@ -579,12 +583,23 @@ internal fun RecordEventRow(event: DisplayEvent, details: MatchDetails, onClick:
             }
         }
     }
+    val pressed = remember { MutableInteractionSource() }
+    val isPressed by pressed.collectIsPressedAsState()
+    // A substitution the viewer may edit shows its minute as a chip with a pencil and presses grey (the design canvas).
+    val editable = onClick != null && event is DisplayEvent.Substitution
     Surface(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(CardShape).clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier),
-        shape = CardShape, color = Color.White, border = BorderStroke(1.dp, CarbonGray.copy(alpha = 0.12f))
+        Modifier.fillMaxWidth().then(
+            if (onClick != null) Modifier.clip(CardShape).clickable(interactionSource = pressed, indication = if (editable) null else LocalIndication.current, onClickLabel = onClickLabel, onClick = onClick) else Modifier
+        ),
+        shape = CardShape, color = if (editable && isPressed) Color(0xFFECECEC) else Color.White, border = BorderStroke(1.dp, CarbonGray.copy(alpha = 0.12f))
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("${event.minute}'", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.5f), modifier = Modifier.width(38.dp))
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).heightIn(min = 28.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (editable) {
+                EditableMinuteChip("${event.minute}'", dark = false)
+                Spacer(Modifier.width(10.dp))
+            } else {
+                Text("${event.minute}'", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.5f), modifier = Modifier.width(38.dp))
+            }
             Box(Modifier.size(26.dp).background(markColor.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
                 Text(mark, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = if (markColor == Amber) AmberText else markColor)
             }

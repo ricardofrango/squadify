@@ -942,6 +942,14 @@
     <!-- Alterar o minuto de uma substituição (separador Eventos em direto e do jogo terminado) -->
     <string name="sub_move_title">Alterar minuto</string>
     <string name="sub_move_save">Guardar</string>
+    <string name="sub_move_earlier">Um minuto antes</string>
+    <string name="sub_move_later">Um minuto depois</string>
+    <string name="sub_move_range">%1$d'–%2$d'</string>
+    <string name="sub_move_range_half">%1$s: %2$d'–%3$d'</string>
+    <string name="sub_move_now">(agora)</string>
+    <string name="sub_move_logged">Registada aos %1$d'</string>
+    <string name="sub_move_logged_half">Registada aos %1$d' · %2$s</string>
+    <string name="sub_delete_desc">Apagar substituição</string>
     <string name="sub_clash_out_not_on">%1$s não está em campo aos %2$s</string>
     <string name="sub_clash_in_already_on">%1$s já está em campo aos %2$s</string>
     <string name="sub_clash_in_sent_off">%1$s foi expulso aos %2$s</string>

@@ -945,6 +945,14 @@
     <!-- Changing a substitution's minute (the live Events tab, the finished match's Events tab) -->
     <string name="sub_move_title">Change minute</string>
     <string name="sub_move_save">Save</string>
+    <string name="sub_move_earlier">One minute earlier</string>
+    <string name="sub_move_later">One minute later</string>
+    <string name="sub_move_range">%1$d'–%2$d'</string>
+    <string name="sub_move_range_half">%1$s: %2$d'–%3$d'</string>
+    <string name="sub_move_now">(now)</string>
+    <string name="sub_move_logged">Logged at %1$d'</string>
+    <string name="sub_move_logged_half">Logged at %1$d' · %2$s</string>
+    <string name="sub_delete_desc">Delete substitution</string>
     <string name="sub_clash_out_not_on">%1$s isn't on the pitch at %2$s</string>
     <string name="sub_clash_in_already_on">%1$s is already on the pitch at %2$s</string>
     <string name="sub_clash_in_sent_off">%1$s was sent off at %2$s</string>

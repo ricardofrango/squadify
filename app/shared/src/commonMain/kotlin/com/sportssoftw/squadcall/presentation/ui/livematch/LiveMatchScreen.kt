@@ -26,6 +26,10 @@ import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.model.MatchScore
 import com.sportssoftw.squadcall.model.substitutionPairs
 import com.sportssoftw.squadcall.presentation.ui.components.SubstitutionMinuteSheet
+import com.sportssoftw.squadcall.presentation.ui.components.EditableMinuteChip
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.sportssoftw.squadcall.presentation.ui.theme.OnDarkSurface
 import com.sportssoftw.squadcall.presentation.navigation.collectSettledState
 import androidx.compose.foundation.BorderStroke
@@ -1007,11 +1011,12 @@ private fun EventRow(de: DisplayEvent, details: MatchDetails, onDelete: (() -> U
         )
     }
 
+    if (de is DisplayEvent.Substitution && onClick != null) {
+        EditableSubstitutionRow(de.minute, glyph, glyphColor, text, onClick, onDelete)
+        return
+    }
     Surface(
-        // Only a substitution is tappable here: it changes its minute.
-        modifier = Modifier.fillMaxWidth().then(
-            if (onClick != null) Modifier.clip(CardShape).clickable(onClickLabel = stringResource(Res.string.sub_move_title), onClick = onClick) else Modifier
-        ),
+        modifier = Modifier.fillMaxWidth(),
         shape = CardShape,
         color = CarbonGray
     ) {
@@ -1040,6 +1045,54 @@ private fun EventRow(de: DisplayEvent, details: MatchDetails, onDelete: (() -> U
                         onClick = onDelete
                     ).padding(8.dp)
                 )
+            }
+        }
+    }
+}
+
+
+/**
+ * A substitution row whose minute can be changed (the design canvas): the body (minute chip, glyph, text) opens
+ * Change minute; a 1dp divider, then a 48dp-wide target for the delete cross, which turns red while pressed.
+ */
+@Composable
+private fun EditableSubstitutionRow(minute: Int, glyph: String, glyphColor: Color, text: String, onClick: () -> Unit, onDelete: (() -> Unit)?) {
+    val title = stringResource(Res.string.sub_move_title)
+    val bodyPressed = remember { MutableInteractionSource() }
+    val isBodyPressed by bodyPressed.collectIsPressedAsState()
+    Surface(Modifier.fillMaxWidth(), shape = CardShape, color = CarbonGray) {
+        Row(Modifier.height(IntrinsicSize.Min).heightIn(min = 52.dp)) {
+            Row(
+                Modifier.weight(1f).fillMaxHeight()
+                    .background(if (isBodyPressed) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+                    .clickable(interactionSource = bodyPressed, indication = null, onClickLabel = title, onClick = onClick)
+                    .semantics(mergeDescendants = true) { contentDescription = "$minute', $text, $title" }
+                    .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                EditableMinuteChip("$minute'", dark = true)
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.size(26.dp).background(glyphColor.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
+                    Text(glyph, color = glyphColor, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(text, color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            }
+            if (onDelete != null) {
+                Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 12.dp).background(Color.White.copy(alpha = 0.10f)))
+                val deletePressed = remember { MutableInteractionSource() }
+                val isDeletePressed by deletePressed.collectIsPressedAsState()
+                val deleteDescription = stringResource(Res.string.sub_delete_desc)
+                Box(
+                    Modifier.width(48.dp).fillMaxHeight()
+                        .clickable(interactionSource = deletePressed, indication = null, onClickLabel = deleteDescription, onClick = onDelete)
+                        .semantics { contentDescription = deleteDescription },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.size(32.dp).background(if (isDeletePressed) LiveRed.copy(alpha = 0.22f) else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+                        Text("✕", color = if (isDeletePressed) Color(0xFFFF8A80) else Color.White.copy(alpha = 0.45f))
+                    }
+                }
             }
         }
     }
