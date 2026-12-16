@@ -6,12 +6,6 @@ import com.sportssoftw.squadcall.model.MatchScore
 
 enum class LiveMatchTab { PITCH, SQUAD, EVENTS }
 
-/** A one-line confirmation shown above the squad for a few seconds (design 36b/36c). */
-sealed class LiveFlash {
-    data class Substitution(val minute: Int, val inPlayerId: String, val outPlayerId: String) : LiveFlash()
-    data class ClockSet(val minute: Int) : LiveFlash()
-}
-
 /**
  * One [Idle] state covers every phase of the match (pre-kickoff, live, half-time, full-time) --
  * the screen branches on `details.match.status` to decide which layout to render, the same way
@@ -28,11 +22,16 @@ sealed class LiveMatchUiState {
         val events: List<MatchEvent> = emptyList(),
         val score: MatchScore,
         val selectedTab: LiveMatchTab = LiveMatchTab.PITCH,
+        // The Events tab's filter (TECHNICAL_DECISIONS §99): kept here so it survives switching tabs and rotating.
+        val eventFilter: EventFilter = EventFilter(),
         // In-flight kickoff / half-time / full-time / substitution calls -- disables the triggering
         // control so a slow connection can't be double-tapped.
         val isSubmitting: Boolean = false,
         val error: String? = null,
-        val flash: LiveFlash? = null,
+        // The server's refusal of the last goal or card edit, in words: the edit sheet shows it under the minute (not a popup).
+        val editRefusal: String? = null,
+        // A goal or card edit that failed for another reason (the game changed, no connection): its own popup, "Couldn't save".
+        val editFailure: String? = null,
         // The live socket is down and being reopened: what's shown may be behind.
         val reconnecting: Boolean = false
     ) : LiveMatchUiState()

@@ -13,6 +13,12 @@ import com.sportssoftw.squadcall.domain.service.LiveMatchBus
 import com.sportssoftw.squadcall.domain.service.TransactionManager
 import com.sportssoftw.squadcall.exception.ForbiddenException
 import com.sportssoftw.squadcall.exception.NotFoundException
+import com.sportssoftw.squadcall.exception.SubstitutionClashException
+import com.sportssoftw.squadcall.model.CallUpStatus
+import com.sportssoftw.squadcall.model.LiveMatchUpdate
+import com.sportssoftw.squadcall.model.MatchCallUp
+import com.sportssoftw.squadcall.model.MatchCallUpWithPlayer
+import com.sportssoftw.squadcall.model.SubstitutionClashKind
 import com.sportssoftw.squadcall.exception.ValidationException
 import com.sportssoftw.squadcall.model.ClubMatchesUpdate
 import com.sportssoftw.squadcall.model.ClubRole
@@ -69,6 +75,7 @@ class DeleteMatchEventUseCaseTest {
 
     private fun stubCoachPermission(coach: User) {
         coEvery { matchEventRepository.getEventsByMatch(matchId) } returns listOf(event)
+        coEvery { matchRepository.getCallUpsForMatch(matchId) } returns emptyList()
         coEvery { userRepository.findById(coach.id) } returns coach
         coEvery { userRepository.getUserRoleInClub(coach.id, clubId) } returns ClubRole.MEMBER
         coEvery { ageGroupRepository.getUserRoleInAgeGroup(coach.id, ag1) } returns AgeGroupRole.COACH
@@ -161,5 +168,87 @@ class DeleteMatchEventUseCaseTest {
             matchEventRepository.deleteEvent("ev-a")
             matchEventRepository.deleteEvent(eventId)
         }
+    }
+
+    // A and D start; A->B 10', B->C 15', D->B 20'.
+    private fun at(n: Long) = Instant.fromEpochMilliseconds(n)
+    private fun sub(type: EventType, id: String, player: String, minute: Int, at: Long) =
+        MatchEvent(id, matchId, type, minute, player, createdAt = at(at), period = 1)
+    private val abOut = sub(EventType.SUBSTITUTION_OUT, "ab-o", "a", 10, 1)
+    private val abIn = sub(EventType.SUBSTITUTION_IN, "ab-i", "b", 10, 2)
+    private val bcOut = sub(EventType.SUBSTITUTION_OUT, "bc-o", "b", 15, 3)
+    private val bcIn = sub(EventType.SUBSTITUTION_IN, "bc-i", "c", 15, 4)
+    private val dbOut = sub(EventType.SUBSTITUTION_OUT, "db-o", "d", 20, 5)
+    private val dbIn = sub(EventType.SUBSTITUTION_IN, "db-i", "b", 20, 6)
+    private val chain = listOf(abOut, abIn, bcOut, bcIn, dbOut, dbIn)
+
+    private fun stubGame(coach: User, events: List<MatchEvent>) {
+        coEvery { matchRepository.getMatchById(matchId) } returns match
+        stubCoachPermission(coach)
+        coEvery { matchEventRepository.getEventsByMatch(matchId) } returns events
+        coEvery { matchRepository.getCallUpsForMatch(matchId) } returns listOf("a", "d", "b", "c").map {
+            MatchCallUpWithPlayer(MatchCallUp("cu-$it", matchId, it, CallUpStatus.CALLED_UP, isStarting = it == "a" || it == "d"), mockk(relaxed = true))
+        }
+        events.forEach { e -> coEvery { matchEventRepository.getEventById(e.id) } returns e }
+        coEvery { matchEventRepository.deleteEvent(any()) } returns true
+        coEvery { matchEventRepository.getScoreByMatch(matchId) } returns MatchScore(matchId, 0, 0)
+    }
+
+    @Test
+    fun aRemovalThatLaterSubstitutionsDependOnIsRefusedAndNothingIsDeleted() = runBlocking {
+        val coach = coach()
+        stubGame(coach, chain)
+
+        val refusal = assertFailsWith<SubstitutionClashException> { useCase(coach.id, matchId, "bc-o") }
+
+        assertEquals(SubstitutionClashKind.IN_PLAYER_ALREADY_ON_PITCH, refusal.clash.kind)
+        assertEquals("db-i", refusal.clash.eventId)
+        coVerify(exactly = 0) { matchEventRepository.deleteEvent(any()) }
+        coVerify(exactly = 0) { liveMatchBus.publish(any(), any()) }
+        coVerify(exactly = 0) { clubMatchesBus.publish(any(), any()) }
+        Unit
+    }
+
+    @Test
+    fun removingEitherRecordOfAValidSubstitutionRemovesBothAndPublishesBoth() = runBlocking {
+        val coach = coach()
+        stubGame(coach, chain)
+
+        assertEquals(true, useCase(coach.id, matchId, "db-i"))
+
+        coVerify(exactly = 1) { matchEventRepository.deleteEvent("db-o") }
+        coVerify(exactly = 1) { matchEventRepository.deleteEvent("db-i") }
+        coVerify(exactly = 2) { matchEventRepository.deleteEvent(any()) }
+        val score = MatchScore(matchId, 0, 0)
+        coVerify { liveMatchBus.publish(matchId, LiveMatchUpdate(score = score, deletedEventId = "db-o")) }
+        coVerify { liveMatchBus.publish(matchId, LiveMatchUpdate(score = score, deletedEventId = "db-i")) }
+        Unit
+    }
+
+    @Test
+    fun aLoneSubstitutionRecordIsRemovedAlone() = runBlocking {
+        val coach = coach()
+        stubGame(coach, listOf(abOut))
+
+        useCase(coach.id, matchId, "ab-o")
+
+        coVerify(exactly = 1) { matchEventRepository.deleteEvent(any()) }
+        coVerify { matchEventRepository.deleteEvent("ab-o") }
+        Unit
+    }
+
+    @Test
+    fun aGoalIsNeverRefusedAndStillTakesItsAssist() = runBlocking {
+        val coach = coach()
+        val goal = MatchEvent("g", matchId, EventType.GOAL, 12, "b", createdAt = at(7), period = 1)
+        val assist = MatchEvent("g-a", matchId, EventType.ASSIST, 12, "c", createdAt = at(8), period = 1, relatedEventId = "g")
+        stubGame(coach, chain + goal + assist)
+
+        useCase(coach.id, matchId, "g")
+
+        coVerify(exactly = 1) { matchEventRepository.deleteEvent("g") }
+        coVerify(exactly = 1) { matchEventRepository.deleteEvent("g-a") }
+        coVerify(exactly = 2) { matchEventRepository.deleteEvent(any()) }
+        Unit
     }
 }

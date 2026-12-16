@@ -2,7 +2,19 @@ package com.sportssoftw.squadcall.presentation.ui.matchdetails
 
 import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.StatsNotInPlanMessage
-import com.sportssoftw.squadcall.presentation.ui.components.SegmentedFilter
+import com.sportssoftw.squadcall.presentation.ui.components.EventsFilterBar
+import com.sportssoftw.squadcall.presentation.ui.components.EventsFilterEmpty
+import com.sportssoftw.squadcall.presentation.ui.components.EditEventSheet
+import com.sportssoftw.squadcall.presentation.ui.components.SubstitutionMinuteSheet
+import com.sportssoftw.squadcall.presentation.ui.components.editEventKind
+import com.sportssoftw.squadcall.presentation.ui.components.EditableMinuteChip
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.sportssoftw.squadcall.model.SubstitutionPair
+import com.sportssoftw.squadcall.model.EditMatchEventRequest
+import com.sportssoftw.squadcall.model.MatchStatus
+import com.sportssoftw.squadcall.model.substitutionPairs
 import com.sportssoftw.squadcall.presentation.ui.components.StatsMessage
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import androidx.compose.runtime.CompositionLocalProvider
@@ -56,7 +68,12 @@ import com.sportssoftw.squadcall.presentation.ui.components.RatingPill
 import com.sportssoftw.squadcall.presentation.ui.components.DetailBottomBar
 import com.sportssoftw.squadcall.presentation.ui.components.DetailRail
 import com.sportssoftw.squadcall.presentation.ui.components.DetailTab
+import com.sportssoftw.squadcall.presentation.ui.components.MessageDialog
 import com.sportssoftw.squadcall.presentation.ui.livematch.DisplayEvent
+import com.sportssoftw.squadcall.presentation.ui.livematch.EventFilter
+import com.sportssoftw.squadcall.presentation.ui.livematch.eventsFilterPlayers
+import com.sportssoftw.squadcall.presentation.ui.livematch.filtered
+import com.sportssoftw.squadcall.presentation.ui.livematch.playerEventCounts
 import com.sportssoftw.squadcall.presentation.ui.livematch.PitchPanel
 import com.sportssoftw.squadcall.presentation.ui.livematch.PitchTokenInfo
 import com.sportssoftw.squadcall.presentation.ui.livematch.teamSize
@@ -112,13 +129,43 @@ internal fun FinishedMatchBody(
     tab: FinishedTab,
     modifier: Modifier,
     onOpenReport: (edit: Boolean) -> Unit,
+    // A substitution's minute changed from the Events tab (MatchDetailsViewModel.onMoveSubstitution); null: not offered.
+    onMoveSubstitution: ((outEventId: String, inEventId: String, minute: Int, period: Int) -> Unit)? = null,
+    // A goal or card edited in place from the Events tab (MatchDetailsViewModel.onEditEvent); null: not offered.
+    onEditEvent: ((eventId: String, request: EditMatchEventRequest) -> Unit)? = null,
+    // Dismisses the error popup (MatchDetailsViewModel.clearTransientError).
+    onClearError: () -> Unit = {},
+    // The Events tab's filter, kept by the view model (MatchDetailsViewModel.eventFilter).
+    eventFilter: EventFilter = EventFilter(),
+    onEventFilterChange: (EventFilter) -> Unit = {},
     onOpenPlayer: (playerId: String) -> Unit
 ) {
     val details = state.details
+    // The substitution whose minute is being changed, and whether its sheet saved yet: the sheet shows
+    // a refusal itself, so the popup is only for an error the sheet isn't showing.
+    var moving by remember { mutableStateOf<SubstitutionPair?>(null) }
+    var moveSaved by remember { mutableStateOf(false) }
+    // The goal or card whose edit sheet is open, and whether it sent a save: it closes once the save is back with nothing
+    // refused or failed; a refusal shows under its minute, a failure is the popup.
+    // Saveable (the record's id): a rotation keeps the sheet open, and its draft with it.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var editSaved by rememberSaveable { mutableStateOf(false) }
+    state.transientError?.takeUnless { moving != null && moveSaved }?.let {
+        MessageDialog(title = stringResource(Res.string.title_action_failed), body = it, onDismiss = onClearError)
+    }
+    // A goal or card edit that failed for another reason (or was saved but couldn't be refreshed), or was refused with no
+    // sheet open to show why: "Couldn't save" popup.
+    (state.editFailure ?: state.editRefusal.takeIf { editing == null })?.let {
+        MessageDialog(
+            title = stringResource(if (state.editSavedNotRefreshed) Res.string.title_action_failed else Res.string.edit_save_failed_title),
+            body = it,
+            onDismiss = onClearError
+        )
+    }
     when (tab.takeIf { it in finishedTabs(details.canSeeMatchRecord, !details.match.enteredAfterGame) } ?: FinishedTab.GENERAL) {
         FinishedTab.GENERAL -> GeneralTab(state, modifier, onOpenReport)
         FinishedTab.STATS -> StatsTab(state, modifier, onOpenPlayer)
-        FinishedTab.EVENTS -> EventsTab(details, modifier)
+        FinishedTab.EVENTS -> EventsTab(state, modifier, eventFilter, onEventFilterChange, onMoveSubstitution, moving, { moving = it }, moveSaved, { moveSaved = it }, onClearError, onEditEvent, editing, { editing = it }, editSaved, { editSaved = it })
         FinishedTab.TIMELINE -> TimelineTab(details, modifier)
     }
 }
@@ -130,7 +177,6 @@ internal fun FinishedMatchBody(
 private fun GeneralTab(state: MatchDetailsUiState.Idle, modifier: Modifier, onOpenReport: (edit: Boolean) -> Unit) {
     val details = state.details
     LazyColumn(modifier, contentPadding = ScreenPadding.Values, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        state.transientError?.let { item { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) } }
         item { ResultCard(details) }
         item { SectionHeader(stringResource(Res.string.label_details_section)) }
         item { DetailsCard(details, onSetType = null) }
@@ -432,26 +478,45 @@ private fun Modifier.bottomHairline() = drawBehind {
 // ---- Events ----
 
 @Composable
-private fun EventsTab(details: MatchDetails, modifier: Modifier) {
+private fun EventsTab(
+    state: MatchDetailsUiState.Idle,
+    modifier: Modifier,
+    filter: EventFilter,
+    onFilterChange: (EventFilter) -> Unit,
+    onMoveSubstitution: ((outEventId: String, inEventId: String, minute: Int, period: Int) -> Unit)?,
+    moving: SubstitutionPair?,
+    onMovingChange: (SubstitutionPair?) -> Unit,
+    moveSaved: Boolean,
+    onMoveSavedChange: (Boolean) -> Unit,
+    onClearError: () -> Unit,
+    onEditEvent: ((eventId: String, request: EditMatchEventRequest) -> Unit)?,
+    editing: String?,
+    onEditingChange: (String?) -> Unit,
+    editSaved: Boolean,
+    onEditSavedChange: (Boolean) -> Unit
+) {
+    val details = state.details
+    // Whoever may manage the game can change a substitution's minute after it, unless it wasn't followed live.
+    val canMove = onMoveSubstitution != null && details.canManageLiveMatch && !details.match.enteredAfterGame &&
+        details.match.status == MatchStatus.FINISHED
+    // The same staff can fix a goal or a card (TECHNICAL_DECISIONS §101): the whole card is the tap target; the others get no chip and no tap.
+    val canEdit = onEditEvent != null && details.canManageLiveMatch && !details.match.enteredAfterGame && details.match.status == MatchStatus.FINISHED
     // Anyone but the staff only gets the goals: no filters to pick, and the empty case says so.
     val filtering = details.canSeeMatchRecord
-    var filter by rememberSaveable { mutableStateOf(EventFilter.ALL) }
     val all = remember(details) { chronologicalEvents(details) }
-    val shown = remember(all, filter) { all.filter(filter::accepts) }
+    val shown = remember(all, filter) { all.filtered(filter) }
+    val players = remember(details, all) { eventsFilterPlayers(details.callUps.map { it.player }, all.playerEventCounts()) }
     val twoHalves = details.match.halves == 2
     Column(modifier) {
-        // The filter stays on top while the events scroll.
-        if (filtering) SegmentedFilter(
-            options = EventFilter.entries,
-            selected = filter,
-            label = { stringResource(it.labelRes()) },
-            onSelect = { filter = it },
-            modifier = Modifier.padding(start = ScreenPadding.Horizontal, end = ScreenPadding.Horizontal, top = ScreenPadding.Top),
-            edgePadding = ScreenPadding.Horizontal
-        )
+        // The filter stays on top while the events scroll (TECHNICAL_DECISIONS §99).
+        if (filtering && all.isNotEmpty()) EventsFilterBar(all, filter, onFilterChange, players, dark = false)
+        if (filtering && all.isNotEmpty() && shown.isEmpty()) {
+            EventsFilterEmpty(onClear = { onFilterChange(filter.cleared()) }, dark = false)
+            return@Column
+        }
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = ScreenPadding.Horizontal, end = ScreenPadding.Horizontal, top = if (filtering) 12.dp else ScreenPadding.Top, bottom = ScreenPadding.Bottom),
+            contentPadding = PaddingValues(start = ScreenPadding.Horizontal, end = ScreenPadding.Horizontal, top = if (filtering && all.isNotEmpty()) 12.dp else ScreenPadding.Top, bottom = ScreenPadding.Bottom),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (shown.isEmpty()) {
@@ -469,22 +534,90 @@ private fun EventsTab(details: MatchDetails, modifier: Modifier) {
                         )
                     }
                 }
-                item(key = event.key) { RecordEventRow(event, details) }
+                val editsEvent = canEdit && event is DisplayEvent.Simple && editEventKind(event.event) != null
+                val onClick = when {
+                    canMove && event is DisplayEvent.Substitution -> { { onMovingChange(SubstitutionPair(event.out, event.into)); onMoveSavedChange(false) } }
+                    editsEvent -> { { onEditingChange(event.event.id); onEditSavedChange(false) } }
+                    else -> null
+                }
+                val label = when {
+                    event is DisplayEvent.Substitution -> Res.string.sub_move_title
+                    event is DisplayEvent.Simple && (event.event.type == EventType.YELLOW_CARD || event.event.type == EventType.RED_CARD) -> Res.string.edit_card_title
+                    else -> Res.string.edit_goal_title
+                }
+                item(key = event.key) { RecordEventRow(event, details, onClick, onClickLabel = onClick?.let { stringResource(label) }, chipOnGoalsAndCards = editsEvent) }
             }
+        }
+    }
+
+    moving?.let { sub ->
+        // The pair as the details have it now: after a save they're read again.
+        val pair = remember(details.events, sub) { substitutionPairs(details.events).firstOrNull { it.out.id == sub.out.id && it.into.id == sub.into.id } }
+        LaunchedEffect(pair == null) { if (pair == null) onMovingChange(null) }
+        // Closes once the save is back without an error; a refusal keeps it open with the reason.
+        LaunchedEffect(state.isUpdatingMatch, state.transientError, details) {
+            if (moveSaved && !state.isUpdatingMatch && state.transientError == null) onMovingChange(null)
+        }
+        if (pair != null && onMoveSubstitution != null) {
+            val players = remember(details) { details.callUps.associate { it.player.id to it.player } }
+            fun nameOf(id: String?) = id?.let { players[it] }?.let { "${it.firstName} ${it.lastName}" } ?: "-"
+            SubstitutionMinuteSheet(
+                match = details.match,
+                callUps = details.callUps.map { it.callUp },
+                events = details.events,
+                pair = pair,
+                outName = nameOf(pair.out.playerId),
+                inName = nameOf(pair.into.playerId),
+                liveMinute = null,
+                saving = state.isUpdatingMatch,
+                onSave = { minute, period ->
+                    onMoveSavedChange(true)
+                    onMoveSubstitution(pair.out.id, pair.into.id, minute, period)
+                },
+                onDismiss = { onMovingChange(null); if (moveSaved) onClearError() },
+                nameOf = { nameOf(it) },
+                error = state.transientError.takeIf { moveSaved }
+            )
+        }
+    }
+
+    editing?.let { targetId ->
+        // The record as the details have it now: after a save they're read again.
+        val event = remember(details.events, targetId) { details.events.firstOrNull { it.id == targetId } }
+        LaunchedEffect(event == null) { if (event == null) onEditingChange(null) }
+        LaunchedEffect(state.isUpdatingMatch, state.transientError, state.editRefusal, state.editFailure) {
+            if (editSaved && !state.isUpdatingMatch) {
+                // Saved but not refreshed: the edit went through, so the sheet closes.
+                val failed = state.transientError != null || state.editRefusal != null || (state.editFailure != null && !state.editSavedNotRefreshed)
+                if (!failed) onEditingChange(null) else onEditSavedChange(false)
+            }
+        }
+        if (event != null && onEditEvent != null) {
+            EditEventSheet(
+                match = details.match,
+                callUps = details.callUps,
+                events = details.events,
+                event = event,
+                opponentName = details.opponent.shortName ?: details.opponent.name,
+                liveMinute = null,
+                saving = state.isUpdatingMatch,
+                onSave = { request ->
+                    onEditSavedChange(true)
+                    onEditEvent(event.id, request)
+                },
+                onDismiss = { onEditingChange(null) },
+                error = state.editRefusal
+            )
         }
     }
 }
 
-private fun EventFilter.labelRes(): StringResource = when (this) {
-    EventFilter.ALL -> Res.string.md_filter_all
-    EventFilter.GOALS -> Res.string.md_filter_goals
-    EventFilter.SUBSTITUTIONS -> Res.string.md_filter_subs
-    EventFilter.CARDS -> Res.string.md_filter_cards
-}
-
-/** One event as a white card: its minute, a coloured mark and what happened. [onClick] edits it (the match record editor). */
+/**
+ * One event as a white card: its minute, a coloured mark and what happened. [onClick] edits it (the match record editor).
+ * [chipOnGoalsAndCards]: the viewer may edit this goal or card in place (the Events tab): its minute is a chip with a pencil and the card presses grey.
+ */
 @Composable
-internal fun RecordEventRow(event: DisplayEvent, details: MatchDetails, onClick: (() -> Unit)? = null) {
+internal fun RecordEventRow(event: DisplayEvent, details: MatchDetails, onClick: (() -> Unit)? = null, onClickLabel: String? = null, chipOnGoalsAndCards: Boolean = false) {
     val players = remember(details) { details.callUps.associate { it.player.id to it.player } }
     fun nameOf(e: MatchEvent) = e.playerId?.let { players[it] }?.let { "${it.firstName} ${it.lastName}" }
     val opponent = details.opponent.shortName ?: details.opponent.name
@@ -517,12 +650,23 @@ internal fun RecordEventRow(event: DisplayEvent, details: MatchDetails, onClick:
             }
         }
     }
+    val pressed = remember { MutableInteractionSource() }
+    val isPressed by pressed.collectIsPressedAsState()
+    // A substitution the viewer may edit shows its minute as a chip with a pencil and presses grey (the design canvas).
+    val editable = onClick != null && (event is DisplayEvent.Substitution || chipOnGoalsAndCards)
     Surface(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(CardShape).clickable(onClick = onClick) else Modifier),
-        shape = CardShape, color = Color.White, border = BorderStroke(1.dp, CarbonGray.copy(alpha = 0.12f))
+        Modifier.fillMaxWidth().then(
+            if (onClick != null) Modifier.clip(CardShape).clickable(interactionSource = pressed, indication = if (editable) null else LocalIndication.current, onClickLabel = onClickLabel, onClick = onClick) else Modifier
+        ),
+        shape = CardShape, color = if (editable && isPressed) Color(0xFFECECEC) else Color.White, border = BorderStroke(1.dp, CarbonGray.copy(alpha = 0.12f))
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("${event.minute}'", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.5f), modifier = Modifier.width(38.dp))
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).heightIn(min = 28.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (editable) {
+                EditableMinuteChip("${event.minute}'", dark = false)
+                Spacer(Modifier.width(10.dp))
+            } else {
+                Text("${event.minute}'", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon.copy(alpha = 0.5f), modifier = Modifier.width(38.dp))
+            }
             Box(Modifier.size(26.dp).background(markColor.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
                 Text(mark, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = if (markColor == Amber) AmberText else markColor)
             }
@@ -547,7 +691,8 @@ private fun TimelineTab(details: MatchDetails, modifier: Modifier) {
             callUps = details.callUps.map { it.callUp },
             positions = details.callUps.associate { it.player.id to it.player.position },
             events = details.events,
-            changes = details.lineupChanges
+            changes = details.lineupChanges,
+            secondHalfStartedAt = details.match.secondHalfStartedAt
         )
     }
     val players = remember(details) { details.callUps.associate { it.player.id to it.player } }

@@ -12,7 +12,13 @@ sealed class MatchDetailsUiState {
         // A match edit or delete is in flight: the edit sheet's save shows it.
         val isUpdatingMatch: Boolean = false,
         // An optimistic write was rolled back -- shown as a transient message, not a full error state.
-        val transientError: String? = null
+        val transientError: String? = null,
+        // The server's refusal of the last goal or card edit, in words: the edit sheet shows it under the minute (not a popup).
+        val editRefusal: String? = null,
+        // A goal or card edit that failed for another reason (the game changed, no connection): its own popup, "Couldn't save".
+        val editFailure: String? = null,
+        // The failure in [editFailure] is that the edit WAS saved but the game couldn't be read again: the sheet closes.
+        val editSavedNotRefreshed: Boolean = false
     ) : MatchDetailsUiState()
 }
 

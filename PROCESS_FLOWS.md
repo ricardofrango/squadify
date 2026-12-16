@@ -1722,7 +1722,7 @@ graph TD
     RM --> Z
 ```
 
-**A finished match's record** (`TECHNICAL_DECISIONS.md` §66): before full time `events`, `playerStats` and `lineupChanges` are empty. Once it's FINISHED, the report's readers (coordinators/admins and the age group's staff, the same gate as the report card) get all of it, and the app shows tabs in the bottom bar instead of the call-up: General (the result, the details, then the report card), Stats (each player who played: ranking, minutes, goals, assists, cards; who never came on listed under it), Events (filter: all, goals, substitutions, cards; by half) and Timeline (the pitch at each change, `matchTimeline` in `common/model/MatchTimeline.kt`, with a slider). Anyone else (members, players, parents) gets only the goals and their assists, and two tabs: General (the details) and Events (the goals).
+**A finished match's record** (`TECHNICAL_DECISIONS.md` §66): before full time `events`, `playerStats` and `lineupChanges` are empty. Once it's FINISHED, the report's readers (coordinators/admins and the age group's staff, the same gate as the report card) get all of it, and the app shows tabs in the bottom bar instead of the call-up: General (the result, the details, then the report card), Stats (each player who played: ranking, minutes, goals, assists, cards; who never came on listed under it), Events (a chip filter by type, side and player, `TECHNICAL_DECISIONS.md` §99, kept apart from the live console's; by half) and Timeline (the pitch at each change, `matchTimeline` in `common/model/MatchTimeline.kt`, with a slider). Anyone else (members, players, parents) gets only the goals and their assists, and two tabs: General (the details) and Events (the goals).
 
 The use case composes `MatchDetails` itself now — the old `MatchRepository.getMatchDetails` (opponent + call-ups only) was removed. `poolPlayers` are the call-up editor's candidates besides the saved call-up. `canManageMatch` gates just the edit sheet -- changing the match's own date/time/location/notes -- and the delete-match menu item. `canManageCallUps` gates managing the pre-match squad list. `canManageLiveMatch` gates entering the live match console and every action inside it (kickoff, clock, logging/deleting events, status changes) -- see §19 in `TECHNICAL_DECISIONS.md` for the original coach-vs-staff rationale and §35 for how all three are now independently club-configurable. All three are further gated client-side: the client forces the screen read-only once `match.status == FINISHED` regardless of any flag, so a finished match becomes a plain record (no editing call-ups, kickoff, location, etc.), and the live match console itself hides (not just disables) every action a viewer's `canManageLiveMatch` doesn't clear, showing a read-only notice instead. `report` drives the Match report card (§8.6), so the match screen needs no second request for it. It's null for players and parents, and for any match that hasn't finished. `score` feeds the FINISHED-state result banner (colored WIN/LOSS/DRAW + scoreline) on the details screen, the same rebuilt-from-events value `MatchRow` already showed in match lists.
 
@@ -1980,12 +1980,17 @@ graph TD
     LV -- Yes --> D[Fetch Event by id]
     D -- not found --> N2(["Throw NotFoundException"])
     D -- event.matchId != matchId --> V(["Throw ValidationException"])
-    D -- ok --> E["Delete any ASSIST linked to it (relatedEventId == eventId), then the event itself"]
+    D -- ok --> R["Removal set: the event, its linked ASSISTs (relatedEventId == eventId), and its pair partner when it is a substitution record in a pair (substitutionPairs)"]
+    R --> K{"checkEventsRemoval: a NEW clash once they are gone? (live minute only while LIVE)"}
+    K -- yes --> KR(["Throw SubstitutionClashException SUB_001 (400) — nothing deleted, nothing published"])
+    K -- no --> E["Delete the linked assists and the partner, then the event itself"]
     E --> G[Recalculate score]
-    G --> H["Publish LiveMatchUpdate(score, deletedEventId) via LiveMatchBus"]
+    G --> H["Publish LiveMatchUpdate(score, deletedEventId) via LiveMatchBus, one per removed record"]
     H --> H2["Publish ClubMatchesUpdate(score) via ClubMatchesBus for match.clubId (§8.5)"]
     H2 --> Z(["Return success"])
 ```
+
+One call removes a whole substitution (TECHNICAL_DECISIONS §97): either record's id removes both, or the removal is refused when a later substitution, goal or assist needs it (A→B, B→C, D→B, then removing B→C). A build from before this sends a second DELETE that answers 404.
 
 Events can only be added (§8.1) or removed (here) one at a time while the match is `LIVE` or `HALF_TIME`. Before kickoff there is nothing to log. After the game, its goals and cards are corrected all at once through the match record (§8.1c), which rebuilds the stored player stats in the same transaction.
 
@@ -2040,6 +2045,89 @@ graph TD
 ```
 
 - **Tests:** `SaveMatchRecordUseCaseTest`.
+
+### 8.1d Move a Substitution (`MoveSubstitutionUseCase`) — during the game and after it
+
+`PATCH /v1/matches/{matchId}/substitutions`. Moves a logged substitution's two records (`SUBSTITUTION_OUT` and `SUBSTITUTION_IN`) to another minute and half, refusing a move that would make the game impossible. See `TECHNICAL_DECISIONS.md` §97.
+
+```mermaid
+graph TD
+    A["Start: userId, matchId, outEventId, inEventId, minute, period"] --> B[Fetch Match by id]
+    B -- not found --> N1(["Throw NotFoundException"])
+    B -- found --> C["AccessPolicy.requireManageLiveMatch (match scope)"]
+    C -- denied --> F(["Throw ForbiddenException"])
+    C -- allowed --> S{match.status}
+    S -- "SCHEDULED / CANCELLED" --> VS(["Throw ValidationException: only during the game or after it"])
+    S -- "FINISHED and enteredAfterGame" --> VS
+    S -- "LIVE / HALF_TIME" --> LM{"requireLiveManager?"}
+    LM -- "No (someone else manages the game)" --> F2(["Throw ConflictException (409)"])
+    LM -- Yes --> LV["liveMinute = elapsed clock / 60 while LIVE; none at HALF_TIME"]
+    S -- "FINISHED (followed live)" --> LV2["liveMinute = none"]
+    LV --> LD
+    LV2 --> LD["Load call-ups and events"]
+    LD --> CK["checkSubstitutionMove(match, callUps, events, outEventId, inEventId, minute, period, liveMinute)"]
+    CK --> CK1{"A real pair of ours, as substitutionPairs finds it?"}
+    CK1 -- No --> RF
+    CK1 -- Yes --> CK2{"period a half of the match? minute inside that half (not past the live clock)?"}
+    CK2 -- No --> RF
+    CK2 -- Yes --> CK3["Replay the game before and after the move: clashes = sub order, player not on the pitch for a goal / own goal / assist / shot / shot on goal / foul. Cards, saved arrangements and the recorded goalkeeper never clash"]
+    CK3 --> CK4{"A clash only in the after list?"}
+    CK4 -- Yes --> RF(["Throw SubstitutionClashException (SUB_001, 400) with substitutionClash"])
+    CK4 -- No --> UP["Update both events: same minute and period, createdAt kept; nothing else touched"]
+    UP --> ST{"FINISHED and fullTimeMinute set?"}
+    ST -- No --> PB
+    ST -- Yes --> RS["MatchPlayerStatsCalculator: replace the stats lines; each player keeps started and rating (no line before: started from the call-up, no rating), minutesPlayed recalculated"]
+    RS --> PB["Publish LiveMatchUpdate(event, score) for each moved event; ClubMatchesUpdate(score)"]
+    PB --> TX["Transaction commits (the check and the save are one transaction: last save wins)"]
+    TX --> Z(["Return MatchEventsState (events, score)"])
+```
+
+- **Tests:** `MoveSubstitutionUseCaseTest` (clubs), `SubstitutionMoveTest` (the rule), `CoachSubstitutionMoveTest` (coach).
+
+### 8.1e Edit a Goal or Card (`EditMatchEventUseCase`) — during the game and after it
+
+`PATCH /v1/matches/{matchId}/events/{eventId}`. Edits a logged goal, own goal or card in place (minute, half, scorer, assist-giver, the opponent goal's goalkeeper, a card's player and colour), refusing an edit that would make the game impossible. The goal's linked assist follows it. See `TECHNICAL_DECISIONS.md` §100.
+
+```mermaid
+graph TD
+    A["Start: userId, matchId, eventId, EditMatchEventRequest"] --> B[Fetch Match by id]
+    B -- not found --> N1(["Throw NotFoundException"])
+    B -- found --> C["AccessPolicy.requireManageLiveMatch (match scope)"]
+    C -- denied --> F(["Throw ForbiddenException"])
+    C -- allowed --> S{match.status}
+    S -- "SCHEDULED / CANCELLED" --> VS(["Throw ValidationException: only during the game or after it"])
+    S -- "FINISHED and enteredAfterGame" --> VS
+    S -- "LIVE / HALF_TIME" --> LM{"requireLiveManager?"}
+    LM -- "No" --> F2(["Throw ConflictException (409)"])
+    LM -- Yes --> LV["liveMinute = elapsed clock / 60 while LIVE; none at HALF_TIME"]
+    S -- "FINISHED (followed live)" --> LV2["liveMinute = none"]
+    LV --> LD
+    LV2 --> LD["Load call-ups and events"]
+    LD --> EX{"eventId among the match's events?"}
+    EX -- No --> N2(["Throw NotFoundException"])
+    EX -- Yes --> CK["checkEventEdit(match, callUps, events, eventId, request, liveMinute)"]
+    CK --> CK1{"Goal / own goal / yellow / red, and a type change only yellow to red or back?"}
+    CK1 -- No --> RF
+    CK1 -- Yes --> CK2{"period a half of the match? minute inside that half (not past the live clock)?"}
+    CK2 -- No --> RF
+    CK2 -- Yes --> CK3{"Assist-giver is the scorer, or an assist without a scorer? A changed scorer, assist-giver, goalkeeper or card player not called up?"}
+    CK3 -- Yes --> RF
+    CK3 -- No --> CK4["eventsAfterEdit: replay the game before and after (the assist follows, is changed, created or removed). Clashes: scorer / assist-giver not on the pitch at the new minute; a red card's player with later events. A yellow, and any card for a bench player, never clash"]
+    CK4 --> CK5{"A clash only in the after list?"}
+    CK5 -- Yes --> RF(["Throw SubstitutionClashException (SUB_001, 400) with substitutionClash"])
+    CK5 -- No --> NO{"Anything changed, created or removed?"}
+    NO -- "No" --> Z0(["Return the events and score as they are: nothing written, nothing published"])
+    NO -- Yes --> UP["Write only the difference: updateEvent for the edited goal / card and a changed or moved assist, addEvent for a new assist, deleteEvent for a removed one; createdAt kept; nothing else touched"]
+    UP --> ST{"FINISHED and fullTimeMinute set?"}
+    ST -- No --> PB
+    ST -- Yes --> RS["MatchPlayerStatsCalculator: replace the stats lines; each player keeps started and rating"]
+    RS --> PB["Publish LiveMatchUpdate(event, score) for each changed or created record, LiveMatchUpdate(deletedEventId) for a removed assist; ClubMatchesUpdate(score)"]
+    PB --> TX["Transaction commits (the check and the save are one transaction)"]
+    TX --> Z(["Return MatchEventsState (events, score; the score is unchanged)"])
+```
+
+- **App (§101):** on the live Events tab the row of a goal or card opens the Edit goal / Edit card sheet (live manager, LIVE or HALF_TIME); on the finished Events tab the whole card does (staff who can edit, not a game entered after it was played). The sheet runs `checkEventEdit` on every change and shows the reason under the minute (Save off); the server's refusal (`SUB_001`) stays there until something changes, any other failure is the dismissable "Couldn't save" popup.
+- **Tests:** `EditMatchEventUseCaseTest` (clubs), `EventEditTest` (the rule and the picker), `CoachEditMatchEventTest` (coach), `EditEventDraftTest` and the view-model tests (app).
 
 ### 8.2 Update Match Status (`UpdateMatchStatusUseCase`)
 
@@ -2280,10 +2368,12 @@ Together, §8.0–§8.2 (the writers) and §8.3 (the reader) implement the hybri
   - On top, the matchup: home crest and name, "vs" over the kickoff date and time, away name and crest (lying down, home over away at the top of the column beside the pitch).
   - "SAVE" and "KICK OFF" side by side (bottom bar; lying down, Kick off over Save at the bottom of that column), with no hint under them. Save keeps the starting team to kick off later, and is off until the pitch differs from how the screen opened: it waits for the last change to reach the server, then leaves the screen (a refused change keeps the coach there with the error). Kick off unlocks once every position is filled, and calls §8.0 with the placed players and the formation.
   - A player taken out of the call-up before kickoff (§7.2) loses their position with their call-up row, so it's left empty and everyone else keeps theirs.
-- **LIVE / HALF_TIME** — the console (design 36, framed as the "Squadcall Pitch View" canvas draws it). There's no app bar (the developer, 2026-10-23: room for the pitch; the system back leaves), so a scoreboard card sits at the top: a clock band (the half label, the clock and a round pause/resume button, §8.2c/§8.2d) over a row of home crest and name, two score boxes, and away name and crest. Tapping a side's score box, crest or name opens its sheet: Goal (an unattributed/opponent goal via §8.1), for the opponent Own goal (scores for us), Corner, and for the opponent Foul. While paused, the band, clock and button turn amber, with "PAUSED" replacing the half label; stoppage shows as "1ST HALF · +2"; at half time the band reads "HALF TIME · 1st half · 30+2'". The clock itself is tappable to correct it (§8.2e, a sheet with −1/+1 and direct entry). Neither pause nor the correction asks for confirmation (reversible); both only exist while `status == LIVE`. Pitch (opened first), Squad and Events (no count) as underline tabs, and the action bar: HALF TIME + FULL TIME in the first half, **only FULL TIME once the second half has started -- or from the start in a one-half match (`Match.halves == 1`, whose clock reads "MATCH")**, and only START 2ND HALF at half time (half time and full time still confirm). The Squad tab's On pitch / Bench / Sent off split and every player's minutes come from `playerMinutes` (§8.2f) over the Starting XI and the event log, with the running clock's minute as the end of the current half -- nothing extra is persisted. Each row shows minutes so far, a bar for the share of the match played (minutes ÷ match minutes so far: full for someone who's played every minute, grey for someone who hasn't played), the current spell ("on for 18'", amber past 15') or "off since 9'", and amber "below share" / "Not played yet" flags, against the fair share (elapsed match minutes × players on the pitch ÷ players called up; "below" is under 60% of it). No flags before 5', and no share line, flags or half-time plan when nobody is on the bench. The bench sorts fewest minutes first (or by shirt number). Substitutions are unlimited and in any direction: tapping a pitch player opens goal/assist/card/substitute; substitute (or tapping a bench player) lists the candidates with their minutes -- the bench fewest-first, or the pitch longest-on first -- and a pick swaps at once, confirmed by a line above the squad. At half time the counts are first-half totals including stoppage, with a card naming the three furthest below the share. The **Pitch tab** shows who stands where now (§8.0b): each player's photo (or the placeholder), number, name, a minutes bar (when the share is shown) and a booking mark; the bench in a row under it, unlabelled; anyone sent off listed apart, their position left empty. Tapping a player opens the same sheet, now headed with the photo, "#10 · Midfield · 37' on the pitch", plus Change position (swap with someone, or move to an empty position). Every step after it (who comes on or goes off, who assisted, swap with) is headed with that player's photo, and lists the others with theirs. Tapping an empty position asks who moves there; tapping a bench player asks who goes off. Dragging a bench player onto someone on the pitch (or the other way round) substitutes them, the player coming on taking that position; two on the pitch dragged together swap places; someone on the pitch dragged to the bench asks who comes on. The formation can be changed mid-game the same way as before kickoff (the chip beside the goalkeeper), keeping position numbers. The pitch faces the scoreboard: our goal at the bottom upright, and lying down on our scoreboard side (left at home or on neutral ground, right away); a flip button there turns the pitch round on that device only, never the scoreboard. In landscape (the developer's layout, 2026-10-23), the left side has the tabs on top and the tab under them: on Pitch, the pitch drawn across with the bench in a row under it (as upright) and the flip button on the pitch's far top corner; on Squad, On pitch / Bench side by side. The right side is the scoreboard as a column (the clock band on top, then the home side's row over the away side's, each crest, name and score) with the match buttons stacked under it. No back button: system back. Before kickoff, lying down, the kick-off button is a column to the right of the pitch. The player sheet is a photo header ("#10 · Midfield · 37' on the pitch", OK to close) over coloured tiles, two to a row: Goal (green) and Own goal, Yellow and Red, then Substitution and Change position each across the width. Deleting a logged event (§8.1b) asks for confirmation first.
+- **LIVE / HALF_TIME** — the console (design 36, framed as the "Squadcall Pitch View" canvas draws it). There's no app bar (the developer, 2026-10-23: room for the pitch; the system back leaves), so a scoreboard card sits at the top: a clock band (the half label, the clock and a round pause/resume button, §8.2c/§8.2d) over a row of home crest and name, two score boxes, and away name and crest. Tapping a side's score box, crest or name opens its sheet: Goal (an unattributed/opponent goal via §8.1), for the opponent Own goal (scores for us), Corner, and for the opponent Foul. While paused, the band, clock and button turn amber, with "PAUSED" replacing the half label; stoppage shows as "1ST HALF · +2"; at half time the band reads "HALF TIME · 1st half · 30+2'". The clock itself is tappable to correct it (§8.2e, a sheet with −1/+1 and direct entry). Neither pause nor the correction asks for confirmation (reversible); both only exist while `status == LIVE`. Pitch (opened first), Squad and Events (no count) as a segmented control (the selected tab filled green), and the action bar: HALF TIME + FULL TIME in the first half, **only FULL TIME once the second half has started -- or from the start in a one-half match (`Match.halves == 1`, whose clock reads "MATCH")**, and only START 2ND HALF at half time (half time and full time still confirm). The Squad tab's On pitch / Bench / Sent off split and every player's minutes come from `playerMinutes` (§8.2f) over the Starting XI and the event log, with the running clock's minute as the end of the current half -- nothing extra is persisted. Each row (the design "Plantel ao vivo", TECHNICAL_DECISIONS §98) has two lines: the badge, the name (with a "GK · N conceded" tag on whoever stands in goal now, slot 0, and an "OG" tag for own goals) and the minutes so far (amber when not played yet, or on the pitch while the clock is paused); then a strip of five fixed columns: goals, assists, shots ("on target/total"), fouls and a card, a stat at zero shown as a dimmed icon with no number. A thin bar shows the share of the match played (minutes ÷ match minutes so far; not in the compact density). A fixed header above the list (it doesn't scroll) holds the team's shots, shots on goal, fouls and corners (us – them) and five buttons that sort the players by Minutes, Goals, Assists, Shots or Fouls, each group (On pitch, Bench, Sent off) on its own. By Minutes the pitch has most first and the bench fewest first; by a stat, the most first. There is no fair share, "below share" flag, spell line ("on for 18'"), half-time plan card or substitution confirmation line on this tab. Substitutions are unlimited and in any direction: tapping a pitch player opens goal/assist/card/substitute; substitute (or tapping a bench player) lists the candidates with their minutes -- the bench fewest-first, or the pitch longest-on first -- and a pick swaps at once. At half time the counts are first-half totals including stoppage. The **Pitch tab** shows who stands where now (§8.0b): each player's photo (or the placeholder), number, name, a minutes bar (when the share is shown) and a booking mark; the bench in a row under it, unlabelled; anyone sent off listed apart, their position left empty. Tapping a player opens the same sheet, now headed with the photo, "#10 · Midfield · 37' on the pitch", plus Change position (swap with someone, or move to an empty position). Every step after it (who comes on or goes off, who assisted, swap with) is headed with that player's photo, and lists the others with theirs. Tapping an empty position asks who moves there; tapping a bench player asks who goes off. Dragging a bench player onto someone on the pitch (or the other way round) substitutes them, the player coming on taking that position; two on the pitch dragged together swap places; someone on the pitch dragged to the bench asks who comes on. The formation can be changed mid-game the same way as before kickoff (the chip beside the goalkeeper), keeping position numbers. The pitch faces the scoreboard: our goal at the bottom upright, and lying down on our scoreboard side (left at home or on neutral ground, right away); a flip button there turns the pitch round on that device only, never the scoreboard. In landscape (the developer's layout, 2026-10-23), the left side has the tabs on top and the tab under them: on Pitch, the pitch drawn across with the bench in a row under it (as upright) and the flip button on the pitch's far top corner; on Squad, the team's numbers and the sort buttons in one row on top, then On pitch on the left and Bench with Sent off on the right, each its own list. The right side is the scoreboard as a column (the clock band on top, then the home side's row over the away side's, each crest, name and score) with the match buttons stacked under it. No back button: system back. Before kickoff, lying down, the kick-off button is a column to the right of the pitch. The player sheet is a photo header ("#10 · Midfield · 37' on the pitch", OK to close) over coloured tiles, two to a row: Goal (green) and Own goal, Yellow and Red, then Substitution and Change position each across the width. Deleting a logged event (§8.1b) asks for confirmation first. The **Events tab** (§99) has a row of filter chips on top (Side: Both/Us/Opponent; Goals, Substitutions, Cards, Shots, Fouls, Corners with their counts; Player, which opens a sheet of our players): types add up, side and player restrict, a goal and its assist are one line, a player matches what they did, assisted, or a substitution they came on or went off in. The filter only changes what is listed (rows keep their taps and the cross); new events appear if they pass it, else only the total in "N of M events" grows. It is kept in the console's state (it survives tabs and rotation) and starts empty with the match.
 - **FINISHED / CANCELLED** — the full-time summary, in the app's light look (grey screen) rather than the dark console. The top bar reads "Final result" with when and what kind of game under it (as on the match details). Under it, a band in the club's colour (or the default): each side's crest and name, home on the left, the score between them ("vs" when cancelled). Then the goals in a white card, home's on the left and away's on the right split by a grey line, each "12'" and the scorer, "Goal" when none is recorded (the opponent's, usually), or "Name (OG)" for one of ours into our own net; "No goals in this match." at 0–0; the away side reads the other way, "Name 12'", against the right. Under it, the yellow and red cards the same way (a small card in its colour by each). The goals and cards scroll; the report card as on the match's General tab (§8.6) and Leave stay fixed at the bottom (lying down, on the right).
 
 Every mutating action applies its own REST response to local state immediately, so the coach driving the match never waits on the socket; `GetLiveMatchUpdatesUseCase`'s WebSocket (§8.3) is a second listener that folds in changes from other devices watching the same match. It reopens itself when it drops (1s, 2s, 5s, then every 15s), and each time it's back after a drop the match, events and score are reloaded, after this phone's own pending actions; it closes in the background and reopens (and reloads) on return, with "Reconnecting…" under the scoreboard while it's down (`TECHNICAL_DECISIONS.md` §75). The one exception is Pause/Resume (§8.2c/§8.2d): rather than compute the new local state itself, the client refetches `MatchDetails` after either action, since the server is the sole time authority (both the pause instant and the resume-time shift math happen server-side, with no client clock trusted for either) — see `TECHNICAL_DECISIONS.md` §29.
+
+**Server errors are a popup.** A refused or failed action in the live console (and a refused after-game substitution move) opens a dismissable dialog with the reason and OK; dismissing clears the error. It is not a line that stays on the screen. The "Change minute" sheet shows its own refusal inside the sheet, and the popup is not shown for that one. The same for the Edit goal / Edit card sheet (§8.1e, TECHNICAL_DECISIONS §101): a refusal by the rule is its reason (`editRefusal`, shown in the popup only if no sheet is open), any other failure is its own popup "Couldn't save" (`editFailure`: the game changed, the connection, or saved-but-not-refreshed); an unchanged edit writes and publishes nothing.
 
 **Quick actions in a row stay in step** (a de-sync seen in a real game, 2026-10-24, fixed in `LiveMatchViewModel`): a swap or substitution made before the previous one's reply came back started moving the wrong players, since each swap sends the whole pitch worked out from what the screen shows.
 - **Lineup saves go one at a time, in order.** The pitch updates at once; taps made while a save is in flight collapse into the latest arrangement, sent when it returns.

@@ -374,6 +374,8 @@
 
     <!-- Live Match Console -->
     <string name="msg_live_match_action_failed">Ocorreu um erro. Por favor, tente novamente.</string>
+    <string name="msg_live_match_remove_refused">Não é possível remover esta substituição: %1$s</string>
+    <string name="msg_live_match_remove_event_refused">Não é possível remover este evento: %1$s</string>
     <string name="msg_live_match_read_only">Pode acompanhar aqui, mas só um treinador ou membro da equipa técnica pode iniciar o jogo, registar eventos ou gerir o cronómetro.</string>
     <string name="label_half_length">Duração da parte</string>
     <string name="label_starting_xi">Equipa inicial</string>
@@ -916,43 +918,108 @@
         <item quantity="other">%1$d jogadores deste escalão nasceram antes de %2$d. Retire-os primeiro do plantel ou mantenha um ano de nascimento mais antigo.</item>
     </plurals>
     <!-- Live match minutes (design 36) -->
-    <string name="lm_fair_share">Média justa até agora ≈ %1$s</string>
-    <string name="lm_share_from">A média aparece a partir dos %1$s</string>
-    <string name="lm_minutes_paused">minutos em pausa</string>
     <string name="lm_on_for">em campo há %1$s</string>
     <string name="lm_off_since">fora desde os %1$s</string>
     <string name="lm_not_played">Ainda não jogou</string>
     <string name="lm_below_share">abaixo da média</string>
-    <string name="lm_sort_fewest">Menos minutos primeiro</string>
-    <string name="lm_sort_shirt">Por número</string>
+    <!-- O separador Plantel ao vivo (design "Plantel ao vivo", 2026-12-16) -->
+    <string name="lm_conceded_one">%1$d sofrido</string>
+    <string name="lm_conceded_other">%1$d sofridos</string>
+    <string name="lm_conceded_short">%1$d sofr.</string>
+    <string name="lm_own_goal_tag">AG</string>
+    <string name="lm_sort_players_by">Ordenar jogadores por</string>
+    <string name="lm_team_stats_desc">Estatísticas da equipa, nós – eles</string>
+    <string name="lm_cd_goalkeeper">guarda-redes</string>
+    <string name="lm_cd_shots">%1$d de %2$d remates à baliza</string>
+    <string name="lm_cd_yellow_card">cartão amarelo</string>
+    <string name="lm_cd_red_card">cartão vermelho</string>
+    <plurals name="lm_cd_minutes"><item quantity="one">%1$d minuto</item><item quantity="other">%1$d minutos</item></plurals>
+    <plurals name="lm_cd_conceded"><item quantity="one">%1$d sofrido</item><item quantity="other">%1$d sofridos</item></plurals>
+    <plurals name="lm_cd_goals"><item quantity="one">%1$d golo</item><item quantity="other">%1$d golos</item></plurals>
+    <plurals name="lm_cd_assists"><item quantity="one">%1$d assistência</item><item quantity="other">%1$d assistências</item></plurals>
+    <plurals name="lm_cd_fouls"><item quantity="one">%1$d falta</item><item quantity="other">%1$d faltas</item></plurals>
+    <plurals name="lm_cd_own_goals"><item quantity="one">%1$d autogolo</item><item quantity="other">%1$d autogolos</item></plurals>
     <string name="lm_pause_cd">Pausar o tempo de jogo</string>
     <string name="lm_resume_cd">Retomar o tempo de jogo</string>
     <string name="lm_correct_clock">Acertar o tempo</string>
     <string name="lm_correct_running">O relógio continua a contar a partir do novo minuto.</string>
     <string name="lm_correct_paused">O relógio fica em pausa depois de guardar.</string>
-    <string name="lm_clock_set">Tempo acertado para %1$d:00 — minutos recalculados</string>
     <string name="lm_take_off">Tirar %1$s</string>
     <string name="lm_bring_on">Fazer entrar %1$s</string>
     <string name="lm_played">%1$s jogados</string>
     <string name="lm_who_comes_on">Quem entra? Menos minutos primeiro</string>
     <string name="lm_who_goes_off">Quem sai? Há mais tempo em campo primeiro</string>
-    <string name="lm_sub_done">%1$s — entra %2$s, sai %3$s</string>
-    <string name="lm_plan_title">Preparar a 2.ª parte</string>
-    <string name="lm_plan_below">Abaixo da média: %1$s</string>
-    <string name="lm_plan_none">Todos estão na média ou acima.</string>
-    <string name="lm_first_half_totals">Minutos da 1.ª parte (%1$s).</string>
+    <!-- Alterar o minuto de uma substituição (separador Eventos em direto e do jogo terminado) -->
+    <string name="sub_move_title">Alterar minuto</string>
+    <string name="sub_move_save">Guardar</string>
+    <string name="sub_move_earlier">Um minuto antes</string>
+    <string name="sub_move_later">Um minuto depois</string>
+    <string name="sub_move_range">%1$d'–%2$d'</string>
+    <string name="sub_move_range_half">%1$s: %2$d'–%3$d'</string>
+    <string name="sub_move_now">(agora)</string>
+    <string name="sub_move_logged">Registada aos %1$d'</string>
+    <string name="sub_move_logged_half">Registada aos %1$d' · %2$s</string>
+    <string name="sub_delete_desc">Apagar substituição</string>
+    <string name="sub_clash_out_not_on">%1$s não está em campo aos %2$s</string>
+    <string name="sub_clash_in_already_on">%1$s já está em campo aos %2$s</string>
+    <string name="sub_clash_in_sent_off">%1$s foi expulso aos %2$s</string>
+    <string name="sub_clash_goal">%1$s marcou aos %2$s e não estaria em campo</string>
+    <string name="sub_clash_assist">%1$s fez uma assistência aos %2$s e não estaria em campo</string>
+    <string name="sub_clash_event">%1$s tem um remate ou falta aos %2$s e não estaria em campo</string>
+    <string name="sub_clash_outside_half">Esse minuto não pertence a esta parte</string>
+    <string name="sub_clash_half_not_played">Essa parte ainda não foi jogada</string>
+    <string name="sub_clash_not_a_sub">Esta substituição mudou. Atualiza e tenta de novo</string>
+    <string name="edit_goal_title">Editar golo</string>
+    <string name="edit_card_title">Editar cartão</string>
+    <string name="edit_back">Voltar</string>
+    <string name="edit_field_scorer">Marcador</string>
+    <string name="edit_field_assist">Assistência</string>
+    <string name="edit_field_player">Jogador</string>
+    <string name="edit_field_colour">Cor</string>
+    <string name="edit_field_goalkeeper">O nosso guarda-redes</string>
+    <string name="edit_picker_goalkeeper">Na baliza</string>
+    <string name="edit_colour_yellow">Amarelo</string>
+    <string name="edit_colour_red">Vermelho</string>
+    <string name="edit_none_scorer">Sem marcador</string>
+    <string name="edit_none_assist">Sem assistência</string>
+    <string name="edit_none_goalkeeper">Não registado</string>
+    <string name="edit_picker_context_half">aos %1$d' · %2$s</string>
+    <string name="edit_picker_context">aos %1$d'</string>
+    <string name="edit_group_on_pitch">EM CAMPO</string>
+    <string name="edit_group_off_pitch">FORA DE CAMPO AOS %1$d'</string>
+    <string name="edit_row_comes_on">entra aos %1$s</string>
+    <string name="edit_row_went_off">saiu aos %1$s</string>
+    <string name="edit_row_sent_off">expulso aos %1$s</string>
+    <string name="edit_row_did_not_play">não jogou</string>
+    <string name="edit_row_is_scorer">é o marcador</string>
+    <string name="edit_type_hint">Para mudar entre golo e autogolo, apaga e regista de novo.</string>
+    <string name="edit_logged_half">Registado aos %1$d' · %2$s</string>
+    <string name="edit_logged">Registado aos %1$d'</string>
+    <string name="edit_save_failed_title">Não foi possível guardar</string>
+    <string name="edit_save_failed_body">Verifica a ligação e tenta outra vez.</string>
+    <string name="edit_clash_comes_on">%1$s só entra aos %2$s</string>
+    <string name="edit_clash_went_off">%1$s saiu aos %2$s</string>
+    <string name="edit_clash_did_not_play">%1$s não jogou</string>
+    <string name="edit_clash_scorer_is_assist">O marcador não pode ser também a assistência</string>
+    <string name="edit_clash_assist_without_scorer">Uma assistência precisa de um marcador</string>
+    <string name="edit_clash_not_called_up">%1$s não está na convocatória deste jogo</string>
+    <string name="edit_clash_not_editable">Este registo não pode ser editado. Atualiza e tenta de novo</string>
+    <string name="edit_clash_later_goal">%1$s marcou aos %2$s e não estaria em campo</string>
+    <string name="edit_clash_later_assist">%1$s fez uma assistência aos %2$s e não estaria em campo</string>
+    <string name="edit_clash_later_shot">%1$s rematou aos %2$s e não estaria em campo</string>
+    <string name="edit_clash_later_foul">%1$s fez uma falta aos %2$s e não estaria em campo</string>
+    <string name="edit_saved_not_refreshed_body">Guardado, mas não foi possível atualizar o jogo. Puxa para recarregar.</string>
+    <string name="edit_save_conflict_body">O jogo mudou. Atualiza e tenta de novo.</string>
+    <string name="edit_not_allowed_body">Este jogo não pode ser editado agora.</string>
+    <string name="edit_minute_desc">Minuto %1$d</string>
+    <string name="edit_assist_needs_scorer">Escolhe primeiro o marcador</string>
+    <string name="edit_clash_red_before_sub">Um cartão vermelho tiraria %1$s do campo antes da substituição aos %2$s</string>
+    <string name="edit_clash_red_before_coming_on">Um cartão vermelho aos %2$s expulsaria %1$s antes de entrar</string>
+    <string name="edit_clash_later_own_goal">%1$s marcou um autogolo aos %2$s e não estaria em campo</string>
     <string name="lm_share_short">média ≈ %1$s</string>
     <string name="lm_match_minutes">%1$s de jogo</string>
     <string name="lm_half_time_sub">1.ª parte · %1$s</string>
     <string name="lm_tap_to_correct">toque para acertar</string>
-    <plurals name="lm_summary_not_played">
-        <item quantity="one">%1$d ainda não jogou</item>
-        <item quantity="other">%1$d ainda não jogaram</item>
-    </plurals>
-    <plurals name="lm_summary_below">
-        <item quantity="one">%1$d abaixo da média</item>
-        <item quantity="other">%1$d abaixo da média</item>
-    </plurals>
     <!-- One- or two-half matches -->
     <string name="label_halves">Partes</string>
     <string name="halves_two">2 partes</string>
@@ -1027,6 +1094,7 @@
     <string name="msg_email_changed">Email alterado. A partir de agora, entre com ele.</string>
     <string name="msg_password_change_wrong_password">Não foi possível alterar a senha: a senha atual está incorreta.</string>
     <string name="title_signed_out">Sessão terminada</string>
+    <string name="title_action_failed">Não foi possível</string>
     <string name="msg_signed_out_wrong_passwords">Introduziu uma senha errada 3 vezes, por isso terminámos a sua sessão por segurança. Entre novamente para continuar.</string>
     <string name="btn_ok">OK</string>
     <!-- Opponents list (design 38) -->
@@ -1565,9 +1633,6 @@
     <string name="md_name_assists">Assistências</string>
     <string name="md_unused">Não utilizados: %1$s</string>
     <string name="md_no_stats">Não há estatísticas de jogadores neste jogo.</string>
-    <string name="md_filter_all">Todos</string>
-    <string name="md_filter_goals">Golos</string>
-    <string name="md_filter_subs">Substituições</string>
     <string name="md_filter_cards">Cartões</string>
     <string name="md_no_events">Não há eventos deste tipo.</string>
     <string name="md_goals">Golos</string>
@@ -1734,4 +1799,26 @@
         <item quantity="one">%1$d equipa · %2$s</item>
         <item quantity="other">%1$d equipas · %2$s</item>
     </plurals>
+    <!-- The Events tab's filter (design "Eventos com filtro", 2026-12-16) -->
+    <string name="ef_filter_events">Filtrar eventos</string>
+    <string name="ef_side_both">Ambos</string>
+    <string name="ef_side_us">Nós</string>
+    <string name="ef_side_opponent">Adversário</string>
+    <string name="ef_side_cd">Lado: %1$s</string>
+    <string name="ef_player">Jogador</string>
+    <string name="ef_all_players">Todos os jogadores</string>
+    <string name="ef_type_goals">Golos</string>
+    <string name="ef_type_subs">Substituições</string>
+    <string name="ef_type_cards">Cartões</string>
+    <string name="ef_type_shots">Remates</string>
+    <string name="ef_type_fouls">Faltas</string>
+    <string name="ef_type_corners">Cantos</string>
+    <string name="ef_type_cd">%1$s, %2$d</string>
+    <string name="ef_count_of">%1$d de %2$d eventos</string>
+    <string name="ef_clear">Limpar</string>
+    <string name="ef_clear_all">Limpar filtros</string>
+    <string name="ef_empty_title">Nenhum evento com estes filtros</string>
+    <string name="ef_empty_hint">Experimenta outro tipo ou lado.</string>
+    <string name="ef_filters_on">Filtros, %1$d ativos</string>
+    <plurals name="ef_player_event_count"><item quantity="one">%1$d evento</item><item quantity="other">%1$d eventos</item></plurals>
 </resources>

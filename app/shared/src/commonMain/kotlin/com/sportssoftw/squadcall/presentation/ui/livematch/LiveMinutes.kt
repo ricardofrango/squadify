@@ -3,34 +3,26 @@ package com.sportssoftw.squadcall.presentation.ui.livematch
 import androidx.compose.ui.text.input.ImeAction
 import com.sportssoftw.squadcall.presentation.ui.components.submitKeyboardActions
 import com.sportssoftw.squadcall.presentation.ui.components.PlayerBadge
+import com.sportssoftw.squadcall.presentation.ui.components.RoundStepButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -42,17 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -60,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.sportssoftw.squadcall.model.EventType
 import com.sportssoftw.squadcall.model.MatchDetails
 import com.sportssoftw.squadcall.model.MatchEvent
 import com.sportssoftw.squadcall.model.Player
@@ -73,11 +57,8 @@ import com.sportssoftw.squadcall.model.matchHalves
 import com.sportssoftw.squadcall.model.playerMinutes
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import squadcall.app.shared.generated.resources.*
-import kotlin.math.roundToInt
 
 // Live minutes played (design 36): every Squad row ends in the player's minutes with a thin bar
 // against the fair share, the clock gets a real pause button and opens its own correction sheet, the
@@ -135,8 +116,6 @@ internal fun squadMinutes(details: MatchDetails, events: List<MatchEvent>, liveM
 /** A minute count as shown everywhere: "18'". */
 internal fun mins(n: Int) = "$n'"
 
-private fun firstName(player: Player) = player.firstName
-
 // ---------------------------------------------------------------------------------------------
 // Clock block: tap-to-correct clock + pause button (36c)
 // ---------------------------------------------------------------------------------------------
@@ -191,17 +170,17 @@ internal fun ClockCorrectionSheet(initialMinute: Int, isPaused: Boolean, onSave:
 }
 
 @Composable
-private fun StepButton(label: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = Color.White.copy(alpha = 0.08f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), modifier = Modifier.size(56.dp)) {
-        Box(contentAlignment = Alignment.Center) { Text(label, color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) }
-    }
-}
+private fun StepButton(label: String, onClick: () -> Unit) = RoundStepButton(label, onClick)
 
 // ---------------------------------------------------------------------------------------------
 // Squad tab with minutes (36a, 36d, 36f)
 // ---------------------------------------------------------------------------------------------
 
-internal data class SquadPlayerRow(val player: Player, val goals: Int, val hasYellow: Boolean)
+/** One called-up player on the Squad tab: who, and their numbers so far ([stats]). */
+internal data class SquadPlayerRow(val player: Player, val stats: PlayerLiveStats = PlayerLiveStats()) {
+    val goals: Int get() = stats.goals
+    val hasYellow: Boolean get() = stats.yellowCards > 0
+}
 internal data class DerivedSquad(
     val onPitch: List<SquadPlayerRow>,
     val bench: List<SquadPlayerRow>,
@@ -210,12 +189,8 @@ internal data class DerivedSquad(
 
 /** On pitch / bench / sent off, from the same minutes walk as the counts (so the two always agree). */
 internal fun deriveSquad(details: MatchDetails, events: List<MatchEvent>, minutes: SquadMinutes): DerivedSquad {
-    val own = events.filter { !it.isOpponent }
-    fun row(player: Player) = SquadPlayerRow(
-        player,
-        goals = own.count { it.playerId == player.id && it.type == EventType.GOAL },
-        hasYellow = own.any { it.playerId == player.id && it.type == EventType.YELLOW_CARD }
-    )
+    val stats = livePlayerStats(events)
+    fun row(player: Player) = SquadPlayerRow(player, stats[player.id] ?: PlayerLiveStats())
     val players = details.callUps.map { it.player }
     val onPitch = players.filter { minutes.of(it.id)?.onPitch == true }
         .sortedWith(compareByDescending<Player> { minutes.minutes(it.id) }.thenBy { it.shirtNumber ?: Int.MAX_VALUE })
@@ -224,8 +199,6 @@ internal fun deriveSquad(details: MatchDetails, events: List<MatchEvent>, minute
     return DerivedSquad(onPitch.map(::row), bench.map(::row), sentOff.map(::row))
 }
 
-internal enum class BenchSort { FEWEST, SHIRT }
-
 /**
  * The bench by the pitch, by position: goalkeeper, defenders, midfielders, wingers, strikers
  * ([com.sportssoftw.squadcall.model.PlayerPosition]'s order), then those without one; by shirt number within each.
@@ -233,164 +206,9 @@ internal enum class BenchSort { FEWEST, SHIRT }
 internal fun List<Player>.sortedByPosition(): List<Player> =
     sortedWith(compareBy<Player>({ it.position?.ordinal ?: Int.MAX_VALUE }, { it.shirtNumber ?: Int.MAX_VALUE }, { it.firstName.lowercase() }))
 
-internal fun List<SquadPlayerRow>.sortedForBench(sort: BenchSort, minutes: SquadMinutes) = when (sort) {
-    BenchSort.FEWEST -> sortedWith(compareBy<SquadPlayerRow> { minutes.minutes(it.player.id) }.thenBy { it.player.shirtNumber ?: Int.MAX_VALUE })
-    BenchSort.SHIRT -> sortedBy { it.player.shirtNumber ?: Int.MAX_VALUE }
-}
-
-/** Header lines above the squad: share (or "shares from 5'"), paused note, and a summary strip. */
-@Composable
-private fun ShareHeader(minutes: SquadMinutes, squad: DerivedSquad, isPaused: Boolean) {
-    val players = squad.onPitch + squad.bench + squad.sentOff
-    if (!minutes.hasBench) {
-        if (isPaused) Text(stringResource(Res.string.lm_minutes_paused), color = MinutesAmber, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold))
-        return
-    }
-    Column(Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
-        val share = if (minutes.early) {
-            stringResource(Res.string.lm_share_from, mins(FAIR_SHARE_FROM_MINUTE))
-        } else {
-            stringResource(Res.string.lm_fair_share, mins(minutes.share.roundToInt()))
-        }
-        Text(
-            if (isPaused) "$share · ${stringResource(Res.string.lm_minutes_paused)}" else share,
-            color = if (isPaused) MinutesAmber else Color.White.copy(alpha = 0.55f),
-            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
-        )
-        if (!minutes.early) {
-            val notPlayed = players.count { minutes.notPlayed(it.player.id) }
-            val below = players.count { !minutes.notPlayed(it.player.id) && minutes.below(it.player.id) }
-            // Answers "who needs minutes?" without scrolling, which matters most on an 18-player list.
-            if (notPlayed + below > 0) {
-                Text(
-                    listOfNotNull(
-                        notPlayed.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.lm_summary_not_played, it, it) },
-                        below.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.lm_summary_below, it, it) }
-                    ).joinToString(" · "),
-                    color = MinutesAmber,
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
-                )
-            }
-        }
-    }
-}
-
-/** Half time (36d): first-half totals and the three furthest below the share, to plan the 2nd half. */
-@Composable
-private fun HalfTimePlanCard(minutes: SquadMinutes, squad: DerivedSquad, firstHalfLabel: String) {
-    val furthest = (squad.onPitch + squad.bench)
-        .filter { minutes.below(it.player.id) }
-        .sortedBy { minutes.minutes(it.player.id) }
-        .take(3)
-    Surface(shape = RoundedCornerShape(14.dp), color = MinutesAmber.copy(alpha = 0.1f), border = BorderStroke(1.dp, MinutesAmber.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
-            Text(stringResource(Res.string.lm_plan_title), color = Color.White, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (furthest.isEmpty()) stringResource(Res.string.lm_plan_none)
-                else stringResource(Res.string.lm_plan_below, furthest.joinToString(" · ") { "${firstName(it.player)} ${mins(minutes.minutes(it.player.id))}" }),
-                color = MinutesAmber,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(Res.string.lm_first_half_totals, firstHalfLabel), color = Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-@Composable
-private fun FlashLine(text: String) {
-    Surface(shape = RoundedCornerShape(10.dp), color = PitchGreen.copy(alpha = 0.18f), border = BorderStroke(1.dp, PitchGreen.copy(alpha = 0.5f)), modifier = Modifier.fillMaxWidth()) {
-        Text(text, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = Color.White, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold))
-    }
-}
-
-@Composable
-private fun SectionHeading(text: String, color: Color = Color.White.copy(alpha = 0.5f), trailing: (@Composable () -> Unit)? = null) {
-    // The heading never breaks (lying down the bench column is narrow, and "SUPLENTES" broke in two): the
-    // trailing link takes the width left, cut with "…" if it must.
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text.uppercase(), color = color, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp), maxLines = 1, softWrap = false)
-        Box(Modifier.weight(1f).padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) { trailing?.invoke() }
-    }
-}
-
-/**
- * The Squad tab: share header, half-time plan, the last substitution / clock correction, then On
- * pitch (most minutes first), Bench (fewest minutes first by default) and Sent off. [sideBySide]
- * (landscape, 36f) puts On pitch and Bench in two columns.
- */
-@Composable
-internal fun SquadMinutesTab(
-    squad: DerivedSquad,
-    minutes: SquadMinutes,
-    isPaused: Boolean,
-    isHalfTime: Boolean,
-    firstHalfLabel: String,
-    flash: String?,
-    canManage: Boolean,
-    sideBySide: Boolean,
-    onPlayerClick: (SquadPlayerRow, onPitch: Boolean) -> Unit
-) {
-    var benchSort by rememberSaveable { mutableStateOf(BenchSort.FEWEST) }
-    // A long list (11-a-side, 18 called up) tightens the rows so more fit on screen.
-    val compact = minutes.calledUp > 14
-    val bench = squad.bench.sortedForBench(benchSort, minutes)
-
-    fun LazyListScope.header() {
-        item { ShareHeader(minutes, squad, isPaused) }
-        // Planning who needs minutes only makes sense with someone on the bench.
-        if (isHalfTime && minutes.hasBench) item { HalfTimePlanCard(minutes, squad, firstHalfLabel) }
-        flash?.let { item { FlashLine(it) } }
-    }
-    fun LazyListScope.onPitch() {
-        item { SectionHeading(stringResource(Res.string.label_on_pitch_count, squad.onPitch.size)) }
-        items(squad.onPitch, key = { "p-" + it.player.id }) { row ->
-            MinutesRow(row, RowKind.ON_PITCH, minutes, isPaused, compact, onClick = if (canManage) { { onPlayerClick(row, true) } } else null)
-        }
-    }
-    fun LazyListScope.benchAndSentOff() {
-        if (bench.isNotEmpty()) {
-            item {
-                SectionHeading("${stringResource(Res.string.label_bench)} ${bench.size}") {
-                    Text(
-                        stringResource(if (benchSort == BenchSort.FEWEST) Res.string.lm_sort_fewest else Res.string.lm_sort_shirt),
-                        color = PitchGreen,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                            .clickable { benchSort = if (benchSort == BenchSort.FEWEST) BenchSort.SHIRT else BenchSort.FEWEST }
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            items(bench, key = { "b-" + it.player.id }) { row ->
-                MinutesRow(row, RowKind.BENCH, minutes, isPaused, compact, onClick = if (canManage) { { onPlayerClick(row, false) } } else null)
-            }
-        }
-        if (squad.sentOff.isNotEmpty()) {
-            item { SectionHeading(stringResource(Res.string.label_sent_off), color = Color(0xFFC0392B)) }
-            items(squad.sentOff, key = { "s-" + it.player.id }) { row ->
-                MinutesRow(row, RowKind.SENT_OFF, minutes, isPaused, compact, onClick = null)
-            }
-        }
-    }
-
-    val padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-    val spacing = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
-    if (sideBySide) {
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = padding, verticalArrangement = spacing) { header(); onPitch() }
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = padding, verticalArrangement = spacing) { benchAndSentOff() }
-        }
-    } else {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding, verticalArrangement = spacing) {
-            header(); onPitch(); benchAndSentOff()
-            item { Spacer(Modifier.height(8.dp)) }
-        }
-    }
-}
+/** Fewest minutes first, then by shirt number: who most needs to come on is on top. */
+internal fun List<SquadPlayerRow>.sortedFewestMinutesFirst(minutes: SquadMinutes) =
+    sortedWith(compareBy<SquadPlayerRow> { minutes.minutes(it.player.id) }.thenBy { it.player.shirtNumber ?: Int.MAX_VALUE })
 
 internal enum class RowKind { ON_PITCH, BENCH, SENT_OFF }
 
@@ -496,8 +314,8 @@ private fun MinutesRow(row: SquadPlayerRow, kind: RowKind, minutes: SquadMinutes
 
 /** Green for the part of the match played, on a grey track for the rest. */
 @Composable
-internal fun MinutesBar(fraction: Float, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(2.dp))) {
+internal fun MinutesBar(fraction: Float, modifier: Modifier = Modifier, height: Dp = 4.dp) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(height).background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(2.dp))) {
         Box(Modifier.width(maxWidth * fraction).fillMaxHeight().background(PitchGreen, RoundedCornerShape(2.dp)))
     }
 }
@@ -536,7 +354,7 @@ internal fun SubstitutionPicker(
     )
     Spacer(Modifier.height(8.dp))
     val sorted = if (takingOff) {
-        candidates.sortedForBench(BenchSort.FEWEST, minutes)
+        candidates.sortedFewestMinutesFirst(minutes)
     } else {
         candidates.sortedWith(compareByDescending<SquadPlayerRow> { minutes.of(it.player.id)?.stintMinutes ?: 0 }.thenByDescending { minutes.minutes(it.player.id) })
     }

@@ -377,6 +377,8 @@
 
     <!-- Live Match Console -->
     <string name="msg_live_match_action_failed">Something went wrong. Please try again.</string>
+    <string name="msg_live_match_remove_refused">Can't remove this substitution: %1$s</string>
+    <string name="msg_live_match_remove_event_refused">Can't remove this event: %1$s</string>
     <string name="msg_live_match_read_only">You can follow along here, but only a coach or staff member can start the match, log events, or manage the clock.</string>
     <string name="label_half_length">Half length</string>
     <string name="label_starting_xi">Starting team</string>
@@ -919,43 +921,108 @@
         <item quantity="other">%1$d players in this age group were born before %2$d. Remove them from the pool first, or keep an older birth year.</item>
     </plurals>
     <!-- Live match minutes (design 36) -->
-    <string name="lm_fair_share">Fair share so far ≈ %1$s</string>
-    <string name="lm_share_from">Shares show from %1$s</string>
-    <string name="lm_minutes_paused">minutes paused</string>
     <string name="lm_on_for">on for %1$s</string>
     <string name="lm_off_since">off since %1$s</string>
     <string name="lm_not_played">Not played yet</string>
     <string name="lm_below_share">below share</string>
-    <string name="lm_sort_fewest">Fewest minutes first</string>
-    <string name="lm_sort_shirt">By shirt number</string>
+    <!-- The live Squad tab (design "Plantel ao vivo", 2026-12-16) -->
+    <string name="lm_conceded_one">%1$d conceded</string>
+    <string name="lm_conceded_other">%1$d conceded</string>
+    <string name="lm_conceded_short">%1$d conc.</string>
+    <string name="lm_own_goal_tag">OG</string>
+    <string name="lm_sort_players_by">Sort players by</string>
+    <string name="lm_team_stats_desc">Team stats, us – them</string>
+    <string name="lm_cd_goalkeeper">goalkeeper</string>
+    <string name="lm_cd_shots">%1$d of %2$d shots on goal</string>
+    <string name="lm_cd_yellow_card">yellow card</string>
+    <string name="lm_cd_red_card">red card</string>
+    <plurals name="lm_cd_minutes"><item quantity="one">%1$d minute</item><item quantity="other">%1$d minutes</item></plurals>
+    <plurals name="lm_cd_conceded"><item quantity="one">%1$d conceded</item><item quantity="other">%1$d conceded</item></plurals>
+    <plurals name="lm_cd_goals"><item quantity="one">%1$d goal</item><item quantity="other">%1$d goals</item></plurals>
+    <plurals name="lm_cd_assists"><item quantity="one">%1$d assist</item><item quantity="other">%1$d assists</item></plurals>
+    <plurals name="lm_cd_fouls"><item quantity="one">%1$d foul</item><item quantity="other">%1$d fouls</item></plurals>
+    <plurals name="lm_cd_own_goals"><item quantity="one">%1$d own goal</item><item quantity="other">%1$d own goals</item></plurals>
     <string name="lm_pause_cd">Pause match clock</string>
     <string name="lm_resume_cd">Resume match clock</string>
     <string name="lm_correct_clock">Correct the clock</string>
     <string name="lm_correct_running">The clock keeps running from the new minute.</string>
     <string name="lm_correct_paused">The clock stays paused after saving.</string>
-    <string name="lm_clock_set">Clock set to %1$d:00 — every minute recalculated</string>
     <string name="lm_take_off">Take off %1$s</string>
     <string name="lm_bring_on">Bring on %1$s</string>
     <string name="lm_played">%1$s played</string>
     <string name="lm_who_comes_on">Who comes on? Fewest minutes first</string>
     <string name="lm_who_goes_off">Who goes off? Longest on first</string>
-    <string name="lm_sub_done">%1$s — %2$s on, %3$s off</string>
-    <string name="lm_plan_title">Planning the 2nd half</string>
-    <string name="lm_plan_below">Below the share: %1$s</string>
-    <string name="lm_plan_none">Everyone is at or above the share.</string>
-    <string name="lm_first_half_totals">Minutes are 1st-half totals (%1$s).</string>
+    <!-- Changing a substitution's minute (the live Events tab, the finished match's Events tab) -->
+    <string name="sub_move_title">Change minute</string>
+    <string name="sub_move_save">Save</string>
+    <string name="sub_move_earlier">One minute earlier</string>
+    <string name="sub_move_later">One minute later</string>
+    <string name="sub_move_range">%1$d'–%2$d'</string>
+    <string name="sub_move_range_half">%1$s: %2$d'–%3$d'</string>
+    <string name="sub_move_now">(now)</string>
+    <string name="sub_move_logged">Logged at %1$d'</string>
+    <string name="sub_move_logged_half">Logged at %1$d' · %2$s</string>
+    <string name="sub_delete_desc">Delete substitution</string>
+    <string name="sub_clash_out_not_on">%1$s isn't on the pitch at %2$s</string>
+    <string name="sub_clash_in_already_on">%1$s is already on the pitch at %2$s</string>
+    <string name="sub_clash_in_sent_off">%1$s was sent off at %2$s</string>
+    <string name="sub_clash_goal">%1$s scored at %2$s and wouldn't be on the pitch</string>
+    <string name="sub_clash_assist">%1$s assisted at %2$s and wouldn't be on the pitch</string>
+    <string name="sub_clash_event">%1$s has a shot or foul at %2$s and wouldn't be on the pitch</string>
+    <string name="sub_clash_outside_half">That minute isn't in this half</string>
+    <string name="sub_clash_half_not_played">That half hasn't been played</string>
+    <string name="sub_clash_not_a_sub">This substitution has changed. Reload and try again</string>
+    <string name="edit_goal_title">Edit goal</string>
+    <string name="edit_card_title">Edit card</string>
+    <string name="edit_back">Back</string>
+    <string name="edit_field_scorer">Scorer</string>
+    <string name="edit_field_assist">Assist</string>
+    <string name="edit_field_player">Player</string>
+    <string name="edit_field_colour">Colour</string>
+    <string name="edit_field_goalkeeper">Our goalkeeper</string>
+    <string name="edit_picker_goalkeeper">In goal</string>
+    <string name="edit_colour_yellow">Yellow</string>
+    <string name="edit_colour_red">Red</string>
+    <string name="edit_none_scorer">No scorer</string>
+    <string name="edit_none_assist">No assist</string>
+    <string name="edit_none_goalkeeper">Not recorded</string>
+    <string name="edit_picker_context_half">at %1$d' · %2$s</string>
+    <string name="edit_picker_context">at %1$d'</string>
+    <string name="edit_group_on_pitch">ON THE PITCH</string>
+    <string name="edit_group_off_pitch">NOT ON THE PITCH AT %1$d'</string>
+    <string name="edit_row_comes_on">comes on at %1$s</string>
+    <string name="edit_row_went_off">went off at %1$s</string>
+    <string name="edit_row_sent_off">sent off at %1$s</string>
+    <string name="edit_row_did_not_play">did not play</string>
+    <string name="edit_row_is_scorer">is the scorer</string>
+    <string name="edit_type_hint">To change a goal into an own goal (or back), delete it and log it again.</string>
+    <string name="edit_logged_half">Logged at %1$d' · %2$s</string>
+    <string name="edit_logged">Logged at %1$d'</string>
+    <string name="edit_save_failed_title">Couldn't save</string>
+    <string name="edit_save_failed_body">Check the connection and try again.</string>
+    <string name="edit_clash_comes_on">%1$s only comes on at %2$s</string>
+    <string name="edit_clash_went_off">%1$s went off at %2$s</string>
+    <string name="edit_clash_did_not_play">%1$s didn't play</string>
+    <string name="edit_clash_scorer_is_assist">The scorer can't also give the assist</string>
+    <string name="edit_clash_assist_without_scorer">An assist needs a scorer</string>
+    <string name="edit_clash_not_called_up">%1$s isn't in this game's squad</string>
+    <string name="edit_clash_not_editable">This record can't be edited. Reload and try again</string>
+    <string name="edit_clash_later_goal">%1$s scored at %2$s and would have been off</string>
+    <string name="edit_clash_later_assist">%1$s assisted at %2$s and would have been off</string>
+    <string name="edit_clash_later_shot">%1$s had a shot at %2$s and would have been off</string>
+    <string name="edit_clash_later_foul">%1$s committed a foul at %2$s and would have been off</string>
+    <string name="edit_saved_not_refreshed_body">Saved, but the game could not be refreshed. Pull to reload.</string>
+    <string name="edit_save_conflict_body">The game has changed. Reload it and try again.</string>
+    <string name="edit_not_allowed_body">This game can't be edited right now.</string>
+    <string name="edit_minute_desc">Minute %1$d</string>
+    <string name="edit_assist_needs_scorer">Pick a scorer first</string>
+    <string name="edit_clash_red_before_sub">A red card would take %1$s off the pitch before the substitution at %2$s</string>
+    <string name="edit_clash_red_before_coming_on">A red card at %2$s would send %1$s off before they come on</string>
+    <string name="edit_clash_later_own_goal">%1$s scored an own goal at %2$s and would have been off</string>
     <string name="lm_share_short">share ≈ %1$s</string>
     <string name="lm_match_minutes">%1$s match</string>
     <string name="lm_half_time_sub">1st half · %1$s</string>
     <string name="lm_tap_to_correct">tap to correct</string>
-    <plurals name="lm_summary_not_played">
-        <item quantity="one">%1$d not played yet</item>
-        <item quantity="other">%1$d not played yet</item>
-    </plurals>
-    <plurals name="lm_summary_below">
-        <item quantity="one">%1$d below share</item>
-        <item quantity="other">%1$d below share</item>
-    </plurals>
     <!-- One- or two-half matches -->
     <string name="label_halves">Halves</string>
     <string name="halves_two">2 halves</string>
@@ -1030,6 +1097,7 @@
     <string name="msg_email_changed">Email changed. Sign in with it from now on.</string>
     <string name="msg_password_change_wrong_password">Couldn't change your password: the current password is incorrect.</string>
     <string name="title_signed_out">Signed out</string>
+    <string name="title_action_failed">Couldn't do that</string>
     <string name="msg_signed_out_wrong_passwords">You entered a wrong password 3 times, so you've been signed out for your security. Sign in again to continue.</string>
     <string name="btn_ok">OK</string>
     <!-- Opponents list (design 38) -->
@@ -1568,9 +1636,6 @@
     <string name="md_name_assists">Assists</string>
     <string name="md_unused">Unused: %1$s</string>
     <string name="md_no_stats">No player stats for this match.</string>
-    <string name="md_filter_all">All</string>
-    <string name="md_filter_goals">Goals</string>
-    <string name="md_filter_subs">Substitutions</string>
     <string name="md_filter_cards">Cards</string>
     <string name="md_no_events">No events of this kind.</string>
     <string name="md_goals">Goals</string>
@@ -1737,4 +1802,26 @@
         <item quantity="one">%1$d team · %2$s</item>
         <item quantity="other">%1$d teams · %2$s</item>
     </plurals>
+    <!-- The Events tab's filter (design "Eventos com filtro", 2026-12-16) -->
+    <string name="ef_filter_events">Filter events</string>
+    <string name="ef_side_both">Both</string>
+    <string name="ef_side_us">Us</string>
+    <string name="ef_side_opponent">Opponent</string>
+    <string name="ef_side_cd">Side: %1$s</string>
+    <string name="ef_player">Player</string>
+    <string name="ef_all_players">All players</string>
+    <string name="ef_type_goals">Goals</string>
+    <string name="ef_type_subs">Substitutions</string>
+    <string name="ef_type_cards">Cards</string>
+    <string name="ef_type_shots">Shots</string>
+    <string name="ef_type_fouls">Fouls</string>
+    <string name="ef_type_corners">Corners</string>
+    <string name="ef_type_cd">%1$s, %2$d</string>
+    <string name="ef_count_of">%1$d of %2$d events</string>
+    <string name="ef_clear">Clear</string>
+    <string name="ef_clear_all">Clear filters</string>
+    <string name="ef_empty_title">No events match these filters</string>
+    <string name="ef_empty_hint">Try another type or side.</string>
+    <string name="ef_filters_on">Filters, %1$d on</string>
+    <plurals name="ef_player_event_count"><item quantity="one">%1$d event</item><item quantity="other">%1$d events</item></plurals>
 </resources>

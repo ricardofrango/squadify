@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -270,31 +272,37 @@ internal fun ScoreboardColumn(home: ScoreSide, away: ScoreSide, clock: ClockStat
     }
 }
 
-/** Underline tabs across the width: the selected one green with a 2dp line under it. */
+/**
+ * The console's tabs as a segmented control (the Claude Design canvas): a #1C1C1E pill with 3dp padding and 2dp
+ * between segments, each segment 38dp high with 9dp corners; the selected one filled green with bold white text,
+ * the others transparent with white 70% medium text.
+ */
 @Composable
 internal fun ConsoleTabs(tabs: List<Pair<String, String?>>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val divider = Color.White.copy(alpha = 0.12f)
     Row(
-        modifier.fillMaxWidth().drawBehind {
-            drawLine(divider, Offset(0f, size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), strokeWidth = 1.dp.toPx())
-        }
+        modifier.fillMaxWidth().background(CarbonGray, RoundedCornerShape(12.dp)).padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         tabs.forEachIndexed { index, (label, count) ->
             val isSelected = index == selected
-            val color = if (isSelected) PitchGreen else Color.White.copy(alpha = 0.55f)
             Box(
-                Modifier.weight(1f).clickable { onSelect(index) }.then(
-                    if (isSelected) Modifier.drawBehind {
-                        drawLine(color, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), strokeWidth = 2.dp.toPx())
-                    } else Modifier
-                ).padding(vertical = 10.dp),
+                Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(9.dp))
+                    .background(if (isSelected) PitchGreen else Color.Transparent)
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(index) }),
                 contentAlignment = Alignment.Center
             ) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(label, color = color, fontSize = 14.sp, fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal)
+                    Text(
+                        label,
+                        color = if (isSelected) Color.White else Color.White.copy(alpha = 0.7f),
+                        fontSize = 14.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     count?.let {
                         Spacer(Modifier.width(4.dp))
-                        Text(it, color = color, fontSize = 12.sp)
+                        Text(it, color = if (isSelected) Color.White else Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                     }
                 }
             }

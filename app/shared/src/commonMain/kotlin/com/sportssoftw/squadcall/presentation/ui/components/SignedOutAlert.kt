@@ -11,6 +11,14 @@ import squadcall.app.shared.generated.resources.btn_ok
 import squadcall.app.shared.generated.resources.msg_signed_out_wrong_passwords
 import squadcall.app.shared.generated.resources.title_signed_out
 
+/** A message the user reads and dismisses with OK ([onDismiss]); also by tapping outside or Back. */
+@Composable
+fun MessageDialog(title: String, body: String, onDismiss: () -> Unit) {
+    SquadcallDialog(title = title, body = body, onDismiss = onDismiss) {
+        DialogPrimaryButton(stringResource(Res.string.btn_ok), Modifier.fillMaxWidth(), onClick = onDismiss)
+    }
+}
+
 /** The server's "current password is incorrect" (Change password / Change email): a plain form error. */
 fun Throwable.isWrongCurrentPassword() = this is ApiException && code == "AUTH_003"
 

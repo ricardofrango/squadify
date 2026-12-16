@@ -7,6 +7,15 @@ import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.domain.usecase.AddMatchEventUseCase
 import com.sportssoftw.squadcall.domain.usecase.DeleteMatchEventUseCase
 import com.sportssoftw.squadcall.domain.usecase.GetMatchDetailsUseCase
+import com.sportssoftw.squadcall.domain.usecase.EditMatchEventUseCase
+import com.sportssoftw.squadcall.domain.usecase.MoveSubstitutionUseCase
+import com.sportssoftw.squadcall.data.remote.ApiException
+import com.sportssoftw.squadcall.model.EditMatchEventRequest
+import com.sportssoftw.squadcall.model.MoveSubstitutionRequest
+import com.sportssoftw.squadcall.model.substitutionPairs
+import com.sportssoftw.squadcall.presentation.ui.components.editFailureBody
+import com.sportssoftw.squadcall.presentation.ui.components.editRefusalMessage
+import com.sportssoftw.squadcall.presentation.ui.components.substitutionClashMessage
 import com.sportssoftw.squadcall.domain.usecase.UpdateMatchUseCase
 import com.sportssoftw.squadcall.model.UpdateMatchRequest
 import com.sportssoftw.squadcall.domain.usecase.GetMatchEventsUseCase
@@ -30,9 +39,13 @@ import com.sportssoftw.squadcall.model.MatchLineup
 import com.sportssoftw.squadcall.model.SetMatchLineupRequest
 import com.sportssoftw.squadcall.presentation.errorMessage
 import squadcall.app.shared.generated.resources.Res
+import squadcall.app.shared.generated.resources.edit_not_allowed_body
 import squadcall.app.shared.generated.resources.msg_failed_to_load_match
 import squadcall.app.shared.generated.resources.msg_live_match_action_failed
+import squadcall.app.shared.generated.resources.msg_live_match_remove_event_refused
+import squadcall.app.shared.generated.resources.msg_live_match_remove_refused
 import com.sportssoftw.squadcall.model.MatchEvent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -77,9 +90,14 @@ import kotlin.time.Duration
 interface LiveMatchActions {
     /** How far the device's clock is from the server's; the running clock counts with it. */
     val clockOffset: StateFlow<Duration>
-    fun clearFlash()
+    /** Dismisses the error popup: the server's refusal is gone once the user has read it. */
+    fun clearError()
     fun onDeleteEvent(eventId: String)
     fun onDeleteSubstitution(outEventId: String, inEventId: String)
+    /** Moves a logged substitution's two records to [minute] of [period] (TECHNICAL_DECISIONS §97). */
+    fun onMoveSubstitution(outEventId: String, inEventId: String, minute: Int, period: Int)
+    /** Edits a logged goal or card in place (TECHNICAL_DECISIONS §101): only while the game is on, and only for whoever manages it. */
+    fun onEditEvent(eventId: String, request: EditMatchEventRequest)
     fun onFullTime()
     fun onHalfTime()
     /** Kicks off with the players placed on the pitch, in its formation. */
@@ -105,6 +123,8 @@ interface LiveMatchActions {
     /** Takes the game over from whoever manages it (MatchDetails.liveManagedByOther). */
     fun onTakeOver()
     fun onTabSelected(tab: LiveMatchTab)
+    /** The Events tab's filter changed (kept with the game's state, TECHNICAL_DECISIONS §99). */
+    fun onEventFilterChange(filter: EventFilter)
 }
 
 class LiveMatchViewModel(
@@ -121,7 +141,9 @@ class LiveMatchViewModel(
     private val observeLiveMatchUseCase: ObserveLiveMatchUseCase,
     private val setMatchLineupUseCase: SetMatchLineupUseCase,
     private val takeOverLiveMatchUseCase: TakeOverLiveMatchUseCase,
-    private val updateMatchUseCase: UpdateMatchUseCase
+    private val updateMatchUseCase: UpdateMatchUseCase,
+    private val moveSubstitutionUseCase: MoveSubstitutionUseCase,
+    private val editMatchEventUseCase: EditMatchEventUseCase
 ) : ViewModel(), LiveMatchActions {
 
     private val _state = MutableStateFlow<LiveMatchUiState>(LiveMatchUiState.Loading)
@@ -167,6 +189,8 @@ class LiveMatchViewModel(
 
     fun load(matchId: String) {
         this.matchId = matchId
+        // Loading the same game again (the screen came back after a rotation) keeps its tab and Events filter.
+        val previous = (_state.value as? LiveMatchUiState.Idle)?.takeIf { it.details.match.id == matchId }
         viewModelScope.launch {
             _state.update { LiveMatchUiState.Loading }
             try {
@@ -174,7 +198,7 @@ class LiveMatchViewModel(
                 val started = details.match.status != MatchStatus.SCHEDULED
                 val events = if (started) getMatchEventsUseCase(matchId) else emptyList()
                 val score = if (started) getMatchScoreUseCase(matchId) else MatchScore(matchId, 0, 0)
-                _state.update { LiveMatchUiState.Idle(details = details, events = events, score = score) }
+                _state.update { LiveMatchUiState.Idle(details = details, events = events, score = score, selectedTab = previous?.selectedTab ?: LiveMatchTab.PITCH, eventFilter = previous?.eventFilter ?: EventFilter()) }
                 subscribeToLiveUpdates()
             } catch (e: Exception) {
                 _state.update { LiveMatchUiState.Error(getString(Res.string.msg_failed_to_load_match)) }
@@ -226,10 +250,10 @@ class LiveMatchViewModel(
             update.deletedEventId?.let { id ->
                 next = next.copy(events = next.events.filterNot { it.id == id })
             }
+            // A new event, or one already shown at its new minute (a substitution moved on another phone):
+            // one row per id, re-sorted.
             update.event?.let { event ->
-                if (next.events.none { it.id == event.id }) {
-                    next = next.copy(events = (next.events + event).sortedBy { it.minute })
-                }
+                next = next.copy(events = (next.events.filterNot { it.id == event.id } + event).sortedBy { it.minute })
             }
             update.match?.let { match ->
                 val formation = if (staleLineup) next.details.match.formation else match.formation
@@ -286,8 +310,12 @@ class LiveMatchViewModel(
         _state.update { if (it is LiveMatchUiState.Idle) it.copy(selectedTab = tab) else it }
     }
 
-    fun clearError() {
-        _state.update { if (it is LiveMatchUiState.Idle) it.copy(error = null) else it }
+    override fun onEventFilterChange(filter: EventFilter) {
+        _state.update { if (it is LiveMatchUiState.Idle) it.copy(eventFilter = filter) else it }
+    }
+
+    override fun clearError() {
+        _state.update { if (it is LiveMatchUiState.Idle) it.copy(error = null, editRefusal = null, editFailure = null) else it }
     }
 
     /**
@@ -406,13 +434,9 @@ class LiveMatchViewModel(
     }
 
     /** The match as the server has it now, applied onto the latest state. */
-    private suspend fun withFetchedDetails(flash: LiveFlash? = null): (LiveMatchUiState.Idle) -> LiveMatchUiState.Idle {
+    private suspend fun withFetchedDetails(): (LiveMatchUiState.Idle) -> LiveMatchUiState.Idle {
         val details = fetchDetails()
-        return { it.copy(details = details, flash = flash ?: it.flash) }
-    }
-
-    override fun clearFlash() {
-        _state.update { if (it is LiveMatchUiState.Idle) it.copy(flash = null) else it }
+        return { it.copy(details = details) }
     }
 
     /**
@@ -440,7 +464,7 @@ class LiveMatchViewModel(
      */
     override fun onSetMinute(minute: Int) = runSubmitting { _ ->
         setMatchMinuteUseCase(matchId, minute)
-        withFetchedDetails(flash = LiveFlash.ClockSet(minute))
+        withFetchedDetails()
     }
 
     /** Our score box (unattributed) or the opponent's -- see LiveMatchScreen's score row. */
@@ -460,7 +484,7 @@ class LiveMatchViewModel(
     override fun onSubstitute(outPlayerId: String, inPlayerId: String, minute: Int) = runSubmitting { _ ->
         val outEvent = addMatchEventUseCase(matchId, CreateMatchEventRequest(EventType.SUBSTITUTION_OUT, minute, playerId = outPlayerId))
         val inEvent = addMatchEventUseCase(matchId, CreateMatchEventRequest(EventType.SUBSTITUTION_IN, minute, playerId = inPlayerId))
-        ({ it.copy(events = it.events.with(outEvent, inEvent), flash = LiveFlash.Substitution(minute, inPlayerId, outPlayerId)) })
+        ({ it.copy(events = it.events.with(outEvent, inEvent)) })
     }
 
     // Refetched: the details say who manages the game now, for this phone.
@@ -469,17 +493,102 @@ class LiveMatchViewModel(
         withFetchedDetails()
     }
 
-    override fun onDeleteEvent(eventId: String) = runSubmitting { _ ->
-        val after = deleteMatchEventUseCase(matchId, eventId)
-        // Deleting a goal also removes its linked assist on the server -- drop both here.
-        ({ it.copy(events = it.events.filterNot { e -> e.id == eventId || e.relatedEventId == eventId }, score = after.score) })
+    override fun onDeleteEvent(eventId: String) = runSubmitting { current ->
+        val after = try {
+            deleteMatchEventUseCase(matchId, eventId)
+        } catch (e: ApiException) {
+            return@runSubmitting removalRefusal(e, current, current.events.any { it.id == eventId && it.type in substitutionTypes })
+        }
+        // Deleting a goal also removes its linked assist on the server, and a substitution record its pair
+        // -- drop them here too.
+        ({
+            val partner = substitutionPairs(it.events).firstNotNullOfOrNull { p ->
+                when (eventId) { p.out.id -> p.into.id; p.into.id -> p.out.id; else -> null }
+            }
+            it.copy(events = it.events.filterNot { e -> e.id == eventId || e.id == partner || e.relatedEventId == eventId }, score = after.score)
+        })
     }
 
-    /** Deletes both halves of a logged substitution together -- see LiveMatchScreen's paired row. */
-    override fun onDeleteSubstitution(outEventId: String, inEventId: String) = runSubmitting { _ ->
-        deleteMatchEventUseCase(matchId, outEventId)
-        deleteMatchEventUseCase(matchId, inEventId)
-        ({ it.copy(events = it.events.filterNot { e -> e.id == outEventId || e.id == inEventId }) })
+    /**
+     * Deletes both halves of a logged substitution together -- see LiveMatchScreen's paired row. One call: the
+     * server removes the pair, or refuses (a later substitution needs it) and the rows stay, with the reason.
+     */
+    override fun onDeleteSubstitution(outEventId: String, inEventId: String) = runSubmitting { current ->
+        val after = try {
+            deleteMatchEventUseCase(matchId, outEventId)
+        } catch (e: ApiException) {
+            return@runSubmitting removalRefusal(e, current, true)
+        }
+        ({ it.copy(events = it.events.filterNot { e -> e.id == outEventId || e.id == inEventId }, score = after.score) })
+    }
+
+    private val substitutionTypes = setOf(EventType.SUBSTITUTION_OUT, EventType.SUBSTITUTION_IN)
+
+    /** The server's refusal of a removal (SUB_001) as the error line, prefixed so it reads as the removal being refused; anything else is rethrown. */
+    private suspend fun removalRefusal(e: ApiException, current: LiveMatchUiState.Idle, isSubstitution: Boolean): (LiveMatchUiState.Idle) -> LiveMatchUiState.Idle {
+        val clash = e.substitutionClash ?: throw e
+        val players = current.details.callUps.associate { it.callUp.playerId to it.player }
+        val reason = substitutionClashMessage(clash) { id -> players[id]?.let { "${it.firstName} ${it.lastName}" } ?: "-" }
+        val message = getString(if (isSubstitution) Res.string.msg_live_match_remove_refused else Res.string.msg_live_match_remove_event_refused, reason)
+        return { it.copy(error = message) }
+    }
+
+    /**
+     * Moves a substitution to another minute (and half): the answer brings the events and the score. A move
+     * the server refuses keeps the rows as they are and shows why (the shared rule's clash), as the error line.
+     */
+    override fun onMoveSubstitution(outEventId: String, inEventId: String, minute: Int, period: Int) = runSubmitting { current ->
+        val moved = try {
+            moveSubstitutionUseCase(matchId, MoveSubstitutionRequest(outEventId, inEventId, minute, period))
+        } catch (e: ApiException) {
+            val clash = e.substitutionClash ?: throw e
+            val players = current.details.callUps.associate { it.callUp.playerId to it.player }
+            val message = substitutionClashMessage(clash) { id -> players[id]?.let { "${it.firstName} ${it.lastName}" } ?: "-" }
+            return@runSubmitting { it.copy(error = message) }
+        }
+        ({ it.copy(events = moved.events.sortedBy { e -> e.minute }, score = moved.score) })
+    }
+
+    /**
+     * Edits a goal or card: the answer brings the events (the goal's assist rewritten, created or removed with it) and the
+     * score. A refusal by the server's rule keeps the rows and shows why in the edit sheet ([LiveMatchUiState.Idle.editRefusal]);
+     * any other failure is its own popup ([LiveMatchUiState.Idle.editFailure]) after the game is read again, since the save may have gone through. Not while the game isn't on (half time included), nor for a
+     * phone that doesn't manage it.
+     */
+    override fun onEditEvent(eventId: String, request: EditMatchEventRequest) = runSubmitting { current ->
+        val details = current.details
+        val on = details.match.status == MatchStatus.LIVE || details.match.status == MatchStatus.HALF_TIME
+        if (!on || !details.canManageLiveMatch || details.liveManagedByOther) {
+            // Not sent: say so, so the sheet doesn't close as if it had saved.
+            val message = getString(Res.string.edit_not_allowed_body)
+            return@runSubmitting { s -> s.copy(editFailure = message) }
+        }
+        val edited = try {
+            editMatchEventUseCase(matchId, eventId, request)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val clash = (e as? ApiException)?.substitutionClash
+            if (clash != null) {
+                val players = details.callUps.associate { it.callUp.playerId to it.player }
+                val message = editRefusalMessage(details.match, details.callUps.map { it.callUp }, current.events, eventId, request, clash) { id -> players[id]?.let { "${it.firstName} ${it.lastName}" } ?: "-" }
+                return@runSubmitting { s -> s.copy(editRefusal = message) }
+            }
+            val body = getString(editFailureBody(e))
+            // The save may have gone through before its answer was lost: read the game again, so the rows are the server's.
+            val reloaded = try {
+                getMatchEventsUseCase(matchId) to getMatchScoreUseCase(matchId)
+            } catch (r: CancellationException) {
+                throw r
+            } catch (r: Exception) {
+                null
+            }
+            return@runSubmitting { s ->
+                val base = if (reloaded != null) s.copy(events = reloaded.first.sortedBy { it.minute }, score = reloaded.second) else s
+                base.copy(editFailure = body)
+            }
+        }
+        ({ it.copy(events = edited.events.sortedBy { e -> e.minute }, score = edited.score) })
     }
 
     private fun addEvent(request: CreateMatchEventRequest) = runSubmitting { _ ->
@@ -502,7 +611,7 @@ class LiveMatchViewModel(
     private fun runSubmitting(block: suspend (LiveMatchUiState.Idle) -> (LiveMatchUiState.Idle) -> LiveMatchUiState.Idle) {
         if (_state.value !is LiveMatchUiState.Idle) return
         submitsInFlight++
-        _state.update { (it as? LiveMatchUiState.Idle)?.copy(isSubmitting = true, error = null) ?: it }
+        _state.update { (it as? LiveMatchUiState.Idle)?.copy(isSubmitting = true, error = null, editRefusal = null, editFailure = null) ?: it }
         viewModelScope.launch {
             submitMutex.withLock {
                 try {
