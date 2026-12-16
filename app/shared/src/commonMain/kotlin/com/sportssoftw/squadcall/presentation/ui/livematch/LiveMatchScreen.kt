@@ -1,5 +1,7 @@
 package com.sportssoftw.squadcall.presentation.ui.livematch
 
+import com.sportssoftw.squadcall.presentation.ui.components.EventsFilterBar
+import com.sportssoftw.squadcall.presentation.ui.components.EventsFilterEmpty
 import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.safeBottomPadding
 import com.sportssoftw.squadcall.presentation.ui.components.safeTopPadding
@@ -486,6 +488,8 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
             }
             LiveMatchTab.EVENTS -> EventsTab(
                 displayEvents, details,
+                filter = state.eventFilter,
+                onFilterChange = actions::onEventFilterChange,
                 onDeleteRequest = if (canManage) { { deletingEvent = it } } else null,
                 // Tapping a substitution changes its minute; the ✕ still deletes it.
                 onSubstitutionClick = if (canManage && (status == MatchStatus.LIVE || status == MatchStatus.HALF_TIME)) {
@@ -957,6 +961,8 @@ internal fun buildDisplayEvents(events: List<MatchEvent>): List<DisplayEvent> {
 private fun EventsTab(
     displayEvents: List<DisplayEvent>,
     details: MatchDetails,
+    filter: EventFilter,
+    onFilterChange: (EventFilter) -> Unit,
     onDeleteRequest: ((DisplayEvent) -> Unit)?,
     onSubstitutionClick: ((DisplayEvent.Substitution) -> Unit)? = null
 ) {
@@ -966,19 +972,29 @@ private fun EventsTab(
         }
         return
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = ScreenPadding.Horizontal, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(displayEvents, key = { it.key }) { de ->
-            EventRow(
-                de, details,
-                onDelete = onDeleteRequest?.let { { it(de) } },
-                onClick = if (de is DisplayEvent.Substitution) onSubstitutionClick?.let { { it(de) } } else null
-            )
+    // The filter is only a view (TECHNICAL_DECISIONS §99): the rows keep their taps and the cross.
+    val shown = remember(displayEvents, filter) { displayEvents.filtered(filter) }
+    val players = remember(details, displayEvents) { eventsFilterPlayers(details.callUps.map { it.player }, displayEvents.playerEventCounts()) }
+    Column(Modifier.fillMaxSize()) {
+        EventsFilterBar(displayEvents, filter, onFilterChange, players, dark = true)
+        if (shown.isEmpty()) {
+            EventsFilterEmpty(onClear = { onFilterChange(filter.cleared()) }, dark = true)
+            return@Column
         }
-        item { Spacer(Modifier.height(8.dp)) }
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(horizontal = ScreenPadding.Horizontal, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(shown, key = { it.key }) { de ->
+                EventRow(
+                    de, details,
+                    onDelete = onDeleteRequest?.let { { it(de) } },
+                    onClick = if (de is DisplayEvent.Substitution) onSubstitutionClick?.let { { it(de) } } else null
+                )
+            }
+            item { Spacer(Modifier.height(8.dp)) }
+        }
     }
 }
 
@@ -1346,6 +1362,7 @@ private object PreviewLiveMatchActions : LiveMatchActions {
     override fun onSubstitute(outPlayerId: String, inPlayerId: String, minute: Int) {}
     override fun onTakeOver() {}
     override fun onTabSelected(tab: LiveMatchTab) {}
+    override fun onEventFilterChange(filter: EventFilter) {}
 }
 
 internal fun previewLiveDetails(match: Match, placed: Int = 7): MatchDetails {

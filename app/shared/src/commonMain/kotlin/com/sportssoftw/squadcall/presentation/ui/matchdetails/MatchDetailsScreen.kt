@@ -52,6 +52,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.HalvesSelector
 import com.sportssoftw.squadcall.presentation.ui.components.HalfLengthField
 import com.sportssoftw.squadcall.presentation.ui.components.TeamSizeSelector
+import com.sportssoftw.squadcall.presentation.ui.livematch.EventFilter
 import com.sportssoftw.squadcall.presentation.ui.livematch.teamSize
 import com.sportssoftw.squadcall.presentation.ui.components.MatchTypeSelector
 import com.sportssoftw.squadcall.presentation.ui.components.iconRes
@@ -126,6 +127,7 @@ fun MatchDetailsScreen(
         LaunchedEffect(matchId) { viewModel.load(matchId) }
         LaunchedEffect(refreshOnReturn) { if (refreshOnReturn) viewModel.load(matchId, forceReload = true) }
         val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+        val eventFilter by viewModel.eventFilter.collectAsStateWithLifecycle()
         val snackbarHostState = remember { SnackbarHostState() }
         val refreshFailedText = Res.string.msg_refresh_failed
         LaunchedEffect(viewModel) {
@@ -154,6 +156,8 @@ fun MatchDetailsScreen(
                 onDeleteMatch = viewModel::onDeleteMatch,
                 onMoveSubstitution = viewModel::onMoveSubstitution,
                 onClearError = viewModel::clearTransientError,
+                eventFilter = eventFilter,
+                onEventFilterChange = viewModel::onEventFilterChange,
                 onEnterLiveMatch = viewModel::onEnterLiveMatch,
                 onOpenCallUp = { onOpenCallUp(matchId) },
                 onOpenReport = { edit -> onOpenReport(matchId, edit) },
@@ -178,6 +182,8 @@ private fun MatchDetailsContent(
     onDeleteMatch: () -> Unit,
     onMoveSubstitution: ((outEventId: String, inEventId: String, minute: Int, period: Int) -> Unit)? = null,
     onClearError: () -> Unit = {},
+    eventFilter: EventFilter = EventFilter(),
+    onEventFilterChange: (EventFilter) -> Unit = {},
     onEnterLiveMatch: () -> Unit,
     onOpenCallUp: () -> Unit = {},
     onOpenReport: (edit: Boolean) -> Unit,
@@ -264,7 +270,7 @@ private fun MatchDetailsContent(
 
             // Played: the record of the game instead of the call-up.
             is MatchDetailsUiState.Idle -> PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = boxModifier) {
-                if (finished) FinishedMatchBody(uiState, selectedTab, Modifier.fillMaxSize(), onOpenReport, onMoveSubstitution, onClearError) { playerId ->
+                if (finished) FinishedMatchBody(uiState, selectedTab, Modifier.fillMaxSize(), onOpenReport, onMoveSubstitution, onClearError, eventFilter, onEventFilterChange) { playerId ->
                     onOpenPlayer(playerId, uiState.details.season.id)
                 } else MatchBody(
                     state = uiState,

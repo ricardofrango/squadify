@@ -115,6 +115,8 @@ interface LiveMatchActions {
     /** Takes the game over from whoever manages it (MatchDetails.liveManagedByOther). */
     fun onTakeOver()
     fun onTabSelected(tab: LiveMatchTab)
+    /** The Events tab's filter changed (kept with the game's state, TECHNICAL_DECISIONS §99). */
+    fun onEventFilterChange(filter: EventFilter)
 }
 
 class LiveMatchViewModel(
@@ -295,6 +297,10 @@ class LiveMatchViewModel(
 
     override fun onTabSelected(tab: LiveMatchTab) {
         _state.update { if (it is LiveMatchUiState.Idle) it.copy(selectedTab = tab) else it }
+    }
+
+    override fun onEventFilterChange(filter: EventFilter) {
+        _state.update { if (it is LiveMatchUiState.Idle) it.copy(eventFilter = filter) else it }
     }
 
     override fun clearError() {

@@ -1,6 +1,5 @@
 package com.sportssoftw.squadcall.presentation.ui.matchdetails
 
-import com.sportssoftw.squadcall.model.EventType
 import com.sportssoftw.squadcall.model.MatchDetails
 import com.sportssoftw.squadcall.model.MatchPlayerStats
 import com.sportssoftw.squadcall.model.Player
@@ -63,20 +62,6 @@ internal fun List<MatchStatLine>.sortedByStat(column: MatchStatColumn?, descendi
         .then(if (descending) compareByDescending { it.value(column) } else compareBy { it.value(column) })
     return sortedWith(byValue.then(byName))
 }
-
-/** The Events tab's filter chips. */
-internal enum class EventFilter { ALL, GOALS, SUBSTITUTIONS, CARDS }
-
-internal fun EventFilter.accepts(event: DisplayEvent): Boolean = when (this) {
-    EventFilter.ALL -> true
-    EventFilter.GOALS -> event is DisplayEvent.Simple && event.event.type in GoalTypes
-    EventFilter.SUBSTITUTIONS -> event is DisplayEvent.Substitution ||
-        (event is DisplayEvent.Simple && (event.event.type == EventType.SUBSTITUTION_IN || event.event.type == EventType.SUBSTITUTION_OUT))
-    EventFilter.CARDS -> event is DisplayEvent.Simple && (event.event.type == EventType.YELLOW_CARD || event.event.type == EventType.RED_CARD)
-}
-
-// An assist logged on its own (before assists were linked to their goal) still reads as part of the goals.
-private val GoalTypes = setOf(EventType.GOAL, EventType.OWN_GOAL, EventType.ASSIST)
 
 /** Which half an event row is in (1 for an event from before halves were recorded). */
 internal val DisplayEvent.period: Int

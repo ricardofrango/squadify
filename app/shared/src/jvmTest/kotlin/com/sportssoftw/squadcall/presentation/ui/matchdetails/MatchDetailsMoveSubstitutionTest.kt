@@ -32,6 +32,8 @@ import com.sportssoftw.squadcall.model.StartMatchRequest
 import com.sportssoftw.squadcall.model.SubstitutionClash
 import com.sportssoftw.squadcall.model.SubstitutionClashKind
 import com.sportssoftw.squadcall.model.UpdateMatchRequest
+import com.sportssoftw.squadcall.presentation.ui.livematch.EventFilter
+import com.sportssoftw.squadcall.presentation.ui.livematch.EventFilterType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -107,6 +109,19 @@ class MatchDetailsMoveSubstitutionTest {
 
     @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @AfterTest fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun theEventsFilterIsKeptApartFromTheStateSoAReloadKeepsIt() = runTest {
+        viewModel.load("m1")
+        assertEquals(EventFilter(), viewModel.eventFilter.value)
+        val filter = EventFilter(setOf(EventFilterType.SUBSTITUTIONS), playerId = "p7")
+        viewModel.onEventFilterChange(filter)
+
+        viewModel.load("m1", forceReload = true)
+        viewModel.onMoveSubstitution("so", "si", 3, 1)
+
+        assertEquals(filter, viewModel.eventFilter.value)
+    }
 
     @Test
     fun aMoveAfterTheGameRefetchesTheDetails() = runTest {

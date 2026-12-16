@@ -22,6 +22,8 @@ sealed class LiveMatchUiState {
         val events: List<MatchEvent> = emptyList(),
         val score: MatchScore,
         val selectedTab: LiveMatchTab = LiveMatchTab.PITCH,
+        // The Events tab's filter (TECHNICAL_DECISIONS §99): kept here so it survives switching tabs and rotating.
+        val eventFilter: EventFilter = EventFilter(),
         // In-flight kickoff / half-time / full-time / substitution calls -- disables the triggering
         // control so a slow connection can't be double-tapped.
         val isSubmitting: Boolean = false,

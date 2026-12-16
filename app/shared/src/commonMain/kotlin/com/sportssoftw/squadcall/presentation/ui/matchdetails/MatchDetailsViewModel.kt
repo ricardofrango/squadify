@@ -12,6 +12,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.substitutionClashMes
 import com.sportssoftw.squadcall.domain.usecase.ViewMatchDetailsUseCase
 import com.sportssoftw.squadcall.domain.usecase.UpdateMatchUseCase
 import com.sportssoftw.squadcall.model.MatchStatus
+import com.sportssoftw.squadcall.presentation.ui.livematch.EventFilter
 import com.sportssoftw.squadcall.model.UpdateMatchRequest
 import com.sportssoftw.squadcall.presentation.errorMessage
 import squadcall.app.shared.generated.resources.Res
@@ -40,6 +41,14 @@ class MatchDetailsViewModel(
     val navEvent: SharedFlow<MatchDetailsNavEvent> = _navEvent.asSharedFlow()
 
     private var matchId: String = ""
+
+    // The finished match's Events tab filter (TECHNICAL_DECISIONS §99): apart from the state, which a reload replaces.
+    private val _eventFilter = MutableStateFlow(EventFilter())
+    val eventFilter: StateFlow<EventFilter> = _eventFilter.asStateFlow()
+
+    fun onEventFilterChange(filter: EventFilter) {
+        _eventFilter.value = filter
+    }
 
     // Pull-to-refresh: the screen stays while it reloads; a failure is a one-off message.
     private val _isRefreshing = MutableStateFlow(false)

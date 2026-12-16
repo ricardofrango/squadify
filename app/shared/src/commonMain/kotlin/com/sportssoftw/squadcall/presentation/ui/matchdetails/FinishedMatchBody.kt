@@ -2,7 +2,8 @@ package com.sportssoftw.squadcall.presentation.ui.matchdetails
 
 import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.StatsNotInPlanMessage
-import com.sportssoftw.squadcall.presentation.ui.components.SegmentedFilter
+import com.sportssoftw.squadcall.presentation.ui.components.EventsFilterBar
+import com.sportssoftw.squadcall.presentation.ui.components.EventsFilterEmpty
 import com.sportssoftw.squadcall.presentation.ui.components.SubstitutionMinuteSheet
 import com.sportssoftw.squadcall.presentation.ui.components.EditableMinuteChip
 import androidx.compose.foundation.LocalIndication
@@ -66,6 +67,10 @@ import com.sportssoftw.squadcall.presentation.ui.components.DetailRail
 import com.sportssoftw.squadcall.presentation.ui.components.DetailTab
 import com.sportssoftw.squadcall.presentation.ui.components.MessageDialog
 import com.sportssoftw.squadcall.presentation.ui.livematch.DisplayEvent
+import com.sportssoftw.squadcall.presentation.ui.livematch.EventFilter
+import com.sportssoftw.squadcall.presentation.ui.livematch.eventsFilterPlayers
+import com.sportssoftw.squadcall.presentation.ui.livematch.filtered
+import com.sportssoftw.squadcall.presentation.ui.livematch.playerEventCounts
 import com.sportssoftw.squadcall.presentation.ui.livematch.PitchPanel
 import com.sportssoftw.squadcall.presentation.ui.livematch.PitchTokenInfo
 import com.sportssoftw.squadcall.presentation.ui.livematch.teamSize
@@ -125,6 +130,9 @@ internal fun FinishedMatchBody(
     onMoveSubstitution: ((outEventId: String, inEventId: String, minute: Int, period: Int) -> Unit)? = null,
     // Dismisses the error popup (MatchDetailsViewModel.clearTransientError).
     onClearError: () -> Unit = {},
+    // The Events tab's filter, kept by the view model (MatchDetailsViewModel.eventFilter).
+    eventFilter: EventFilter = EventFilter(),
+    onEventFilterChange: (EventFilter) -> Unit = {},
     onOpenPlayer: (playerId: String) -> Unit
 ) {
     val details = state.details
@@ -138,7 +146,7 @@ internal fun FinishedMatchBody(
     when (tab.takeIf { it in finishedTabs(details.canSeeMatchRecord, !details.match.enteredAfterGame) } ?: FinishedTab.GENERAL) {
         FinishedTab.GENERAL -> GeneralTab(state, modifier, onOpenReport)
         FinishedTab.STATS -> StatsTab(state, modifier, onOpenPlayer)
-        FinishedTab.EVENTS -> EventsTab(state, modifier, onMoveSubstitution, moving, { moving = it }, moveSaved, { moveSaved = it }, onClearError)
+        FinishedTab.EVENTS -> EventsTab(state, modifier, eventFilter, onEventFilterChange, onMoveSubstitution, moving, { moving = it }, moveSaved, { moveSaved = it }, onClearError)
         FinishedTab.TIMELINE -> TimelineTab(details, modifier)
     }
 }
@@ -454,6 +462,8 @@ private fun Modifier.bottomHairline() = drawBehind {
 private fun EventsTab(
     state: MatchDetailsUiState.Idle,
     modifier: Modifier,
+    filter: EventFilter,
+    onFilterChange: (EventFilter) -> Unit,
     onMoveSubstitution: ((outEventId: String, inEventId: String, minute: Int, period: Int) -> Unit)?,
     moving: SubstitutionPair?,
     onMovingChange: (SubstitutionPair?) -> Unit,
@@ -467,23 +477,20 @@ private fun EventsTab(
         details.match.status == MatchStatus.FINISHED
     // Anyone but the staff only gets the goals: no filters to pick, and the empty case says so.
     val filtering = details.canSeeMatchRecord
-    var filter by rememberSaveable { mutableStateOf(EventFilter.ALL) }
     val all = remember(details) { chronologicalEvents(details) }
-    val shown = remember(all, filter) { all.filter(filter::accepts) }
+    val shown = remember(all, filter) { all.filtered(filter) }
+    val players = remember(details, all) { eventsFilterPlayers(details.callUps.map { it.player }, all.playerEventCounts()) }
     val twoHalves = details.match.halves == 2
     Column(modifier) {
-        // The filter stays on top while the events scroll.
-        if (filtering) SegmentedFilter(
-            options = EventFilter.entries,
-            selected = filter,
-            label = { stringResource(it.labelRes()) },
-            onSelect = { filter = it },
-            modifier = Modifier.padding(start = ScreenPadding.Horizontal, end = ScreenPadding.Horizontal, top = ScreenPadding.Top),
-            edgePadding = ScreenPadding.Horizontal
-        )
+        // The filter stays on top while the events scroll (TECHNICAL_DECISIONS §99).
+        if (filtering && all.isNotEmpty()) EventsFilterBar(all, filter, onFilterChange, players, dark = false)
+        if (filtering && all.isNotEmpty() && shown.isEmpty()) {
+            EventsFilterEmpty(onClear = { onFilterChange(filter.cleared()) }, dark = false)
+            return@Column
+        }
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = ScreenPadding.Horizontal, end = ScreenPadding.Horizontal, top = if (filtering) 12.dp else ScreenPadding.Top, bottom = ScreenPadding.Bottom),
+            contentPadding = PaddingValues(start = ScreenPadding.Horizontal, end = ScreenPadding.Horizontal, top = if (filtering && all.isNotEmpty()) 12.dp else ScreenPadding.Top, bottom = ScreenPadding.Bottom),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (shown.isEmpty()) {
@@ -539,13 +546,6 @@ private fun EventsTab(
             )
         }
     }
-}
-
-private fun EventFilter.labelRes(): StringResource = when (this) {
-    EventFilter.ALL -> Res.string.md_filter_all
-    EventFilter.GOALS -> Res.string.md_filter_goals
-    EventFilter.SUBSTITUTIONS -> Res.string.md_filter_subs
-    EventFilter.CARDS -> Res.string.md_filter_cards
 }
 
 /** One event as a white card: its minute, a coloured mark and what happened. [onClick] edits it (the match record editor). */

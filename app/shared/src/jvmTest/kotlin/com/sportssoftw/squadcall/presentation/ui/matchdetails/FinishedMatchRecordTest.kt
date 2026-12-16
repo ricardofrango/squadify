@@ -54,17 +54,6 @@ class FinishedMatchRecordTest {
     }
 
     @Test
-    fun theFiltersPickGoalsSubstitutionsOrCards() {
-        val events = chronologicalEvents(staff)
-        fun ids(filter: EventFilter) = events.filter(filter::accepts).map { it.key }
-        // A goal and its assist are one row; theirs counts too.
-        assertEquals(listOf("g1", "g2", "g3"), ids(EventFilter.GOALS))
-        assertEquals(listOf("so-si"), ids(EventFilter.SUBSTITUTIONS))
-        assertEquals(listOf("y1"), ids(EventFilter.CARDS))
-        assertEquals(5, ids(EventFilter.ALL).size)
-    }
-
-    @Test
     fun eventsReadInTheOrderTheyHappenedHalfByHalf() {
         assertEquals(listOf(1, 1, 2, 2, 2), chronologicalEvents(staff).map { it.period })
         assertEquals(listOf(12, 20, 30, 35, 44), chronologicalEvents(staff).map { it.minute })

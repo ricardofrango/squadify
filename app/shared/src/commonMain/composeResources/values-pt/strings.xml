@@ -1755,4 +1755,26 @@
         <item quantity="one">%1$d equipa · %2$s</item>
         <item quantity="other">%1$d equipas · %2$s</item>
     </plurals>
+    <!-- The Events tab's filter (design "Eventos com filtro", 2026-12-16) -->
+    <string name="ef_filter_events">Filtrar eventos</string>
+    <string name="ef_side_both">Ambos</string>
+    <string name="ef_side_us">Nós</string>
+    <string name="ef_side_opponent">Adversário</string>
+    <string name="ef_side_cd">Lado: %1$s</string>
+    <string name="ef_player">Jogador</string>
+    <string name="ef_all_players">Todos os jogadores</string>
+    <string name="ef_type_goals">Golos</string>
+    <string name="ef_type_subs">Substituições</string>
+    <string name="ef_type_cards">Cartões</string>
+    <string name="ef_type_shots">Remates</string>
+    <string name="ef_type_fouls">Faltas</string>
+    <string name="ef_type_corners">Cantos</string>
+    <string name="ef_type_cd">%1$s, %2$d</string>
+    <string name="ef_count_of">%1$d de %2$d eventos</string>
+    <string name="ef_clear">Limpar</string>
+    <string name="ef_clear_all">Limpar filtros</string>
+    <string name="ef_empty_title">Nenhum evento com estes filtros</string>
+    <string name="ef_empty_hint">Experimenta outro tipo ou lado.</string>
+    <string name="ef_filters_on">Filtros, %1$d ativos</string>
+    <plurals name="ef_player_event_count"><item quantity="one">%1$d evento</item><item quantity="other">%1$d eventos</item></plurals>
 </resources>

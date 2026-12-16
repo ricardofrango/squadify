@@ -257,6 +257,23 @@ class LiveMatchSyncTest {
         assertEquals(elsewhere, shown)
     }
 
+    // ---- The Events tab's filter lives with the game's state (TECHNICAL_DECISIONS §99) ----
+
+    @Test
+    fun theEventsFilterSurvivesTabsAndUpdatesAndStartsEmpty() = runTest {
+        viewModel.load("m1")
+        assertEquals(EventFilter(), idle.eventFilter)
+
+        val filter = EventFilter(setOf(EventFilterType.SHOTS), FilterSide.OPPONENT)
+        viewModel.onEventFilterChange(filter)
+        viewModel.onTabSelected(LiveMatchTab.PITCH)
+        viewModel.onTabSelected(LiveMatchTab.EVENTS)
+        assertEquals(filter, idle.eventFilter)
+        // A change coming in from another phone keeps it.
+        server.socket.emit(echo(shown))
+        assertEquals(filter, idle.eventFilter)
+    }
+
     // ---- A change answers with the events and the score: no reads after it (TECHNICAL_DECISIONS §94) ----
 
     @Test
