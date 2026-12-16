@@ -34,7 +34,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -94,7 +96,7 @@ private fun SideCrest(side: ScoreSide, size: Dp) {
 
 @Composable
 private fun ScoreBoxes(home: ScoreSide, away: ScoreSide, fontSize: TextUnit, minWidth: Dp) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(home, away).forEach { side ->
             Surface(
                 onClick = side.onTeam ?: {},
@@ -108,7 +110,13 @@ private fun ScoreBoxes(home: ScoreSide, away: ScoreSide, fontSize: TextUnit, min
                     color = Color.White,
                     fontSize = fontSize,
                     fontWeight = FontWeight.Black,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    // The line's own spare space above and below the digits made the box taller than
+                    // its number needs (the developer, 2026-12-16): one line high, trimmed both ends.
+                    style = TextStyle(
+                        lineHeight = fontSize,
+                        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
+                    )
                 )
             }
         }
@@ -191,7 +199,7 @@ internal fun ScoreboardCard(home: ScoreSide, away: ScoreSide, clock: ClockState,
         Row(
             Modifier.fillMaxWidth()
                 .background(CarbonGray, RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(Modifier.weight(1f).teamTap(home), verticalAlignment = Alignment.CenterVertically) {
