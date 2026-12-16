@@ -757,11 +757,11 @@ private fun PlayerActionSheet(
                         }
                         // Shots (MatchTallies.kt: each attempt once, with how it ended; a goal is already one).
                         ActionTileRow {
-                            ActionTile(stringResource(Res.string.lm_action_shot), ActionTone.PLAIN, enabled, Modifier.weight(1f)) {
-                                actions.onLogEvent(EventType.SHOT, player.id, minute); onDismiss()
-                            }
                             ActionTile(stringResource(Res.string.lm_action_shot_on_goal), ActionTone.PLAIN, enabled, Modifier.weight(1f)) {
                                 actions.onLogEvent(EventType.SHOT_ON_GOAL, player.id, minute); onDismiss()
+                            }
+                            ActionTile(stringResource(Res.string.lm_action_shot), ActionTone.PLAIN, enabled, Modifier.weight(1f)) {
+                                actions.onLogEvent(EventType.SHOT, player.id, minute); onDismiss()
                             }
                         }
                         ActionTileRow {
@@ -867,11 +867,11 @@ private fun PlayerActionSheet(
                     // The opponent's shots are the team's (no player), logged like their fouls; ours are each player's.
                     if (sheet.isOpponent) {
                         ActionTileRow {
-                            ActionTile(stringResource(Res.string.lm_action_shot), ActionTone.PLAIN, enabled, Modifier.weight(1f)) {
-                                actions.onLogTeamEvent(EventType.SHOT, isOpponent = true, minute = minute); onDismiss()
-                            }
                             ActionTile(stringResource(Res.string.lm_action_shot_on_goal), ActionTone.PLAIN, enabled, Modifier.weight(1f)) {
                                 actions.onLogTeamEvent(EventType.SHOT_ON_GOAL, isOpponent = true, minute = minute); onDismiss()
+                            }
+                            ActionTile(stringResource(Res.string.lm_action_shot), ActionTone.PLAIN, enabled, Modifier.weight(1f)) {
+                                actions.onLogTeamEvent(EventType.SHOT, isOpponent = true, minute = minute); onDismiss()
                             }
                         }
                     }
