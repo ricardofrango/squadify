@@ -5,6 +5,7 @@ import com.sportssoftw.squadcall.model.MatchPlayerRatingInput
 import com.sportssoftw.squadcall.model.MatchPlayerStatsWithPlayer
 import com.sportssoftw.squadcall.model.MatchReport
 import com.sportssoftw.squadcall.model.MatchReportDetails
+import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.model.SaveMatchReportRequest
 
 /** The report's nine free-text fields, as edited. Empty string means "not written". */
@@ -78,7 +79,11 @@ sealed class MatchReportUiState {
         val failedAction: SaveAction? = null,
         val toast: ReportToast? = null,
         // A transient, localized message for a failed save that isn't a plain network error (e.g. 403).
-        val saveErrorMessage: String? = null
+        val saveErrorMessage: String? = null,
+        // The add or edit sheet for the game's opponent players, while it's open.
+        val playerSheet: OpponentPlayerSheet? = null,
+        // The game's opponent, for its logo in the player sheet's header; null until loaded or if loading failed.
+        val opponent: Opponent? = null
     ) : MatchReportUiState() {
         val players: List<MatchPlayerStatsWithPlayer> get() = ratingOrder(details.playerStats, ratingSort)
         val hasStats: Boolean get() = details.playerStats.isNotEmpty()

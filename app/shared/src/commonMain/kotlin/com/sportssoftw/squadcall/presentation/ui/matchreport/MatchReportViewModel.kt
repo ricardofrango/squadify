@@ -4,22 +4,33 @@ import com.sportssoftw.squadcall.presentation.ui.matchdetails.CallUpSort
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.data.remote.ApiException
+import com.sportssoftw.squadcall.domain.repository.OpponentPlayerRepository
+import com.sportssoftw.squadcall.domain.repository.OpponentRepository
 import com.sportssoftw.squadcall.domain.usecase.GetMatchReportUseCase
 import com.sportssoftw.squadcall.domain.usecase.SaveMatchReportUseCase
+import com.sportssoftw.squadcall.model.LinkOpponentPlayerRequest
+import com.sportssoftw.squadcall.model.OpponentPlayerSummary
 import com.sportssoftw.squadcall.presentation.errorMessage
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.msg_report_load_failed_title
 import squadcall.app.shared.generated.resources.msg_report_save_failed
+import squadcall.app.shared.generated.resources.player_error_save
 
 class MatchReportViewModel(
     private val getMatchReportUseCase: GetMatchReportUseCase,
-    private val saveMatchReportUseCase: SaveMatchReportUseCase
+    private val saveMatchReportUseCase: SaveMatchReportUseCase,
+    private val opponentPlayers: OpponentPlayerRepository,
+    private val opponents: OpponentRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<MatchReportUiState>(MatchReportUiState.Loading)
@@ -55,6 +66,9 @@ class MatchReportViewModel(
                         tab = if (details.playerStats.isNotEmpty() && (anyUnrated || !editing)) ReportTab.PLAYERS else ReportTab.TEAM
                     )
                 }
+                // The opponent's logo for the player sheet's header; the report shows without it if this fails.
+                val opponent = runCatching { opponents.getOpponentDetails(details.match.opponentId).opponent }.getOrNull()
+                updateIdle { it.copy(opponent = opponent) }
             } catch (e: Exception) {
                 if (e is ApiException && e.statusCode == HttpStatusCode.Forbidden.value) {
                     _state.update { MatchReportUiState.NoPermission }
@@ -133,6 +147,136 @@ class MatchReportViewModel(
                 updateIdle { it.copy(saving = null, failedAction = action, saveErrorMessage = message) }
             }
         }
+    }
+
+    // ---- The game's opponent players (add, edit, and take off this game) ----
+
+    private var suggestionsJob: Job? = null
+    private var removeJob: Job? = null
+
+    /** Opens the add sheet: the opponent's saved players first, then the form for a new one. */
+    fun openAddPlayer() {
+        val current = idle() ?: return
+        if (!current.details.canEdit) return
+        updateIdle { it.copy(playerSheet = OpponentPlayerSheet()) }
+        loadSuggestions("")
+    }
+
+    /** Opens the edit sheet for one of the game's players: the form only, pre-filled. */
+    fun openEditPlayer(summary: OpponentPlayerSummary) {
+        val current = idle() ?: return
+        if (!current.details.canEdit) return
+        updateIdle { it.copy(playerSheet = OpponentPlayerSheet(editing = summary.player, form = PlayerForm.from(summary.player))) }
+    }
+
+    fun closePlayerSheet() = updateIdle { it.copy(playerSheet = null) }
+
+    /** Adding: the pick step's "Novo jogador" row opens the form for a new player. */
+    fun onOpenNewPlayerForm() = updateSheet { it.copy(formOpen = true, error = null) }
+
+    /** Adding: the form's back arrow or Cancelar returns to the saved-players list. */
+    fun onBackToPicker() = updateSheet { it.copy(formOpen = false, error = null) }
+
+    /** Search by number or name; the list follows each change, and an older search's answer is dropped. */
+    fun onPlayerSearchChanged(query: String) {
+        updateSheet { it.copy(query = query, error = null) }
+        loadSuggestions(query.trim())
+    }
+
+    fun onPlayerFormChanged(transform: (PlayerForm) -> PlayerForm) = updateSheet { it.copy(form = transform(it.form), error = null) }
+
+    /** Tapping a saved player adds it to this game at once. */
+    fun onLinkSavedPlayer(playerId: String) {
+        val current = idle() ?: return
+        if (!current.details.canEdit || current.playerSheet?.saving == true) return
+        updateSheet { it.copy(saving = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val summary = opponentPlayers.linkToMatch(matchId, LinkOpponentPlayerRequest(opponentPlayerId = playerId))
+                addedToGame(summary)
+            } catch (e: Exception) {
+                failSheet()
+            }
+        }
+    }
+
+    /** Saves the form: a new player is added to this game, an edited one is changed everywhere it appears. */
+    fun onSavePlayerForm() {
+        val current = idle() ?: return
+        val sheet = current.playerSheet ?: return
+        if (!current.details.canEdit || sheet.saving) return
+        val input = when (val result = sheet.form.toInput(currentYear())) {
+            is PlayerFormResult.Invalid -> return updateSheet { it.copy(error = result.error) }
+            is PlayerFormResult.Valid -> result.input
+        }
+        updateSheet { it.copy(saving = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val editing = sheet.editing
+                if (editing == null) {
+                    addedToGame(opponentPlayers.linkToMatch(matchId, LinkOpponentPlayerRequest(player = input)))
+                } else {
+                    val updated = opponentPlayers.update(editing.id, input)
+                    updateIdle { state ->
+                        state.copy(
+                            details = state.details.copy(opponentPlayers = state.details.opponentPlayers.replaced(updated)),
+                            playerSheet = null
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                failSheet()
+            }
+        }
+    }
+
+    /** Takes a player off this game only (the row's menu); the player stays on the opponent's list. */
+    fun removePlayerFromGame(playerId: String) {
+        val current = idle() ?: return
+        if (!current.details.canEdit || removeJob?.isActive == true) return
+        removeJob = viewModelScope.launch {
+            try {
+                opponentPlayers.unlinkFromMatch(matchId, playerId)
+                updateIdle { state ->
+                    state.copy(
+                        details = state.details.copy(opponentPlayers = state.details.opponentPlayers.withoutPlayer(playerId))
+                    )
+                }
+            } catch (e: Exception) {
+                val message = errorMessage(e, Res.string.player_error_save)
+                updateIdle { it.copy(saveErrorMessage = message) }
+            }
+        }
+    }
+
+    private fun loadSuggestions(query: String) {
+        val opponentId = idle()?.details?.match?.opponentId ?: return
+        suggestionsJob?.cancel()
+        suggestionsJob = viewModelScope.launch {
+            try {
+                val found = opponentPlayers.suggestions(opponentId, matchId, query.ifEmpty { null })
+                updateSheet { it.copy(suggestions = found) }
+            } catch (e: Exception) {
+                updateSheet { it.copy(error = SheetError.FAILED) }
+            }
+        }
+    }
+
+    private fun addedToGame(summary: OpponentPlayerSummary) = updateIdle { state ->
+        state.copy(
+            details = state.details.copy(opponentPlayers = state.details.opponentPlayers.withLinked(summary)),
+            playerSheet = null
+        )
+    }
+
+    private fun failSheet() = updateSheet { it.copy(saving = false, error = SheetError.FAILED) }
+
+    private fun currentYear(): Int = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year
+
+    private fun idle(): MatchReportUiState.Idle? = _state.value as? MatchReportUiState.Idle
+
+    private fun updateSheet(transform: (OpponentPlayerSheet) -> OpponentPlayerSheet) = updateIdle { state ->
+        state.playerSheet?.let { state.copy(playerSheet = transform(it)) } ?: state
     }
 
     private fun updateIdle(transform: (MatchReportUiState.Idle) -> MatchReportUiState.Idle) {

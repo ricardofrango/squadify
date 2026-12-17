@@ -153,7 +153,8 @@ internal fun EditorBody(
     onClearRating: (String) -> Unit,
     onRateNext: () -> Unit,
     onRatingSort: (CallUpSort) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    playerActions: ObservedPlayerActions? = null
 ) {
     when (state.tab) {
         ReportTab.TEAM -> FieldsTab(
@@ -175,7 +176,7 @@ internal fun EditorBody(
             wide = wide,
             onFieldsChanged = onFieldsChanged,
             modifier = modifier,
-            footer = { ObservedPlayersSection(state.details.opponentPlayers) }
+            footer = { ObservedPlayersSection(state.details.opponentPlayers, playerActions) }
         )
         ReportTab.PLAYERS -> PlayersTab(state, wide, onToggleRating, onRate, onClearRating, onRateNext, onRatingSort, modifier)
     }

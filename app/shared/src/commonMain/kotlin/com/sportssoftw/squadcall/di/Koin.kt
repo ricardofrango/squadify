@@ -2,6 +2,7 @@ package com.sportssoftw.squadcall.di
 
 import com.sportssoftw.squadcall.domain.repository.AgeGroupImportRepository
 import com.sportssoftw.squadcall.domain.repository.FeatureFlagsRepository
+import com.sportssoftw.squadcall.domain.repository.OpponentPlayerRepository
 import com.sportssoftw.squadcall.data.remote.FeatureFlagsRepositoryImpl
 import com.sportssoftw.squadcall.domain.config.FeatureFlagsStore
 import com.sportssoftw.squadcall.domain.config.FeatureFlagsKeeper
@@ -166,6 +167,7 @@ val dataModule = module {
     single<SeasonRepository> { SeasonRepositoryImpl(get(), get()) }
     single<AgeGroupRepository> { AgeGroupRepositoryImpl(get(), get()) }
     single<MatchRepository> { MatchRepositoryImpl(get(), get(), get()) }
+    single<OpponentPlayerRepository> { OpponentPlayerRepositoryImpl(get(), get()) }
     single<OpponentRepository> { OpponentRepositoryImpl(get(), get()) }
     single<TrainingPlanRepository> { TrainingPlanRepositoryImpl(get(), get()) }
     single<TrainingSessionRepository> { TrainingSessionRepositoryImpl(get(), get()) }

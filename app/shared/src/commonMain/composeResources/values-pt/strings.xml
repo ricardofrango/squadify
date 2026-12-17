@@ -1830,10 +1830,34 @@
     <string name="ef_empty_hint">Experimenta outro tipo ou lado.</string>
     <string name="ef_filters_on">Filtros, %1$d ativos</string>
     <plurals name="ef_player_event_count"><item quantity="one">%1$d evento</item><item quantity="other">%1$d eventos</item></plurals>
-    <string name="report_observed_title">Jogadores a observar</string>
+    <string name="report_observed_title">Jogadores identificados</string>
     <string name="report_observed_empty">Ainda sem jogadores. Adicione os que viu neste jogo.</string>
     <string name="report_observed_seen">Visto em %1$d jogos · último %2$s</string>
     <string name="report_observed_seen_one">Visto em 1 jogo · último %1$s</string>
     <string name="report_observed_unnamed">Jogador sem nome · #%1$s</string>
     <string name="report_observed_unnamed_plain">Jogador sem nome</string>
+    <string name="player_sheet_title_add">Adicionar jogador</string>
+    <string name="player_sheet_title_edit">Editar jogador</string>
+    <string name="player_sheet_saved_section">Jogadores referenciados do %1$s</string>
+    <string name="player_sheet_search">Procurar por número ou nome</string>
+    <string name="player_sheet_in_game">Neste jogo</string>
+    <string name="player_sheet_new_section">Novo jogador</string>
+    <string name="player_field_number">Número</string>
+    <string name="player_field_birth_year">Ano de nascimento</string>
+    <string name="player_field_name">Nome</string>
+    <string name="player_field_position">Posição</string>
+    <string name="player_field_notes">Notas</string>
+    <string name="player_action_add_to_game">Adicionar a este jogo</string>
+    <string name="player_action_save">Guardar</string>
+    <string name="player_action_saving">A guardar…</string>
+    <string name="player_error_no_fields">É preciso preencher pelo menos um campo.</string>
+    <string name="player_error_number">O número vai de 1 a 99.</string>
+    <string name="player_error_year">O ano de nascimento tem de estar entre 1900 e este ano.</string>
+    <string name="player_error_save">Não foi possível guardar. Verifique a ligação e tente outra vez.</string>
+    <string name="player_observed_add">Adicionar jogador</string>
+    <string name="player_menu_edit">Editar jogador</string>
+    <string name="player_menu_remove">Retirar deste jogo</string>
+    <string name="player_sheet_back">Voltar</string>
+    <string name="player_menu_remove_sub">Continua na lista do %1$s</string>
+    <string name="player_field_optional">Opcional</string>
 </resources>

@@ -1833,10 +1833,34 @@
     <string name="ef_empty_hint">Try another type or side.</string>
     <string name="ef_filters_on">Filters, %1$d on</string>
     <plurals name="ef_player_event_count"><item quantity="one">%1$d event</item><item quantity="other">%1$d events</item></plurals>
-    <string name="report_observed_title">Players to watch</string>
+    <string name="report_observed_title">Identified players</string>
     <string name="report_observed_empty">No players yet. Add the ones you saw in this game.</string>
     <string name="report_observed_seen">Seen in %1$d games · last %2$s</string>
     <string name="report_observed_seen_one">Seen in 1 game · last %1$s</string>
     <string name="report_observed_unnamed">Unnamed player · #%1$s</string>
     <string name="report_observed_unnamed_plain">Unnamed player</string>
+    <string name="player_sheet_title_add">Add player</string>
+    <string name="player_sheet_title_edit">Edit player</string>
+    <string name="player_sheet_saved_section">Referenced players on %1$s</string>
+    <string name="player_sheet_search">Search by number or name</string>
+    <string name="player_sheet_in_game">In this game</string>
+    <string name="player_sheet_new_section">New player</string>
+    <string name="player_field_number">Number</string>
+    <string name="player_field_birth_year">Birth year</string>
+    <string name="player_field_name">Name</string>
+    <string name="player_field_position">Position</string>
+    <string name="player_field_notes">Notes</string>
+    <string name="player_action_add_to_game">Add to this game</string>
+    <string name="player_action_save">Save</string>
+    <string name="player_action_saving">Saving…</string>
+    <string name="player_error_no_fields">Fill in at least one field.</string>
+    <string name="player_error_number">The shirt number goes from 1 to 99.</string>
+    <string name="player_error_year">The birth year must be between 1900 and this year.</string>
+    <string name="player_error_save">Couldn\'t save. Check the connection and try again.</string>
+    <string name="player_observed_add">Add player</string>
+    <string name="player_menu_edit">Edit player</string>
+    <string name="player_menu_remove">Remove from this game</string>
+    <string name="player_sheet_back">Back</string>
+    <string name="player_menu_remove_sub">Stays on the %1$s list</string>
+    <string name="player_field_optional">Optional</string>
 </resources>

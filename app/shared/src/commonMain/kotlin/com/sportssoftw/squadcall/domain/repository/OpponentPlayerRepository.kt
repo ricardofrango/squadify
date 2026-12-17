@@ -1,0 +1,21 @@
+package com.sportssoftw.squadcall.domain.repository
+
+import com.sportssoftw.squadcall.model.LinkOpponentPlayerRequest
+import com.sportssoftw.squadcall.model.OpponentPlayer
+import com.sportssoftw.squadcall.model.OpponentPlayerInput
+import com.sportssoftw.squadcall.model.OpponentPlayerSummary
+
+/** An opponent's scouted players (the report's "Jogadores a observar"). See the server's GameRoutes. */
+interface OpponentPlayerRepository {
+    /** The opponent's saved players, for the add sheet; [matchId] marks the ones already in that game. */
+    suspend fun suggestions(opponentId: String, matchId: String?, query: String?): List<OpponentPlayerSummary>
+
+    /** Links a saved player, or a new one (created under the game's opponent), to the game. */
+    suspend fun linkToMatch(matchId: String, request: LinkOpponentPlayerRequest): OpponentPlayerSummary
+
+    /** Takes the player off this game only; the player stays on the opponent's list. */
+    suspend fun unlinkFromMatch(matchId: String, playerId: String)
+
+    /** Edits the player everywhere it appears. */
+    suspend fun update(playerId: String, input: OpponentPlayerInput): OpponentPlayer
+}
