@@ -38,7 +38,8 @@ class GetMatchDetailsUseCase(
     private val userRepository: UserRepository,
     private val accessPolicy: AccessPolicy,
     private val transactionManager: TransactionManager,
-    private val clubRepository: ClubRepository
+    private val clubRepository: ClubRepository,
+    private val playersToWatchReader: PlayersToWatchReader
 ) {
     suspend operator fun invoke(userId: String, matchId: String): MatchDetails = transactionManager.runInTransaction {
         val match = matchRepository.getMatchById(matchId) ?: throw NotFoundException("Match not found")
@@ -104,6 +105,10 @@ class GetMatchDetailsUseCase(
         val allLineupChanges = matchRepository.getLineupChanges(matchId)
         val lineupChanges = if (canReadReport) allLineupChanges else emptyList()
 
+        // The pre-match list: before kickoff only, and for the report's readers only (never players or parents).
+        val canSeePlayersToWatch = match.kickoffAt == null && allowed { accessPolicy.requireSeeRatings(userId, match.scope) }
+        val playersToWatch = if (canSeePlayersToWatch) playersToWatchReader.forMatch(match, ageGroup) else null
+
         val club = clubRepository.getClubById(match.clubId)
         val canManageLiveMatch = allowed { accessPolicy.requireManageLiveMatch(userId, match.scope) }
         // During the game, someone else manages it: this phone watches and can take it over.
@@ -136,7 +141,10 @@ class GetMatchDetailsUseCase(
             statsInPlan = allowed { accessPolicy.requireStatsInPlan(match.clubId) },
             liveManagedByOther = managedByOther,
             liveManagerName = match.liveManagerUserId?.takeIf { managedByOther }
-                ?.let { userRepository.findById(it) }?.let { "${it.firstName} ${it.lastName}" }
+                ?.let { userRepository.findById(it) }?.let { "${it.firstName} ${it.lastName}" },
+            canSeePlayersToWatch = canSeePlayersToWatch,
+            playersToWatch = playersToWatch?.players.orEmpty(),
+            playersToWatchCount = playersToWatch?.count ?: 0
         )
     }
 }

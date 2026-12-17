@@ -1433,7 +1433,13 @@ data class MatchDetails(
     // (Match.liveManagerUserId), so this phone only watches and offers to take over. [liveManagerName]
     // is theirs. False otherwise, and from a server that predates it.
     val liveManagedByOther: Boolean = false,
-    val liveManagerName: String? = null
+    val liveManagerName: String? = null,
+    // The pre-match list ("Jogadores a observar"): the opponent players to be aware of for this game, at most 5,
+    // the most recently seen first, and how many there are in all. [canSeePlayersToWatch] is whether the section
+    // is shown at all: before kickoff, for the report's readers only (never players or parents).
+    val canSeePlayersToWatch: Boolean = false,
+    val playersToWatch: List<OpponentPlayerSummary> = emptyList(),
+    val playersToWatchCount: Int = 0
 )
 
 @Serializable
