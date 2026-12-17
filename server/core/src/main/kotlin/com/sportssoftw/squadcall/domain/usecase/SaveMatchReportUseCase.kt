@@ -64,7 +64,6 @@ class SaveMatchReportUseCase(
                 opponentTactic = request.opponentTactic.clean(),
                 opponentStrengths = request.opponentStrengths.clean(),
                 opponentWeaknesses = request.opponentWeaknesses.clean(),
-                opponentBestPlayers = request.opponentBestPlayers.clean(),
                 opponentAdditionalInfo = request.opponentAdditionalInfo.clean(),
                 completedAt = existing?.completedAt ?: if (request.complete) now else null,
                 updatedAt = now,

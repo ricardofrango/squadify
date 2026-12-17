@@ -384,13 +384,37 @@ object MatchReports : Table("match_reports") {
     val opponentTactic = text("opponent_tactic").nullable()
     val opponentStrengths = text("opponent_strengths").nullable()
     val opponentWeaknesses = text("opponent_weaknesses").nullable()
-    val opponentBestPlayers = text("opponent_best_players").nullable()
     val opponentAdditionalInfo = text("opponent_additional_info").nullable()
     val completedAt = timestamp("completed_at").nullable()
     val updatedAt = timestamp("updated_at")
     val updatedBy = uuid("updated_by").references(Users.id)
 
     override val primaryKey = PrimaryKey(id)
+}
+
+// The opponent's scouting list (V42 clubs / V18 coach). A player belongs to one opponent and is
+// reused across that opponent's games through MatchOpponentPlayers.
+object OpponentPlayers : Table("opponent_players") {
+    val id = uuid("id")
+    val opponentId = uuid("opponent_id").references(Opponents.id, onDelete = ReferenceOption.CASCADE)
+    val shirtNumber = integer("shirt_number").nullable()
+    val name = varchar("name", 255).nullable()
+    val birthYear = integer("birth_year").nullable()
+    val position = enumerationByName("position", 20, OpponentPlayerPosition::class).nullable()
+    val notes = text("notes").nullable()
+    val createdBy = uuid("created_by").references(Users.id, onDelete = ReferenceOption.SET_NULL).nullable()
+    val createdAt = timestamp("created_at").defaultExpression(CurrentTimestamp)
+    val updatedAt = timestamp("updated_at").defaultExpression(CurrentTimestamp)
+
+    override val primaryKey = PrimaryKey(id)
+}
+
+// Which of an opponent's scouted players were seen in a game. Either side deleting removes the link.
+object MatchOpponentPlayers : Table("match_opponent_players") {
+    val matchId = uuid("match_id").references(Matches.id, onDelete = ReferenceOption.CASCADE)
+    val opponentPlayerId = uuid("opponent_player_id").references(OpponentPlayers.id, onDelete = ReferenceOption.CASCADE)
+
+    override val primaryKey = PrimaryKey(matchId, opponentPlayerId)
 }
 
 // A club's overrides for `ConfigurablePermission` (see Models.kt). No row for a given
@@ -528,8 +552,8 @@ object ImportRecords : Table("import_records") {
  */
 val sharedTables: List<Table> = listOf(
     Users, RefreshTokens, PasswordResetCodes, EmailChangeCodes, FcmTokens,
-    Clubs, ClubMembers, Seasons, AgeGroups, Teams, Players, AgeGroupPlayers, AgeGroupStaff, Opponents,
-    Matches, MatchCallUps, MatchEvents, MatchLineupChanges, MatchPlayerStatsTable, MatchReports,
+    Clubs, ClubMembers, Seasons, AgeGroups, Teams, Players, AgeGroupPlayers, AgeGroupStaff, Opponents, OpponentPlayers,
+    Matches, MatchCallUps, MatchEvents, MatchLineupChanges, MatchPlayerStatsTable, MatchReports, MatchOpponentPlayers,
     TrainingPlansTable, TrainingSessionsTable, TrainingExercisesTable, TrainingSessionExercisesTable, TrainingRatingsTable,
     ExportGrants, ImportLinks, ImportRecords
 )

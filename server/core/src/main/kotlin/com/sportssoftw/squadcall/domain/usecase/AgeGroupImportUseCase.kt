@@ -363,7 +363,6 @@ class ImportAgeGroupUseCase(
                     opponentTactic = r.opponentTactic,
                     opponentStrengths = r.opponentStrengths,
                     opponentWeaknesses = r.opponentWeaknesses,
-                    opponentBestPlayers = r.opponentBestPlayers,
                     opponentAdditionalInfo = r.opponentAdditionalInfo,
                     completedAt = r.completedAt,
                     updatedAt = now(),

@@ -271,7 +271,7 @@ private fun com.sportssoftw.squadcall.model.MatchEvent.toBundle() = BundleEvent(
 
 private fun com.sportssoftw.squadcall.model.MatchReport.toBundle() = BundleReport(
     tactic, positiveAspects, lessPositiveAspects, aspectsToImprove, teamNotes, opponentTactic, opponentStrengths,
-    opponentWeaknesses, opponentBestPlayers, opponentAdditionalInfo, completedAt
+    opponentWeaknesses, opponentAdditionalInfo, completedAt
 )
 
 private fun com.sportssoftw.squadcall.model.Opponent.toBundle(logo: BundleImage?) = BundleOpponent(

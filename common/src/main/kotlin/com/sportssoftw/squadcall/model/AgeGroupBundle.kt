@@ -199,7 +199,6 @@ data class BundleReport(
     val opponentTactic: String?,
     val opponentStrengths: String?,
     val opponentWeaknesses: String?,
-    val opponentBestPlayers: String?,
     val opponentAdditionalInfo: String?,
     val completedAt: Instant?
 )
