@@ -1332,7 +1332,9 @@ data class MatchReportDetails(
     // Full name of whoever last saved the report, for "Last updated 28 Sep by Nuno Ferreira".
     val updatedByName: String? = null,
     val playerStats: List<MatchPlayerStatsWithPlayer>,
-    val canEdit: Boolean
+    val canEdit: Boolean,
+    // The opponent players seen in this game (the report's "Jogadores a observar"), in shirt-number order.
+    val opponentPlayers: List<OpponentPlayerSummary> = emptyList()
 )
 
 @Serializable

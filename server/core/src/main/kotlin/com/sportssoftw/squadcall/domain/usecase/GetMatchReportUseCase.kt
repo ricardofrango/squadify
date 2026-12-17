@@ -5,6 +5,7 @@ import com.sportssoftw.squadcall.domain.access.scope
 import com.sportssoftw.squadcall.domain.repository.MatchPlayerStatsRepository
 import com.sportssoftw.squadcall.domain.repository.MatchReportRepository
 import com.sportssoftw.squadcall.domain.repository.MatchRepository
+import com.sportssoftw.squadcall.domain.repository.OpponentPlayerRepository
 import com.sportssoftw.squadcall.domain.repository.OpponentRepository
 import com.sportssoftw.squadcall.domain.repository.TeamRepository
 import com.sportssoftw.squadcall.domain.repository.UserRepository
@@ -30,6 +31,8 @@ class GetMatchReportUseCase(
     private val userRepository: UserRepository,
     private val teamRepository: TeamRepository,
     private val opponentRepository: OpponentRepository,
+    private val opponentPlayerRepository: OpponentPlayerRepository,
+    private val opponentPlayerReader: OpponentPlayerReader,
     private val accessPolicy: AccessPolicy,
     private val transactionManager: TransactionManager
 ) {
@@ -65,7 +68,8 @@ class GetMatchReportUseCase(
             report = report,
             updatedByName = report?.let { userRepository.findById(it.updatedByUserId) }?.let { "${it.firstName} ${it.lastName}" },
             playerStats = playerStats,
-            canEdit = canEdit
+            canEdit = canEdit,
+            opponentPlayers = opponentPlayerReader.summaries(opponentPlayerRepository.getByMatch(matchId))
         )
     }
 }
