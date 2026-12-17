@@ -140,7 +140,6 @@ private val OpponentFields = listOf(
     FieldSpec(Res.string.report_field_tactic, Res.string.report_hint_tactic, true, { it.opponentTactic }, { f, v -> f.copy(opponentTactic = v) }),
     FieldSpec(Res.string.report_field_strengths, Res.string.report_hint_optional, false, { it.opponentStrengths }, { f, v -> f.copy(opponentStrengths = v) }),
     FieldSpec(Res.string.report_field_weaknesses, Res.string.report_hint_optional, false, { it.opponentWeaknesses }, { f, v -> f.copy(opponentWeaknesses = v) }),
-    FieldSpec(Res.string.report_field_best_players, Res.string.report_hint_optional, false, { it.opponentBestPlayers }, { f, v -> f.copy(opponentBestPlayers = v) }),
     FieldSpec(Res.string.report_field_additional_info, Res.string.report_hint_optional, false, { it.opponentAdditionalInfo }, { f, v -> f.copy(opponentAdditionalInfo = v) })
 )
 
@@ -175,7 +174,8 @@ internal fun EditorBody(
             showNoStatsNotice = false,
             wide = wide,
             onFieldsChanged = onFieldsChanged,
-            modifier = modifier
+            modifier = modifier,
+            footer = { ObservedPlayersSection(state.details.opponentPlayers) }
         )
         ReportTab.PLAYERS -> PlayersTab(state, wide, onToggleRating, onRate, onClearRating, onRateNext, onRatingSort, modifier)
     }
@@ -190,7 +190,8 @@ private fun FieldsTab(
     showNoStatsNotice: Boolean,
     wide: Boolean,
     onFieldsChanged: ((ReportFields) -> ReportFields) -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
+    footer: (@Composable () -> Unit)? = null
 ) {
     LazyColumn(modifier.fillMaxSize().background(ScreenBackground), contentPadding = ScreenPadding.Values, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (showNoStatsNotice) item { NoStatsNotice() }
@@ -225,6 +226,7 @@ private fun FieldsTab(
                 }
             }
         }
+        if (footer != null) item { ReportCard { footer() } }
     }
 }
 

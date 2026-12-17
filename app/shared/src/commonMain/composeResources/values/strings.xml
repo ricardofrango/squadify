@@ -545,7 +545,6 @@
     <string name="report_field_team_notes">Team notes</string>
     <string name="report_field_strengths">Strengths</string>
     <string name="report_field_weaknesses">Weaknesses</string>
-    <string name="report_field_best_players">Best players</string>
     <string name="report_field_additional_info">Additional information</string>
     <string name="report_hint_optional">Optional</string>
     <string name="report_hint_tactic">e.g. 4-4-2</string>
@@ -1834,4 +1833,10 @@
     <string name="ef_empty_hint">Try another type or side.</string>
     <string name="ef_filters_on">Filters, %1$d on</string>
     <plurals name="ef_player_event_count"><item quantity="one">%1$d event</item><item quantity="other">%1$d events</item></plurals>
+    <string name="report_observed_title">Players to watch</string>
+    <string name="report_observed_empty">No players yet. Add the ones you saw in this game.</string>
+    <string name="report_observed_seen">Seen in %1$d games · last %2$s</string>
+    <string name="report_observed_seen_one">Seen in 1 game · last %1$s</string>
+    <string name="report_observed_unnamed">Unnamed player · #%1$s</string>
+    <string name="report_observed_unnamed_plain">Unnamed player</string>
 </resources>

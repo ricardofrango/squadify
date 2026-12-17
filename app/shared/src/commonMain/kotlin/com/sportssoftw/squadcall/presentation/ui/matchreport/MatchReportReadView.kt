@@ -87,17 +87,18 @@ private fun OpponentReadCard(state: MatchReportUiState.Idle) {
     val texts = listOf(
         Res.string.report_field_strengths to f.opponentStrengths,
         Res.string.report_field_weaknesses to f.opponentWeaknesses,
-        Res.string.report_field_best_players to f.opponentBestPlayers,
         Res.string.report_field_additional_info to f.opponentAdditionalInfo
     ).filter { it.second.isNotBlank() }
     ReportCard {
         CardHeaderWithTactic(state.details.opponentName, f.opponentTactic)
-        if (f.opponentTactic.isBlank() && texts.isEmpty()) {
+        if (f.opponentTactic.isBlank() && texts.isEmpty() && state.details.opponentPlayers.isEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text(stringResource(Res.string.report_nothing_opponent), style = MaterialTheme.typography.bodyMedium, color = SecondaryText)
         } else {
             ReadFields(texts)
         }
+        Spacer(Modifier.height(14.dp))
+        ObservedPlayersSection(state.details.opponentPlayers)
     }
 }
 

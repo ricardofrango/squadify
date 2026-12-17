@@ -542,7 +542,6 @@
     <string name="report_field_team_notes">Notas da equipa</string>
     <string name="report_field_strengths">Pontos fortes</string>
     <string name="report_field_weaknesses">Pontos fracos</string>
-    <string name="report_field_best_players">Melhores jogadores</string>
     <string name="report_field_additional_info">Informação adicional</string>
     <string name="report_hint_optional">Opcional</string>
     <string name="report_hint_tactic">ex.: 4-4-2</string>
@@ -1831,4 +1830,10 @@
     <string name="ef_empty_hint">Experimenta outro tipo ou lado.</string>
     <string name="ef_filters_on">Filtros, %1$d ativos</string>
     <plurals name="ef_player_event_count"><item quantity="one">%1$d evento</item><item quantity="other">%1$d eventos</item></plurals>
+    <string name="report_observed_title">Jogadores a observar</string>
+    <string name="report_observed_empty">Ainda sem jogadores. Adicione os que viu neste jogo.</string>
+    <string name="report_observed_seen">Visto em %1$d jogos · último %2$s</string>
+    <string name="report_observed_seen_one">Visto em 1 jogo · último %1$s</string>
+    <string name="report_observed_unnamed">Jogador sem nome · #%1$s</string>
+    <string name="report_observed_unnamed_plain">Jogador sem nome</string>
 </resources>

@@ -17,13 +17,12 @@ data class ReportFields(
     val opponentTactic: String = "",
     val opponentStrengths: String = "",
     val opponentWeaknesses: String = "",
-    val opponentBestPlayers: String = "",
     val opponentAdditionalInfo: String = ""
 ) {
     val teamFilled: Int
         get() = listOf(tactic, positiveAspects, lessPositiveAspects, aspectsToImprove, teamNotes).count { it.isNotBlank() }
     val opponentFilled: Int
-        get() = listOf(opponentTactic, opponentStrengths, opponentWeaknesses, opponentBestPlayers, opponentAdditionalInfo).count { it.isNotBlank() }
+        get() = listOf(opponentTactic, opponentStrengths, opponentWeaknesses, opponentAdditionalInfo).count { it.isNotBlank() }
     val isEmpty: Boolean get() = teamFilled == 0 && opponentFilled == 0
 
     companion object {
@@ -41,7 +40,6 @@ data class ReportFields(
             opponentTactic = report?.opponentTactic.orEmpty(),
             opponentStrengths = report?.opponentStrengths.orEmpty(),
             opponentWeaknesses = report?.opponentWeaknesses.orEmpty(),
-            opponentBestPlayers = report?.opponentBestPlayers.orEmpty(),
             opponentAdditionalInfo = report?.opponentAdditionalInfo.orEmpty()
         )
     }
@@ -102,7 +100,6 @@ sealed class MatchReportUiState {
             opponentTactic = fields.opponentTactic,
             opponentStrengths = fields.opponentStrengths,
             opponentWeaknesses = fields.opponentWeaknesses,
-            opponentBestPlayers = fields.opponentBestPlayers,
             opponentAdditionalInfo = fields.opponentAdditionalInfo,
             ratings = players.map { MatchPlayerRatingInput(it.player.id, ratings[it.player.id]) },
             complete = complete
