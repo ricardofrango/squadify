@@ -268,7 +268,14 @@ private sealed class ActionSheet {
 }
 
 /** The pitch as it stands, for the sheets that rearrange it. */
-private class LivePitch(val formation: List<Int>, val slots: Map<Int, String>, val players: Map<String, Player>, val save: (Map<Int, String>) -> Unit)
+private class LivePitch(
+    val formation: List<Int>,
+    val slots: Map<Int, String>,
+    val players: Map<String, Player>,
+    val save: (Map<Int, String>) -> Unit,
+    // A new formation with the positions that go with it (a player moved to a new position).
+    val arrange: (formation: String, slots: Map<Int, String>) -> Unit
+)
 
 /** "25+2'" / "25'": where the first half ended, against its nominal length. */
 private fun firstHalfLabel(halfLength: Int, endMinute: Int): String =
@@ -374,7 +381,7 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
     val formationText = formation.formationText()
     val onPitchIds = remember(squad) { squad.onPitch.map { it.player.id }.toSet() }
     val currentSlotIds = remember(details, state.events, onPitchIds) { details.currentSlots(state.events, onPitchIds) }
-    val livePitch = LivePitch(formation, currentSlotIds, playersById) { actions.onSetLineup(formationText, it) }
+    val livePitch = LivePitch(formation, currentSlotIds, playersById, save = { actions.onSetLineup(formationText, it) }, arrange = { f, slots -> actions.onSetLineup(f, slots) })
     var flipped by rememberSaveable { mutableStateOf(false) }
     var showFormationSheet by remember { mutableStateOf(false) }
 
@@ -475,6 +482,7 @@ private fun LiveConsoleContent(state: LiveMatchUiState.Idle, actions: LiveMatchA
                     // A bench player can only come on, so tapping one goes straight to "who goes off?".
                     onBenchTap = if (canManage) { { player -> actionSheet = ActionSheet.PickGoingOff(player) } } else null,
                     onDrop = onDrop,
+                    onArrange = if (editable) { f, slots -> actions.onSetLineup(f, slots) } else null,
                     formationLabel = formationText,
                     onFormationClick = if (editable) { { showFormationSheet = true } } else null,
                     onFlip = if (sideBySide) { { flipped = !flipped } } else null,
@@ -868,11 +876,13 @@ private fun PlayerActionSheet(
                         listOfNotNull(sheet.player.shirtNumber?.let { "#$it" }, mine?.let { zoneLabel(pitchSpot(pitch.formation, it).zone) }).joinToString(" · ").ifEmpty { null },
                         Modifier.padding(bottom = 12.dp)
                     )
+                    // To a zone's new position, the formation following (the tap way to dragging them to a band).
+                    if (mine != null) MoveToZoneRows(pitch.formation, pitch.slots, mine, enabled) { moved -> pitch.arrange(moved.formation, moved.slots); onDismiss() }
                     Text(
                         stringResource(Res.string.lm_swap_with).uppercase(),
                         color = Color.White.copy(alpha = 0.5f),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.padding(bottom = 4.dp)
+                        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                     )
                     if (mine != null) {
                         (0..pitch.formation.sum()).forEach { slot ->

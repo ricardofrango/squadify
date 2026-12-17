@@ -1543,6 +1543,16 @@
     <string name="lm_zone_defence">Defesa</string>
     <string name="lm_zone_midfield">Meio-campo</string>
     <string name="lm_zone_attack">Ataque</string>
+    <string name="lm_zone_add_defence">+ Defesa</string>
+    <string name="lm_zone_add_midfield">+ Meio-campo</string>
+    <string name="lm_zone_add_attack">+ Ataque</string>
+    <string name="lm_zone_reorder">Reordenar</string>
+    <string name="lm_zone_no_players">Sem jogadores</string>
+    <string name="lm_formation_was">era %1$s</string>
+    <string name="lm_formation_now">Formação agora %1$s</string>
+    <string name="lm_undo">Anular</string>
+    <string name="lm_move_to_new_position">Mover para uma nova posição</string>
+    <string name="lm_current_zone">zona atual</string>
     <string name="lm_flip_pitch">Inverter o campo</string>
     <string name="lm_sent_off_list">Expulsos: %1$s</string>
     <string name="lm_on_the_pitch_for">%1$s em campo</string>

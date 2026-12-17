@@ -34,6 +34,7 @@ import com.sportssoftw.squadcall.model.Player
 import com.sportssoftw.squadcall.model.canChangeTeamSize
 import com.sportssoftw.squadcall.model.defaultFormation
 import com.sportssoftw.squadcall.model.formationText
+import com.sportssoftw.squadcall.model.moveToZone
 import com.sportssoftw.squadcall.model.ourSideFirst
 import com.sportssoftw.squadcall.model.pitchSpot
 import com.sportssoftw.squadcall.presentation.ui.components.HALF_LENGTH_OPTIONS
@@ -211,6 +212,7 @@ internal fun StartingTeamContent(state: LiveMatchUiState.Idle, actions: LiveMatc
                     }
                 } else null,
                 onDrop = onDrop,
+                onArrange = if (editable) { f, next -> actions.onSetLineup(f, next) } else null,
                 // The formation is in its own row (beside the pitch, lying down), not on the pitch.
                 formationLabel = null,
                 onFormationClick = null,
@@ -252,6 +254,15 @@ internal fun StartingTeamContent(state: LiveMatchUiState.Idle, actions: LiveMatc
             player = s.player,
             sections = listOf(
                 PitchPickSection(null, listOf(PitchPickRow(stringResource(Res.string.lm_take_off_pitch)) { save(slotIds - s.slot); sheet = null })),
+                // To a zone's new position, the formation following.
+                PitchPickSection(
+                    stringResource(Res.string.lm_move_to_new_position),
+                    (1..3).filter { it != pitchSpot(formation, s.slot).zone }.mapNotNull { zone ->
+                        moveToZone(formation, slotIds, s.slot, zone, Int.MAX_VALUE)?.let { moved ->
+                            PitchPickRow("${zoneLabel(zone)} · ${moved.formation}") { actions.onSetLineup(moved.formation, moved.slots); sheet = null }
+                        }
+                    }
+                ),
                 PitchPickSection(stringResource(Res.string.lm_put_in_instead), bench.map { p -> PitchPickRow(pickLabel(p), p) { save(slotIds.placed(s.slot, p.id)); sheet = null } }),
                 PitchPickSection(
                     stringResource(Res.string.lm_swap_with),
