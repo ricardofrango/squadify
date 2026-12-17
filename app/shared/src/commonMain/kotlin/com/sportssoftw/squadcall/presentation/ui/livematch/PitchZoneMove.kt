@@ -28,6 +28,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -68,7 +75,10 @@ private val BandPillText = Color(0xFFA5D6A7)
 private val ChangedAmber = Color(0xFFFFB300)
 
 /** How long the "Formation now ..." notice stays, with its Undo, in milliseconds. */
-internal const val FormationMoveUndoMillis = 5000
+internal const val FormationMoveUndoMillis = 3000
+
+/** How far (dp) the undo toast has to be swiped sideways to be dismissed. */
+internal const val FormationToastDismissDp = 80f
 
 /**
  * The bands' extent along the pitch, as fractions from our goal line: the limits are half way between the
@@ -200,13 +210,27 @@ internal fun FormationPreviewChip(now: List<Int>, was: List<Int>) {
     }
 }
 
-/** "Formation now 1-3-2" with an Undo, and a bar that empties over [FormationMoveUndoMillis]. */
+/**
+ * "Formation now 1-3-2" with an Undo, and a bar that empties over [FormationMoveUndoMillis]. Swiping it sideways
+ * (either way) dismisses it: [onDismiss] is called once it has moved past [FormationToastDismissDp].
+ */
 @Composable
-internal fun FormationMoveToast(formation: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FormationMoveToast(formation: String, onUndo: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val remaining = remember(formation) { Animatable(1f) }
     LaunchedEffect(formation) { remaining.animateTo(0f, tween(FormationMoveUndoMillis, easing = LinearEasing)) }
+    val shift = remember(formation) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val threshold = with(LocalDensity.current) { FormationToastDismissDp.dp.toPx() }
     Column(
         modifier
+            .graphicsLayer { translationX = shift.value; alpha = (1f - abs(shift.value) / (threshold * 2.5f)).coerceIn(0.2f, 1f) }
+            .pointerInput(formation) {
+                detectHorizontalDragGestures(
+                    onDragEnd = { if (abs(shift.value) >= threshold) onDismiss() else scope.launch { shift.animateTo(0f) } },
+                    onDragCancel = { scope.launch { shift.animateTo(0f) } },
+                    onHorizontalDrag = { change, delta -> change.consume(); scope.launch { shift.snapTo(shift.value + delta) } }
+                )
+            }
             .shadow(6.dp, RoundedCornerShape(12.dp))
             .background(Color(0xFF2C2C2E), RoundedCornerShape(12.dp))
             .semantics { contentDescription = formation }

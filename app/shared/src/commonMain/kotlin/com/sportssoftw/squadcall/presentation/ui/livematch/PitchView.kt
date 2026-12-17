@@ -744,6 +744,7 @@ internal fun PitchPanel(
             FormationMoveToast(
                 move.after.formation,
                 onUndo = { onArrange?.invoke(move.before.formation, move.before.slots); lastMove = null },
+                onDismiss = { lastMove = null },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = 24.dp).widthIn(max = 360.dp).fillMaxWidth()
             )
         }
