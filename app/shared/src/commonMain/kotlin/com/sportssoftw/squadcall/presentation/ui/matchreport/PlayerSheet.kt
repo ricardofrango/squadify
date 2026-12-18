@@ -57,6 +57,7 @@ import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentLogo
 import com.sportssoftw.squadcall.presentation.ui.components.PillSecondaryButton
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
+import androidx.compose.material3.CircularProgressIndicator
 import org.jetbrains.compose.resources.stringResource
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.btn_add_new_player
@@ -225,12 +226,12 @@ private fun SavedPlayers(
             ObservedPlayerRow(
                 summary = summary,
                 modifier = Modifier.alpha(if (linked) 0.5f else 1f).let { base ->
-                    if (linked || sheet.saving) base else base.clickable { actions.onLinkSaved(summary.player.id) }
+                    if (linked || sheet.saving || sheet.linkingId != null) base else base.clickable { actions.onLinkSaved(summary.player.id) }
                 },
-                trailing = if (linked) {
-                    { Text(stringResource(Res.string.player_sheet_in_game), style = MaterialTheme.typography.labelMedium, color = SecondaryText) }
-                } else {
-                    { PlusCircle() }
+                trailing = when {
+                    linked -> { { Text(stringResource(Res.string.player_sheet_in_game), style = MaterialTheme.typography.labelMedium, color = SecondaryText) } }
+                    sheet.linkingId == summary.player.id -> { { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp, color = Color(0xFF2E7D32)) } }
+                    else -> { { PlusCircle() } }
                 }
             )
         }

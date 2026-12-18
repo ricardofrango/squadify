@@ -60,6 +60,8 @@ data class OpponentPlayerSheet(
     val suggestions: List<OpponentPlayerSummary> = emptyList(),
     val form: PlayerForm = PlayerForm(),
     val saving: Boolean = false,
+    /** Adding a saved player: the id whose link is on its way (its "+" shows a spinner), until it's in the game. */
+    val linkingId: String? = null,
     val error: SheetError? = null
 )
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
+import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,7 +30,6 @@ import squadcall.app.shared.generated.resources.cd_more_options
 import squadcall.app.shared.generated.resources.ic_more
 import squadcall.app.shared.generated.resources.player_menu_edit
 import squadcall.app.shared.generated.resources.player_menu_remove
-import squadcall.app.shared.generated.resources.player_menu_remove_sub
 import androidx.compose.foundation.background
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,8 +62,7 @@ import squadcall.app.shared.generated.resources.report_observed_unnamed_plain
 data class ObservedPlayerActions(
     val onAdd: () -> Unit,
     val onEdit: (OpponentPlayerSummary) -> Unit,
-    val onRemove: (String) -> Unit,
-    val opponentName: String
+    val onRemove: (String) -> Unit
 )
 
 /**
@@ -155,20 +154,11 @@ internal fun ObservedPlayerRow(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.background(Color.White)) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.player_menu_edit), color = MaterialTheme.colorScheme.onSurface) },
+                        text = { Text(stringResource(Res.string.player_menu_edit), color = DeepCarbon) },
                         onClick = { menuOpen = false; actions.onEdit(summary) }
                     )
                     DropdownMenuItem(
-                        text = {
-                            Column {
-                                Text(stringResource(Res.string.player_menu_remove), color = MaterialTheme.colorScheme.error)
-                                Text(
-                                    stringResource(Res.string.player_menu_remove_sub, actions.opponentName),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SecondaryText
-                                )
-                            }
-                        },
+                        text = { Text(stringResource(Res.string.player_menu_remove), color = MaterialTheme.colorScheme.error) },
                         onClick = { menuOpen = false; actions.onRemove(player.id) }
                     )
                 }

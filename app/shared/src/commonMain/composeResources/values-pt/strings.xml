@@ -1858,6 +1858,5 @@
     <string name="player_menu_edit">Editar jogador</string>
     <string name="player_menu_remove">Retirar deste jogo</string>
     <string name="player_sheet_back">Voltar</string>
-    <string name="player_menu_remove_sub">Continua na lista do %1$s</string>
     <string name="player_field_optional">Opcional</string>
 </resources>

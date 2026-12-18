@@ -124,7 +124,7 @@ fun MatchReportScreen(
             onSave = viewModel::onSave,
             onToastShown = viewModel::onToastShown,
             playerActions = (uiState as? MatchReportUiState.Idle)?.takeIf { it.details.canEdit }?.let {
-                ObservedPlayerActions(onAdd = viewModel::openAddPlayer, onEdit = viewModel::openEditPlayer, onRemove = viewModel::removePlayerFromGame, opponentName = it.details.opponentName)
+                ObservedPlayerActions(onAdd = viewModel::openAddPlayer, onEdit = viewModel::openEditPlayer, onRemove = viewModel::removePlayerFromGame)
             },
             playerSheetActions = PlayerSheetActions(
                 onDismiss = viewModel::closePlayerSheet,

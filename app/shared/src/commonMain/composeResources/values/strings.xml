@@ -1861,6 +1861,5 @@
     <string name="player_menu_edit">Edit player</string>
     <string name="player_menu_remove">Remove from this game</string>
     <string name="player_sheet_back">Back</string>
-    <string name="player_menu_remove_sub">Stays on the %1$s list</string>
     <string name="player_field_optional">Optional</string>
 </resources>

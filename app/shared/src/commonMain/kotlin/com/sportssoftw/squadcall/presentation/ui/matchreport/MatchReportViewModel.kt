@@ -185,17 +185,23 @@ class MatchReportViewModel(
 
     fun onPlayerFormChanged(transform: (PlayerForm) -> PlayerForm) = updateSheet { it.copy(form = transform(it.form), error = null) }
 
-    /** Tapping a saved player adds it to this game at once. */
+    /** Tapping a saved player adds it to this game: the sheet stays open, its "+" spins, then it shows as in the game. */
     fun onLinkSavedPlayer(playerId: String) {
         val current = idle() ?: return
-        if (!current.details.canEdit || current.playerSheet?.saving == true) return
-        updateSheet { it.copy(saving = true, error = null) }
+        val sheet = current.playerSheet ?: return
+        if (!current.details.canEdit || sheet.saving || sheet.linkingId != null) return
+        updateSheet { it.copy(linkingId = playerId, error = null) }
         viewModelScope.launch {
             try {
                 val summary = opponentPlayers.linkToMatch(matchId, LinkOpponentPlayerRequest(opponentPlayerId = playerId))
-                addedToGame(summary)
+                updateIdle { state ->
+                    state.copy(
+                        details = state.details.copy(opponentPlayers = state.details.opponentPlayers.withLinked(summary)),
+                        playerSheet = state.playerSheet?.copy(linkingId = null)
+                    )
+                }
             } catch (e: Exception) {
-                failSheet()
+                updateSheet { it.copy(linkingId = null, error = SheetError.FAILED) }
             }
         }
     }
@@ -214,7 +220,15 @@ class MatchReportViewModel(
             try {
                 val editing = sheet.editing
                 if (editing == null) {
-                    addedToGame(opponentPlayers.linkToMatch(matchId, LinkOpponentPlayerRequest(player = input)))
+                    val summary = opponentPlayers.linkToMatch(matchId, LinkOpponentPlayerRequest(player = input))
+                    // A new player goes into the game and the sheet goes back to the list, with it marked as in the game.
+                    updateIdle { state ->
+                        state.copy(
+                            details = state.details.copy(opponentPlayers = state.details.opponentPlayers.withLinked(summary)),
+                            playerSheet = state.playerSheet?.copy(formOpen = false, form = PlayerForm(), query = "", saving = false, error = null, linkingId = null)
+                        )
+                    }
+                    loadSuggestions("")
                 } else {
                     val updated = opponentPlayers.update(editing.id, input)
                     updateIdle { state ->
@@ -260,13 +274,6 @@ class MatchReportViewModel(
                 updateSheet { it.copy(error = SheetError.FAILED) }
             }
         }
-    }
-
-    private fun addedToGame(summary: OpponentPlayerSummary) = updateIdle { state ->
-        state.copy(
-            details = state.details.copy(opponentPlayers = state.details.opponentPlayers.withLinked(summary)),
-            playerSheet = null
-        )
     }
 
     private fun failSheet() = updateSheet { it.copy(saving = false, error = SheetError.FAILED) }

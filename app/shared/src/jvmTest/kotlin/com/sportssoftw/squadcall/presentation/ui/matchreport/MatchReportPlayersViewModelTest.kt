@@ -174,7 +174,9 @@ class MatchReportPlayersViewModelTest {
         players.saved.clear(); players.saved += listOf(ricardo, tiago)
         viewModel.onLinkSavedPlayer("p2")
         assertEquals("p2", players.linked.single().opponentPlayerId)
-        assertNull(idle.playerSheet)
+        // The sheet stays open on the list; the player is now in the game and the spinner is done.
+        assertNotNull(idle.playerSheet)
+        assertNull(idle.playerSheet?.linkingId)
         assertTrue(idle.details.opponentPlayers.any { it.player.id == "p2" })
     }
 
@@ -189,7 +191,9 @@ class MatchReportPlayersViewModelTest {
         assertNull(sent.opponentPlayerId)
         assertEquals("Ana", sent.player?.name)
         assertEquals(7, sent.player?.shirtNumber)
-        assertNull(idle.playerSheet)
+        // Back on the list, the new player is in the game.
+        assertEquals(false, idle.playerSheet?.formOpen)
+        assertTrue(idle.details.opponentPlayers.any { it.player.name == "Ana" })
     }
 
     @Test
