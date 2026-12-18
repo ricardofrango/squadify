@@ -53,7 +53,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -164,6 +163,8 @@ private fun ReferencedPlayersBody(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
     val opponents by viewModel.opponents.collectAsStateWithLifecycle()
+    // The year picker offers only the years the list has (newest first).
+    val years = remember(state) { birthYearOptions((state as? ReferencedPlayersUiState.Idle)?.players.orEmpty()) }
     var dialog by rememberSaveable { mutableStateOf<FilterDialog?>(null) }
 
     // Rows stay readable on a landscape phone or a tablet instead of stretching edge to edge.
@@ -203,7 +204,8 @@ private fun ReferencedPlayersBody(
             onDismiss = { dialog = null }
         )
         FilterDialog.BIRTH_YEAR -> BirthYearDialog(
-            current = filters.birthYear,
+            years = years,
+            selected = filters.birthYear,
             onPick = { viewModel.setBirthYear(it); dialog = null },
             onDismiss = { dialog = null }
         )
@@ -389,6 +391,10 @@ internal data class ReferencedPlayerGroup(
     val players: List<OpponentPlayerSummary>
 )
 
+/** The birth years the players have, newest first, each once. */
+internal fun birthYearOptions(players: List<OpponentPlayerSummary>): List<Int> =
+    players.mapNotNull { it.player.birthYear }.distinct().sortedDescending()
+
 internal fun groupReferencedPlayers(players: List<OpponentPlayerSummary>): List<ReferencedPlayerGroup> {
     // The server pages by shirt number; the newest sighting is ordered here, within the loaded players.
     val newestFirst = players.sortedWith(compareByDescending { it.lastSeen?.dateTime })
@@ -487,23 +493,21 @@ private fun PositionDialog(
 }
 
 @Composable
-private fun BirthYearDialog(current: Int?, onPick: (Int?) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(current?.toString() ?: "") }
-    val year = text.toIntOrNull()?.takeIf { text.length == 4 && it in 1900..2100 }
+private fun BirthYearDialog(
+    years: List<Int>,
+    selected: Int?,
+    onPick: (Int?) -> Unit,
+    onDismiss: () -> Unit
+) {
     SquadcallDialog(title = stringResource(Res.string.filter_birth_year_title), onDismiss = onDismiss, content = {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { new -> if (new.length <= 4 && new.all { it.isDigit() }) text = new },
-            placeholder = { Text(stringResource(Res.string.filter_birth_year_hint)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth()
-        )
-    }, buttons = {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DialogSecondaryButton(stringResource(Res.string.btn_cancel), Modifier.weight(1f), onClick = onDismiss)
-            DialogPrimaryButton(stringResource(Res.string.btn_apply), Modifier.weight(1f), enabled = year != null, onClick = { onPick(year) })
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            ChoiceRow(stringResource(Res.string.filter_any), selected == null) { onPick(null) }
+            years.forEach { year ->
+                ChoiceRow(year.toString(), selected == year) { onPick(year) }
+            }
         }
+    }, buttons = {
+        DialogSecondaryButton(stringResource(Res.string.btn_cancel), Modifier.fillMaxWidth(), onClick = onDismiss)
     })
 }
 
