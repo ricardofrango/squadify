@@ -6,6 +6,8 @@ import com.sportssoftw.squadcall.model.LinkOpponentPlayerRequest
 import com.sportssoftw.squadcall.model.OpponentPlayer
 import com.sportssoftw.squadcall.model.OpponentPlayerDetails
 import com.sportssoftw.squadcall.model.OpponentPlayerInput
+import com.sportssoftw.squadcall.model.OpponentPlayerPage
+import com.sportssoftw.squadcall.model.OpponentPlayerPosition
 import com.sportssoftw.squadcall.model.OpponentPlayerSummary
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
@@ -21,6 +23,24 @@ class OpponentPlayerRepositoryImpl(
     private val httpClient: HttpClient,
     private val appConfig: AppConfig
 ) : OpponentPlayerRepository {
+
+    override suspend fun page(
+        clubId: String,
+        opponentId: String?,
+        position: OpponentPlayerPosition?,
+        birthYear: Int?,
+        query: String?,
+        offset: Int,
+        limit: Int
+    ): OpponentPlayerPage = httpClient.get("${appConfig.baseUrl}/opponent-players") {
+        parameter("clubId", clubId)
+        opponentId?.let { parameter("opponentId", it) }
+        position?.let { parameter("position", it.name) }
+        birthYear?.let { parameter("birthYear", it) }
+        query?.takeIf { it.isNotBlank() }?.let { parameter("q", it) }
+        parameter("offset", offset)
+        parameter("limit", limit)
+    }.handleResponse()
 
     override suspend fun suggestions(opponentId: String, matchId: String?, query: String?): List<OpponentPlayerSummary> =
         httpClient.get("${appConfig.baseUrl}/opponents/$opponentId/players") {

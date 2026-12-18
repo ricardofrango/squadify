@@ -138,6 +138,7 @@
     <string name="plans_purchase_failed">The purchase didn't go through. Try again.</string>
     <!-- Space details (the coach app): a space's age groups and opponents. -->
     <string name="space_details_tab_opponents">Opponents</string>
+    <string name="space_details_tab_players">Players</string>
     <string name="space_details_tab_settings">Settings</string>
     <string name="space_settings_age_groups">This space's age groups</string>
     <string name="space_settings_import">Import from the clubs app</string>

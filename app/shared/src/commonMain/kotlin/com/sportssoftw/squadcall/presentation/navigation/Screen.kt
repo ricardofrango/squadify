@@ -319,6 +319,11 @@ sealed class Screen {
     @SerialName("scouted-player")
     data class ScoutedPlayer(val playerId: String) : Screen()
 
+    /** The club's referenced players (Adversários › Jogadores), from the clubs app's More menu. */
+    @Serializable
+    @SerialName("referenced-players")
+    data class ReferencedPlayers(val clubId: String) : Screen()
+
     // A match's record after the game: a finished game's goals and cards corrected, or the result of
     // one not followed live entered (TECHNICAL_DECISIONS §70).
     @Serializable

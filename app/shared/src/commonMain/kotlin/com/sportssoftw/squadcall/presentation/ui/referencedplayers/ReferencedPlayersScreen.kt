@@ -1,0 +1,441 @@
+package com.sportssoftw.squadcall.presentation.ui.referencedplayers
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.background
+import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sportssoftw.squadcall.model.Opponent
+import com.sportssoftw.squadcall.model.OpponentPlayerPosition
+import com.sportssoftw.squadcall.model.OpponentPlayerSummary
+import com.sportssoftw.squadcall.presentation.ui.components.DialogPrimaryButton
+import com.sportssoftw.squadcall.presentation.ui.components.DialogSecondaryButton
+import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
+import com.sportssoftw.squadcall.presentation.ui.components.LoadMoreEffect
+import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallClubTheme
+import com.sportssoftw.squadcall.presentation.ui.components.SquadcallDialog
+import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
+import com.sportssoftw.squadcall.presentation.ui.components.shortDateLabel
+import com.sportssoftw.squadcall.presentation.ui.matchreport.NumberBadge
+import com.sportssoftw.squadcall.presentation.ui.matchreport.ObservedBadgeStyle
+import com.sportssoftw.squadcall.presentation.ui.matchreport.SecondaryText
+import com.sportssoftw.squadcall.presentation.ui.matchreport.positionLabel
+import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentLogo
+import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
+import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
+import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
+import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
+import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import squadcall.app.shared.generated.resources.Res
+import squadcall.app.shared.generated.resources.btn_apply
+import squadcall.app.shared.generated.resources.btn_cancel
+import squadcall.app.shared.generated.resources.cd_clear_search
+import squadcall.app.shared.generated.resources.filter_any
+import squadcall.app.shared.generated.resources.filter_birth_year
+import squadcall.app.shared.generated.resources.filter_birth_year_hint
+import squadcall.app.shared.generated.resources.filter_birth_year_title
+import squadcall.app.shared.generated.resources.filter_clear
+import squadcall.app.shared.generated.resources.filter_opponent
+import squadcall.app.shared.generated.resources.filter_opponent_title
+import squadcall.app.shared.generated.resources.filter_position
+import squadcall.app.shared.generated.resources.filter_position_title
+import squadcall.app.shared.generated.resources.ic_chevron_right
+import squadcall.app.shared.generated.resources.ic_close
+import squadcall.app.shared.generated.resources.ic_search
+import squadcall.app.shared.generated.resources.label_search_referenced_players
+import squadcall.app.shared.generated.resources.msg_referenced_empty_body
+import squadcall.app.shared.generated.resources.msg_referenced_empty_title
+import squadcall.app.shared.generated.resources.msg_referenced_load_failed
+import squadcall.app.shared.generated.resources.msg_referenced_no_results_body
+import squadcall.app.shared.generated.resources.msg_referenced_no_results_title
+import squadcall.app.shared.generated.resources.opp_players_games_short
+import squadcall.app.shared.generated.resources.opp_players_seen_line
+import squadcall.app.shared.generated.resources.referenced_players_count
+import squadcall.app.shared.generated.resources.report_observed_unnamed
+import squadcall.app.shared.generated.resources.report_observed_unnamed_plain
+import squadcall.app.shared.generated.resources.title_referenced_players
+
+/**
+ * The club's referenced players (design: Adversários › Jogadores). One list, two places: the clubs app's
+ * More menu opens it as a screen ([ReferencedPlayersScreen]); the coach app's space shows it as a tab
+ * ([ReferencedPlayersBrowser]). A tap opens the player's details ([onOpenPlayer]).
+ */
+@Composable
+fun ReferencedPlayersScreen(
+    clubId: String,
+    onNavigateBack: () -> Unit,
+    onOpenPlayer: (playerId: String) -> Unit,
+    viewModel: ReferencedPlayersViewModel = koinViewModel(key = "referenced-players-screen-$clubId")
+) {
+    SquadcallClubTheme {
+        LaunchedEffect(clubId) { viewModel.load(clubId) }
+        Scaffold(
+            contentWindowInsets = ScreenWindowInsets,
+            containerColor = ScreenBackground,
+            topBar = { SquadcallTopBar(title = stringResource(Res.string.title_referenced_players), onNavigateBack = onNavigateBack) }
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().background(ScreenBackground), contentAlignment = Alignment.TopCenter) {
+                ReferencedPlayersBody(viewModel, onOpenPlayer, listBottomPadding = ScreenPadding.Bottom)
+            }
+        }
+    }
+}
+
+/** The same list with no bar of its own, for a tab (the coach app's space details). */
+@Composable
+fun ReferencedPlayersBrowser(
+    clubId: String,
+    onOpenPlayer: (playerId: String) -> Unit,
+    listBottomPadding: Dp = ScreenPadding.Bottom,
+    viewModel: ReferencedPlayersViewModel = koinViewModel(key = "referenced-players-browser-$clubId")
+) {
+    LaunchedEffect(clubId) { viewModel.load(clubId) }
+    Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+        ReferencedPlayersBody(viewModel, onOpenPlayer, listBottomPadding)
+    }
+}
+
+@Composable
+private fun ReferencedPlayersBody(
+    viewModel: ReferencedPlayersViewModel,
+    onOpenPlayer: (playerId: String) -> Unit,
+    listBottomPadding: Dp
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val filters by viewModel.filters.collectAsStateWithLifecycle()
+    val opponents by viewModel.opponents.collectAsStateWithLifecycle()
+    var dialog by rememberSaveable { mutableStateOf<FilterDialog?>(null) }
+
+    // Rows stay readable on a landscape phone or a tablet instead of stretching edge to edge.
+    Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+        SearchField(filters.query, viewModel::onQueryChange)
+        FilterChips(filters, onOpen = { dialog = it })
+        when (val s = state) {
+            ReferencedPlayersUiState.Loading -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = PitchGreen)
+            }
+            ReferencedPlayersUiState.Error -> ErrorScreen(
+                title = stringResource(Res.string.msg_referenced_load_failed),
+                onRetry = viewModel::retry,
+                modifier = Modifier.fillMaxWidth().height(300.dp)
+            )
+            is ReferencedPlayersUiState.Idle -> PlayersList(
+                state = s,
+                filters = filters,
+                onLoadMore = viewModel::loadMore,
+                onClearFilters = viewModel::clearFilters,
+                onOpenPlayer = onOpenPlayer,
+                bottomPadding = listBottomPadding
+            )
+        }
+    }
+
+    when (dialog) {
+        FilterDialog.OPPONENT -> OpponentDialog(
+            opponents = opponents,
+            selected = filters.opponent,
+            onPick = { viewModel.setOpponent(it); dialog = null },
+            onDismiss = { dialog = null }
+        )
+        FilterDialog.POSITION -> PositionDialog(
+            selected = filters.position,
+            onPick = { viewModel.setPosition(it); dialog = null },
+            onDismiss = { dialog = null }
+        )
+        FilterDialog.BIRTH_YEAR -> BirthYearDialog(
+            current = filters.birthYear,
+            onPick = { viewModel.setBirthYear(it); dialog = null },
+            onDismiss = { dialog = null }
+        )
+        null -> Unit
+    }
+}
+
+private enum class FilterDialog { OPPONENT, POSITION, BIRTH_YEAR }
+
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(stringResource(Res.string.label_search_referenced_players)) },
+        leadingIcon = { Icon(painterResource(Res.drawable.ic_search), null, tint = DeepCarbon.copy(alpha = 0.45f)) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.cd_clear_search), tint = DeepCarbon.copy(alpha = 0.55f))
+                }
+            }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        shape = RoundedCornerShape(18.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, disabledContainerColor = Color.White,
+            focusedTextColor = DeepCarbon, unfocusedTextColor = DeepCarbon,
+            focusedBorderColor = PitchGreen, unfocusedBorderColor = CarbonGray.copy(alpha = 0.3f),
+            cursorColor = PitchGreen
+        ),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+    )
+}
+
+@Composable
+private fun FilterChips(filters: ReferencedFilters, onOpen: (FilterDialog) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FilterChip(
+            selected = filters.opponent != null,
+            onClick = { onOpen(FilterDialog.OPPONENT) },
+            label = { Text(filters.opponent?.name ?: stringResource(Res.string.filter_opponent), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        )
+        FilterChip(
+            selected = filters.position != null,
+            onClick = { onOpen(FilterDialog.POSITION) },
+            label = { Text(filters.position?.let { positionLabel(it) } ?: stringResource(Res.string.filter_position), maxLines = 1) }
+        )
+        FilterChip(
+            selected = filters.birthYear != null,
+            onClick = { onOpen(FilterDialog.BIRTH_YEAR) },
+            label = { Text(filters.birthYear?.toString() ?: stringResource(Res.string.filter_birth_year), maxLines = 1) }
+        )
+    }
+}
+
+@Composable
+private fun PlayersList(
+    state: ReferencedPlayersUiState.Idle,
+    filters: ReferencedFilters,
+    onLoadMore: () -> Unit,
+    onClearFilters: () -> Unit,
+    onOpenPlayer: (String) -> Unit,
+    bottomPadding: Dp
+) {
+    val listState = rememberLazyListState()
+    val searched = state.searched
+    when {
+        state.players.isEmpty() && !searched.active && searched.query.isBlank() -> CenteredMessage(
+            title = stringResource(Res.string.msg_referenced_empty_title),
+            body = stringResource(Res.string.msg_referenced_empty_body)
+        )
+        state.players.isEmpty() -> CenteredMessage(
+            title = stringResource(Res.string.msg_referenced_no_results_title),
+            body = stringResource(Res.string.msg_referenced_no_results_body)
+        )
+        else -> {
+            LoadMoreEffect(listState, enabled = state.hasMore && !state.loadingMore, onLoadMore = onLoadMore)
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = bottomPadding)) {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            pluralStringResource(Res.plurals.referenced_players_count, state.total, state.total),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SecondaryText,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (filters.active) {
+                            TextButton(onClick = onClearFilters) { Text(stringResource(Res.string.filter_clear)) }
+                        }
+                    }
+                }
+                items(state.players, key = { it.player.id }) { summary ->
+                    PlayerRow(summary, onClick = { onOpenPlayer(summary.player.id) })
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = CarbonGray.copy(alpha = 0.1f))
+                }
+                if (state.loadingMore) {
+                    item {
+                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = PitchGreen, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerRow(summary: OpponentPlayerSummary, onClick: () -> Unit) {
+    val player = summary.player
+    val number = player.shirtNumber?.toString()
+    val named = !player.name.isNullOrBlank()
+    val name = player.name?.takeIf { it.isNotBlank() }
+        ?: if (number == null) stringResource(Res.string.report_observed_unnamed_plain)
+        else stringResource(Res.string.report_observed_unnamed, number)
+    val facts = listOfNotNull(player.birthYear?.toString(), player.position?.let { positionLabel(it) }).joinToString(" · ")
+    val lastSeen = summary.lastSeen?.dateTime?.toLocalDateTime(TimeZone.currentSystemDefault())?.date
+    val games = pluralStringResource(Res.plurals.opp_players_games_short, summary.gamesSeen, summary.gamesSeen)
+    val seen = lastSeen?.let { stringResource(Res.string.opp_players_seen_line, games, shortDateLabel(it)) } ?: games
+
+    // Clickable before the padding, so the ripple covers the whole row.
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        NumberBadge(number, ObservedBadgeStyle.PRE_MATCH)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (named) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (named) Color(0xFF121212) else SecondaryText
+            )
+            if (facts.isNotEmpty()) {
+                Text(facts, style = MaterialTheme.typography.bodySmall, color = SecondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OpponentLogo(summary.opponentName, summary.opponentShortName, summary.opponentLogoUrl, size = 20.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(summary.opponentName, style = MaterialTheme.typography.bodySmall, color = DeepCarbon, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            }
+            Text(seen, style = MaterialTheme.typography.bodySmall, color = SecondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(painterResource(Res.drawable.ic_chevron_right), null, tint = Color(0x73121212), modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun CenteredMessage(title: String, body: String) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = DeepCarbon)
+        Spacer(Modifier.height(6.dp))
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = SecondaryText)
+    }
+}
+
+@Composable
+private fun OpponentDialog(
+    opponents: List<Opponent>,
+    selected: Opponent?,
+    onPick: (Opponent?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    SquadcallDialog(title = stringResource(Res.string.filter_opponent_title), onDismiss = onDismiss, content = {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            ChoiceRow(stringResource(Res.string.filter_any), selected == null) { onPick(null) }
+            opponents.forEach { opponent ->
+                ChoiceRow(opponent.name, selected?.id == opponent.id) { onPick(opponent) }
+            }
+        }
+    }, buttons = {
+        DialogSecondaryButton(stringResource(Res.string.btn_cancel), Modifier.fillMaxWidth(), onClick = onDismiss)
+    })
+}
+
+@Composable
+private fun PositionDialog(
+    selected: OpponentPlayerPosition?,
+    onPick: (OpponentPlayerPosition?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    SquadcallDialog(title = stringResource(Res.string.filter_position_title), onDismiss = onDismiss, content = {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            ChoiceRow(stringResource(Res.string.filter_any), selected == null) { onPick(null) }
+            OpponentPlayerPosition.entries.forEach { position ->
+                ChoiceRow(positionLabel(position), selected == position) { onPick(position) }
+            }
+        }
+    }, buttons = {
+        DialogSecondaryButton(stringResource(Res.string.btn_cancel), Modifier.fillMaxWidth(), onClick = onDismiss)
+    })
+}
+
+@Composable
+private fun BirthYearDialog(current: Int?, onPick: (Int?) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(current?.toString() ?: "") }
+    val year = text.toIntOrNull()?.takeIf { text.length == 4 && it in 1900..2100 }
+    SquadcallDialog(title = stringResource(Res.string.filter_birth_year_title), onDismiss = onDismiss, content = {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { new -> if (new.length <= 4 && new.all { it.isDigit() }) text = new },
+            placeholder = { Text(stringResource(Res.string.filter_birth_year_hint)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }, buttons = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DialogSecondaryButton(stringResource(Res.string.btn_cancel), Modifier.weight(1f), onClick = onDismiss)
+            DialogPrimaryButton(stringResource(Res.string.btn_apply), Modifier.weight(1f), enabled = year != null, onClick = { onPick(year) })
+        }
+    })
+}
+
+@Composable
+private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = DeepCarbon)
+    }
+}

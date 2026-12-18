@@ -44,6 +44,10 @@ class OpponentPlayerDetailsViewModelTest {
             return OpponentPlayer(id = playerId, opponentId = "o1", shirtNumber = input.shirtNumber, name = input.name, birthYear = input.birthYear, position = input.position, notes = input.notes)
         }
 
+        override suspend fun page(
+            clubId: String, opponentId: String?, position: com.sportssoftw.squadcall.model.OpponentPlayerPosition?,
+            birthYear: Int?, query: String?, offset: Int, limit: Int
+        ): com.sportssoftw.squadcall.model.OpponentPlayerPage = error("unused")
         override suspend fun delete(playerId: String) {
             if (deleteFails) throw IllegalStateException("offline")
             deleted += playerId

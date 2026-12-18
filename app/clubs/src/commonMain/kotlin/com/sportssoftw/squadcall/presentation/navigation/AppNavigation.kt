@@ -259,6 +259,9 @@ private fun appScreens(navigator: AppNavigator, deepLinkRoute: String?): ScreenR
                 onNavigateToOpponents = {
                     navigator.navigate(Screen.Opponents(screen.clubId))
                 },
+                onNavigateToReferencedPlayers = {
+                    navigator.navigate(Screen.ReferencedPlayers(screen.clubId))
+                },
                 onNavigateToRateSession = { sessionId -> navigator.navigate(Screen.RateTraining(sessionId)) },
                 onNavigateToEditPlan = { ageGroupId, level, start ->
                     navigator.navigate(

@@ -138,6 +138,7 @@
     <string name="plans_purchase_failed">A compra não foi concluída. Tenta novamente.</string>
     <!-- Detalhes do espaço (a app de treinadores): os escalões e os adversários de um espaço. -->
     <string name="space_details_tab_opponents">Adversários</string>
+    <string name="space_details_tab_players">Jogadores</string>
     <string name="space_details_tab_settings">Definições</string>
     <string name="space_settings_age_groups">Escalões deste espaço</string>
     <string name="space_settings_import">Importar da app de clubes</string>

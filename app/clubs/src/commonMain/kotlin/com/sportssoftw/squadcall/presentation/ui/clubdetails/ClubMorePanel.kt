@@ -452,6 +452,7 @@ internal fun moreGroups(
     details: com.sportssoftw.squadcall.domain.usecase.ClubDetails,
     onPlayers: () -> Unit,
     onOpponents: () -> Unit,
+    onReferencedPlayers: () -> Unit,
     onClubSettings: () -> Unit,
     onAddSeason: () -> Unit,
     onCreateAgeGroup: () -> Unit,
@@ -467,6 +468,7 @@ internal fun moreGroups(
     val club = buildList {
         add(MoreRow("players", Res.drawable.ic_player, Res.string.more_players, onClick = onPlayers))
         add(MoreRow("opponents", Res.drawable.ic_teams, Res.string.more_opponents, onClick = onOpponents))
+        add(MoreRow("referencedPlayers", Res.drawable.ic_player, Res.string.more_referenced_players, stringResource(Res.string.more_referenced_players_sub), onClick = onReferencedPlayers))
         if (details.canEditClub) add(MoreRow("settings", Res.drawable.ic_edit, Res.string.more_club_settings, stringResource(Res.string.more_club_settings_sub), onClick = onClubSettings))
     }
     val create = buildList {

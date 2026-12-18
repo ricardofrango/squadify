@@ -23,6 +23,7 @@ import com.sportssoftw.squadcall.presentation.ui.matchdetails.MatchDetailsScreen
 import com.sportssoftw.squadcall.presentation.ui.matchrecord.MatchRecordScreen
 import com.sportssoftw.squadcall.presentation.ui.matchreport.MatchReportScreen
 import com.sportssoftw.squadcall.presentation.ui.opponentplayer.OpponentPlayerDetailsScreen
+import com.sportssoftw.squadcall.presentation.ui.referencedplayers.ReferencedPlayersScreen
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentDetailsScreen
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentEditScreen
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentFormScreen
@@ -689,6 +690,15 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
             startEditing = screen.edit,
             onNavigateBack = { navigator.popBackStack() },
             onReportSaved = { navigator.setIfAlive(openerEntry, KEY_CLUB_STRUCTURE_CHANGED, true) }
+        )
+    }
+
+    screen<Screen.ReferencedPlayers> { backStackEntry ->
+        val screen: Screen.ReferencedPlayers = backStackEntry.toRoute()
+        ReferencedPlayersScreen(
+            clubId = screen.clubId,
+            onNavigateBack = { navigator.popBackStack() },
+            onOpenPlayer = { playerId -> navigator.navigate(Screen.ScoutedPlayer(playerId)) }
         )
     }
 
