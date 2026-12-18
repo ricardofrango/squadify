@@ -3675,3 +3675,7 @@ The opponent's scouted players, kept across games (TECHNICAL_DECISIONS §103). S
 
 **Tests:** `OpponentPlayerUseCasesTest`, `PlayersToWatchReaderTest`, `GetMatchDetailsUseCaseTest` (the pre-match section), `CoachOpponentPlayerRoutesTest`, and the schema checks.
 
+**In the coach app (the report's opponent tab).** Only the report's editors see the add button and the row menu (`canEdit`); the read view shows the list only.
+- **Add:** "Adicionar jogador" opens the sheet on the saved players (`suggestions`, searchable by number or name). Tapping one links it (`linkToMatch` with `opponentPlayerId`) and the row appears at once. "Novo jogador" opens the form; saving creates the player under the game's opponent and links it (`linkToMatch` with `player`). An empty form sends nothing and shows the form's error.
+- **Edit:** the row's menu, "Editar jogador", opens the form pre-filled. Saving calls `update` and replaces the row everywhere it shows. This sheet has no removal.
+- **Take off this game:** the row's menu, "Retirar deste jogo", calls `unlinkFromMatch`. The row goes; the opponent's player stays on the list. A failure keeps the row and shows the save error.
