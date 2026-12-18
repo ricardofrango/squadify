@@ -1,6 +1,9 @@
 package com.sportssoftw.squadcall.presentation.ui.referencedplayers
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.model.OpponentPlayerPosition
@@ -70,7 +74,6 @@ import com.sportssoftw.squadcall.presentation.ui.matchreport.NumberBadge
 import com.sportssoftw.squadcall.presentation.ui.matchreport.ObservedBadgeStyle
 import com.sportssoftw.squadcall.presentation.ui.matchreport.SecondaryText
 import com.sportssoftw.squadcall.presentation.ui.matchreport.positionLabel
-import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentLogo
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
@@ -97,6 +100,7 @@ import squadcall.app.shared.generated.resources.filter_position
 import squadcall.app.shared.generated.resources.filter_position_title
 import squadcall.app.shared.generated.resources.ic_chevron_right
 import squadcall.app.shared.generated.resources.ic_close
+import squadcall.app.shared.generated.resources.ic_expand_more
 import squadcall.app.shared.generated.resources.ic_search
 import squadcall.app.shared.generated.resources.label_search_referenced_players
 import squadcall.app.shared.generated.resources.msg_referenced_empty_body
@@ -238,27 +242,53 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
     )
 }
 
+/** Design: compact pills with a chevron, in a row that scrolls sideways when they don't fit. */
 @Composable
 private fun FilterChips(filters: ReferencedFilters, onOpen: (FilterDialog) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        FilterChip(
+        FilterPill(
+            label = filters.opponent?.name ?: stringResource(Res.string.filter_opponent),
             selected = filters.opponent != null,
-            onClick = { onOpen(FilterDialog.OPPONENT) },
-            label = { Text(filters.opponent?.name ?: stringResource(Res.string.filter_opponent), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            onClick = { onOpen(FilterDialog.OPPONENT) }
         )
-        FilterChip(
+        FilterPill(
+            label = filters.position?.let { positionLabel(it) } ?: stringResource(Res.string.filter_position),
             selected = filters.position != null,
-            onClick = { onOpen(FilterDialog.POSITION) },
-            label = { Text(filters.position?.let { positionLabel(it) } ?: stringResource(Res.string.filter_position), maxLines = 1) }
+            onClick = { onOpen(FilterDialog.POSITION) }
         )
-        FilterChip(
+        FilterPill(
+            label = filters.birthYear?.toString() ?: stringResource(Res.string.filter_birth_year),
             selected = filters.birthYear != null,
-            onClick = { onOpen(FilterDialog.BIRTH_YEAR) },
-            label = { Text(filters.birthYear?.toString() ?: stringResource(Res.string.filter_birth_year), maxLines = 1) }
+            onClick = { onOpen(FilterDialog.BIRTH_YEAR) }
         )
+    }
+}
+
+@Composable
+private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        Modifier.height(32.dp)
+            .clip(shape)
+            .background(if (selected) Color(0xFFE8F5E9) else Color.White, shape)
+            .border(1.dp, if (selected) PitchGreen else CarbonGray.copy(alpha = 0.2f), shape)
+            .clickable(onClick = onClick)
+            .padding(start = 10.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+            fontWeight = FontWeight.Medium,
+            color = if (selected) Color(0xFF1B5E20) else DeepCarbon,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Icon(painterResource(Res.drawable.ic_expand_more), null, tint = DeepCarbon.copy(alpha = 0.62f), modifier = Modifier.size(18.dp))
     }
 }
 
@@ -284,34 +314,88 @@ private fun PlayersList(
         )
         else -> {
             LoadMoreEffect(listState, enabled = state.hasMore && !state.loadingMore, onLoadMore = onLoadMore)
-            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = bottomPadding)) {
-                item {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            pluralStringResource(Res.plurals.referenced_players_count, state.total, state.total),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SecondaryText,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (filters.active) {
-                            TextButton(onClick = onClearFilters) { Text(stringResource(Res.string.filter_clear)) }
-                        }
+            val groups = remember(state.players) { groupReferencedPlayers(state.players) }
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        pluralStringResource(Res.plurals.referenced_players_count, state.total, state.total),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = SecondaryText,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (filters.active) {
+                        TextButton(onClick = onClearFilters) { Text(stringResource(Res.string.filter_clear)) }
                     }
                 }
-                items(state.players, key = { it.player.id }) { summary ->
-                    PlayerRow(summary, onClick = { onOpenPlayer(summary.player.id) })
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = CarbonGray.copy(alpha = 0.1f))
-                }
-                if (state.loadingMore) {
-                    item {
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = PitchGreen, modifier = Modifier.size(24.dp))
+                // Design: the list sits in one white card with rounded corners.
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White, RoundedCornerShape(16.dp))
+                        .border(1.dp, CarbonGray.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+                ) {
+                    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = bottomPadding)) {
+                        groups.forEach { group ->
+                            // The club's header only when the list isn't already filtered to one club.
+                            if (filters.opponent == null) {
+                                item(key = "club-${group.opponentId}") { ClubGroupHeader(group.opponentName, group.players.size) }
+                            }
+                            items(group.players, key = { it.player.id }) { summary ->
+                                PlayerRow(summary, onClick = { onOpenPlayer(summary.player.id) })
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = CarbonGray.copy(alpha = 0.08f))
+                            }
+                        }
+                        if (state.loadingMore) {
+                            item {
+                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = PitchGreen, modifier = Modifier.size(24.dp))
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ClubGroupHeader(name: String, count: Int) {
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFFFAFAFA)).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            name,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF121212),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Text(count.toString(), style = MaterialTheme.typography.bodySmall, color = SecondaryText)
+    }
+}
+
+/** One club's players, with the club's name. Clubs and their players are newest sighting first. */
+internal data class ReferencedPlayerGroup(
+    val opponentId: String,
+    val opponentName: String,
+    val players: List<OpponentPlayerSummary>
+)
+
+internal fun groupReferencedPlayers(players: List<OpponentPlayerSummary>): List<ReferencedPlayerGroup> {
+    // The server pages by shirt number; the newest sighting is ordered here, within the loaded players.
+    val newestFirst = players.sortedWith(compareByDescending { it.lastSeen?.dateTime })
+    return newestFirst
+        .groupBy { it.player.opponentId }
+        .map { (opponentId, rows) -> ReferencedPlayerGroup(opponentId, rows.first().opponentName, rows) }
+        .sortedWith(compareByDescending { group -> group.players.first().lastSeen?.dateTime })
 }
 
 @Composable
@@ -345,11 +429,6 @@ private fun PlayerRow(summary: OpponentPlayerSummary, onClick: () -> Unit) {
             )
             if (facts.isNotEmpty()) {
                 Text(facts, style = MaterialTheme.typography.bodySmall, color = SecondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OpponentLogo(summary.opponentName, summary.opponentShortName, summary.opponentLogoUrl, size = 20.dp)
-                Spacer(Modifier.width(6.dp))
-                Text(summary.opponentName, style = MaterialTheme.typography.bodySmall, color = DeepCarbon, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
             Text(seen, style = MaterialTheme.typography.bodySmall, color = SecondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

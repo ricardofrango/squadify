@@ -1858,7 +1858,7 @@
     <string name="label_search_referenced_players">Procurar jogadores</string>
     <string name="filter_opponent">Adversário</string>
     <string name="filter_position">Posição</string>
-    <string name="filter_birth_year">Ano de nascimento</string>
+    <string name="filter_birth_year">Ano</string>
     <string name="filter_any">Todos</string>
     <string name="filter_clear">Limpar</string>
     <string name="filter_opponent_title">Adversário</string>

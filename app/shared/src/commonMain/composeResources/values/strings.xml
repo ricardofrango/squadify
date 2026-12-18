@@ -1861,7 +1861,7 @@
     <string name="label_search_referenced_players">Search players</string>
     <string name="filter_opponent">Opponent</string>
     <string name="filter_position">Position</string>
-    <string name="filter_birth_year">Birth year</string>
+    <string name="filter_birth_year">Year</string>
     <string name="filter_any">All</string>
     <string name="filter_clear">Clear</string>
     <string name="filter_opponent_title">Opponent</string>
