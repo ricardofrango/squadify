@@ -240,7 +240,7 @@ private fun ResultPill(result: ObservedResult) {
 
 /** The shirt number in a circle; empty when the coach hasn't written one. */
 @Composable
-private fun NumberBadge(number: String?, style: ObservedBadgeStyle) {
+internal fun NumberBadge(number: String?, style: ObservedBadgeStyle) {
     if (style == ObservedBadgeStyle.PRE_MATCH) {
         // Design: a dark circle with the number in white; no number is a dashed ring with a player icon.
         val dark = Color(0xFF1C1C1E)

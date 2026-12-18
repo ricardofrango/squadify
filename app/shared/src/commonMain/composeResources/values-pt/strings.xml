@@ -1851,6 +1851,16 @@
     <string name="opp_player_error">Não foi possível carregar este jogador.</string>
     <string name="cd_edit_player">Editar jogador</string>
     <string name="cd_delete_player">Apagar jogador</string>
+    <string name="opp_tab_games">Jogos</string>
+    <string name="opp_tab_info">Informação</string>
+    <string name="opp_players_title">Jogadores referenciados</string>
+    <string name="opp_players_empty">Ainda sem jogadores guardados deste adversário. Juntam-se a partir do relatório de um jogo.</string>
+    <string name="opp_players_error">Não foi possível carregar os jogadores.</string>
+    <string name="opp_players_seen_line">%1$s · último %2$s</string>
+    <plurals name="opp_players_games_short">
+        <item quantity="one">%1$d jogo</item>
+        <item quantity="other">%1$d jogos</item>
+    </plurals>
     <string name="opp_player_delete_title">Apagar este jogador?</string>
     <string name="opp_player_delete_body">Sai de todos os relatórios onde aparece. Não é possível anular.</string>
     <string name="opp_player_delete_failed">Não foi possível apagar o jogador. Tente outra vez.</string>

@@ -1854,6 +1854,16 @@
     <string name="opp_player_error">Couldn't load this player.</string>
     <string name="cd_edit_player">Edit player</string>
     <string name="cd_delete_player">Delete player</string>
+    <string name="opp_tab_games">Matches</string>
+    <string name="opp_tab_info">Info</string>
+    <string name="opp_players_title">Referenced players</string>
+    <string name="opp_players_empty">No players saved for this opponent yet. Add them from a match report.</string>
+    <string name="opp_players_error">Couldn't load the players.</string>
+    <string name="opp_players_seen_line">%1$s · last %2$s</string>
+    <plurals name="opp_players_games_short">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
     <string name="opp_player_delete_title">Delete this player?</string>
     <string name="opp_player_delete_body">It leaves every report it appears in. It cannot be undone.</string>
     <string name="opp_player_delete_failed">The player could not be deleted. Try again.</string>

@@ -400,6 +400,7 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
             opponentId = screen.opponentId,
             onNavigateBack = { navigator.popBackStack() },
             onOpenMatch = { matchId -> navigator.navigate(Screen.MatchDetails(matchId)) },
+            onOpenPlayer = { playerId -> navigator.navigate(Screen.ScoutedPlayer(playerId)) },
             onEdit = { navigator.navigate(Screen.EditOpponent(screen.opponentId)) },
             refresh = edited
         )
