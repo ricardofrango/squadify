@@ -1,6 +1,7 @@
 package com.sportssoftw.squadcall.domain.repository
 
 import com.sportssoftw.squadcall.model.OpponentPlayer
+import com.sportssoftw.squadcall.model.OpponentPlayerFilterOptions
 import com.sportssoftw.squadcall.model.OpponentPlayerPosition
 
 /** An opponent's scouted players (the scouting list) and which games each was seen in. */
@@ -24,6 +25,9 @@ interface OpponentPlayerRepository {
         clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?,
         search: String?, limit: Int, offset: Int
     ): List<OpponentPlayer>
+
+    /** The filter choices of the club's players: the opponents that have players, their positions and birth years. */
+    suspend fun filterOptionsForClub(clubId: String): OpponentPlayerFilterOptions
 
     suspend fun countForClub(
         clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?, search: String?

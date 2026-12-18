@@ -3665,6 +3665,8 @@ The opponent's scouted players, kept across games (TECHNICAL_DECISIONS §103). S
 
 **The Players tab** (`GetOpponentPlayersUseCase`, `GET /opponent-players`): the club's players across its opponents, paged, filtered by opponent, position, birth year and search, with the total. The club-level read gate (coordinators and admins in the clubs app; see §103's known limit).
 
+**The list's filter choices** (`GetOpponentPlayerFilterOptionsUseCase`, `GET /opponent-players/filters?clubId`): the club's saved players only, the opponents that have players (by name), the positions they have and their birth years (newest first). The read gate is the same as the list's. The filters offer these choices and hide any filter with nothing to pick, so the list never offers a choice with no players behind it.
+
 **A player** (`GetOpponentPlayerDetailsUseCase`, `UpdateOpponentPlayerUseCase`, `DeleteOpponentPlayerUseCase`; `GET|PATCH|DELETE /opponent-players/{id}`). The details show every game the player was seen in, newest first, and whether the caller may edit or delete. Editing follows `requireEditOpponent`, deleting `requireDeleteOpponent`. Deleting removes the player and every link to them.
 
 **Batched reads** (`OpponentPlayerReader`): a list of players reads the links, the opponents and their games once each, and the score of every started game in one query, however many players there are.
@@ -3673,7 +3675,7 @@ The opponent's scouted players, kept across games (TECHNICAL_DECISIONS §103). S
 
 **The report** (`GetMatchReportUseCase`): `opponentPlayers` lists the players linked to the game.
 
-**Tests:** `OpponentPlayerUseCasesTest`, `PlayersToWatchReaderTest`, `GetMatchDetailsUseCaseTest` (the pre-match section), `CoachOpponentPlayerRoutesTest`, and the schema checks.
+**Tests:** `OpponentPlayerUseCasesTest` (incl. the filter choices), `PlayersToWatchReaderTest`, `GetMatchDetailsUseCaseTest` (the pre-match section), `CoachOpponentPlayerRoutesTest`, and the schema checks.
 
 **In the coach app (the report's opponent tab).** Only the report's editors see the add button and the row menu (`canEdit`); the read view shows the list only.
 - **Add:** "Adicionar jogador" opens the sheet on the saved players (`suggestions`, searchable by number or name). The row's "+" links the player (`linkToMatch` with `opponentPlayerId`): the "+" spins, then the row shows "Neste jogo", and the sheet stays open. Tapping the row opens its edit form instead. "Novo jogador" opens the form; saving creates the player, links it and returns to the list with it marked "Neste jogo".

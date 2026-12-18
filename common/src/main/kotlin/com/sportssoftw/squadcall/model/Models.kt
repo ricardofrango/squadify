@@ -1056,6 +1056,22 @@ data class OpponentPlayerPage(
     val total: Int
 )
 
+/** An opponent that has saved players, for the list's Adversário filter. */
+@Serializable
+data class OpponentChoice(val id: String, val name: String)
+
+/**
+ * `GET /opponent-players/filters`: the choices the referenced players list offers, taken from the club's
+ * saved players only: the opponents that have players, the positions they have, and their birth years
+ * (newest first). A filter with nothing to choose from is not shown.
+ */
+@Serializable
+data class OpponentPlayerFilterOptions(
+    val opponents: List<OpponentChoice>,
+    val positions: List<OpponentPlayerPosition>,
+    val birthYears: List<Int>
+)
+
 /**
  * `GET /opponent-players/{id}`: the player's details, every game they were seen in (newest first), and
  * what the caller may do. Only report readers can see it.

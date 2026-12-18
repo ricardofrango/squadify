@@ -6,6 +6,7 @@ import com.sportssoftw.squadcall.domain.repository.OpponentRepository
 import com.sportssoftw.squadcall.domain.service.SocketEvent
 import com.sportssoftw.squadcall.domain.usecase.GetMatchReportUseCase
 import com.sportssoftw.squadcall.domain.usecase.SaveMatchReportUseCase
+import com.sportssoftw.squadcall.model.OpponentPlayerFilterOptions
 import com.sportssoftw.squadcall.model.ClubMatchesUpdate
 import com.sportssoftw.squadcall.model.CreateMatchEventRequest
 import com.sportssoftw.squadcall.model.CreateMatchRequest
@@ -72,6 +73,7 @@ class MatchReportPlayersViewModelTest {
     }
 
     private class FakePlayers : OpponentPlayerRepository {
+        override suspend fun filterOptions(clubId: String): OpponentPlayerFilterOptions = error("unused")
         val saved = mutableListOf<OpponentPlayerSummary>()
         val linked = mutableListOf<LinkOpponentPlayerRequest>()
         val unlinked = mutableListOf<String>()

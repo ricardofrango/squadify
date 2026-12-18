@@ -2,6 +2,7 @@ package com.sportssoftw.squadcall.domain.repository
 
 import com.sportssoftw.squadcall.model.LinkOpponentPlayerRequest
 import com.sportssoftw.squadcall.model.OpponentPlayer
+import com.sportssoftw.squadcall.model.OpponentPlayerFilterOptions
 import com.sportssoftw.squadcall.model.OpponentPlayerDetails
 import com.sportssoftw.squadcall.model.OpponentPlayerInput
 import com.sportssoftw.squadcall.model.OpponentPlayerPage
@@ -12,6 +13,9 @@ import com.sportssoftw.squadcall.model.OpponentPlayerSummary
 interface OpponentPlayerRepository {
     /** The opponent's saved players, for the add sheet; [matchId] marks the ones already in that game. */
     suspend fun suggestions(opponentId: String, matchId: String?, query: String?): List<OpponentPlayerSummary>
+
+    /** The choices the referenced players list's filters offer: only what the club's saved players have. */
+    suspend fun filterOptions(clubId: String): OpponentPlayerFilterOptions
 
     /**
      * The club's saved players, a page at a time, for the Referenced players list: filtered by opponent,

@@ -20,7 +20,9 @@ import com.sportssoftw.squadcall.model.LinkOpponentPlayerRequest
 import com.sportssoftw.squadcall.model.Match
 import com.sportssoftw.squadcall.model.MatchStatus
 import com.sportssoftw.squadcall.model.Opponent
+import com.sportssoftw.squadcall.model.OpponentChoice
 import com.sportssoftw.squadcall.model.OpponentPlayer
+import com.sportssoftw.squadcall.model.OpponentPlayerFilterOptions
 import com.sportssoftw.squadcall.model.OpponentPlayerInput
 import com.sportssoftw.squadcall.model.OpponentPlayerPosition
 import com.sportssoftw.squadcall.model.Team
@@ -82,6 +84,7 @@ class OpponentPlayerUseCasesTest {
         matchRepository, opponentRepository, opponentPlayerRepository, reader, accessPolicy, transactionManager
     )
     private val deleteUseCase = DeleteOpponentPlayerUseCase(opponentRepository, opponentPlayerRepository, accessPolicy, transactionManager)
+    private val filterOptionsUseCase = GetOpponentPlayerFilterOptionsUseCase(opponentPlayerRepository, accessPolicy, transactionManager)
 
     /** A user with a club role and a role in the match's age group, like SaveMatchReportUseCaseTest's. */
     private fun stubUser(clubRole: ClubRole, ageGroupRole: AgeGroupRole?): User {
@@ -100,6 +103,19 @@ class OpponentPlayerUseCasesTest {
 
     private fun player(id: String, opponent: String = opponentId, shirt: Int? = null, name: String? = null) =
         OpponentPlayer(id = id, opponentId = opponent, shirtNumber = shirt, name = name)
+
+    @Test
+    fun theFilterChoicesAreTheSavedPlayersOfTheClub(): Unit = runBlocking<Unit> {
+        val admin = stubUser(ClubRole.CLUB_ADMIN, null)
+        val options = OpponentPlayerFilterOptions(
+            opponents = listOf(OpponentChoice(opponentId, "AD Fontelas")),
+            positions = listOf(OpponentPlayerPosition.GOALKEEPER),
+            birthYears = listOf(2016)
+        )
+        coEvery { opponentPlayerRepository.filterOptionsForClub(clubId) } returns options
+
+        assertEquals(options, filterOptionsUseCase(admin.id, clubId))
+    }
 
     @Test
     fun aCoachListsAPlayerOfTheGamesOpponentInTheGame(): Unit = runBlocking<Unit> {

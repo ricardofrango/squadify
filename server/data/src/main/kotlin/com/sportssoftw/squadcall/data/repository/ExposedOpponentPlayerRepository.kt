@@ -5,7 +5,9 @@ import com.sportssoftw.squadcall.data.database.Opponents
 import com.sportssoftw.squadcall.data.database.OpponentPlayers
 import com.sportssoftw.squadcall.domain.repository.OpponentPlayerRepository
 import com.sportssoftw.squadcall.exception.DatabaseException
+import com.sportssoftw.squadcall.model.OpponentChoice
 import com.sportssoftw.squadcall.model.OpponentPlayer
+import com.sportssoftw.squadcall.model.OpponentPlayerFilterOptions
 import com.sportssoftw.squadcall.model.OpponentPlayerPosition
 import com.sportssoftw.squadcall.util.toUuid
 import org.jetbrains.exposed.v1.core.Op
@@ -60,6 +62,19 @@ class ExposedOpponentPlayerRepository : OpponentPlayerRepository {
             .limit(limit)
             .offset(offset.toLong())
             .map(::toPlayer)
+
+    override suspend fun filterOptionsForClub(clubId: String): OpponentPlayerFilterOptions {
+        val rows = (OpponentPlayers innerJoin Opponents).selectAll()
+            .where { Opponents.clubId eq clubId.toUuid() }
+            .map { it }
+        val opponents = rows
+            .map { OpponentChoice(it[Opponents.id].toString(), it[Opponents.name]) }
+            .distinct()
+            .sortedBy { it.name }
+        val positions = rows.mapNotNull { it[OpponentPlayers.position] }.distinct().sortedBy { it.ordinal }
+        val birthYears = rows.mapNotNull { it[OpponentPlayers.birthYear] }.distinct().sortedDescending()
+        return OpponentPlayerFilterOptions(opponents = opponents, positions = positions, birthYears = birthYears)
+    }
 
     override suspend fun countForClub(
         clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?, search: String?

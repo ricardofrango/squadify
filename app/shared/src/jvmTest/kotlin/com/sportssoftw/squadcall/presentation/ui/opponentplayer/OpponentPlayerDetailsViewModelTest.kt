@@ -1,6 +1,7 @@
 package com.sportssoftw.squadcall.presentation.ui.opponentplayer
 
 import com.sportssoftw.squadcall.domain.repository.OpponentPlayerRepository
+import com.sportssoftw.squadcall.model.OpponentPlayerFilterOptions
 import com.sportssoftw.squadcall.model.LinkOpponentPlayerRequest
 import com.sportssoftw.squadcall.model.OpponentPlayer
 import com.sportssoftw.squadcall.model.OpponentPlayerDetails
@@ -26,6 +27,7 @@ import kotlinx.coroutines.test.setMain
 class OpponentPlayerDetailsViewModelTest {
 
     private class FakePlayers : OpponentPlayerRepository {
+        override suspend fun filterOptions(clubId: String): OpponentPlayerFilterOptions = error("unused")
         var result: Result<OpponentPlayerDetails> = Result.failure(IllegalStateException("not set"))
         val requested = mutableListOf<String>()
         var updateFails = false

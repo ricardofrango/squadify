@@ -1,21 +1,17 @@
 package com.sportssoftw.squadcall.presentation.ui.referencedplayers
 
-import com.sportssoftw.squadcall.domain.repository.OpponentRepository
 import com.sportssoftw.squadcall.domain.repository.OpponentPlayerRepository
-import com.sportssoftw.squadcall.domain.usecase.GetOpponentListUseCase
-import com.sportssoftw.squadcall.model.CreateOpponentRequest
 import com.sportssoftw.squadcall.model.LinkOpponentPlayerRequest
 import com.sportssoftw.squadcall.model.Opponent
-import com.sportssoftw.squadcall.model.OpponentDetails
-import com.sportssoftw.squadcall.model.OpponentList
+import com.sportssoftw.squadcall.model.OpponentChoice
 import com.sportssoftw.squadcall.model.OpponentPlayer
 import com.sportssoftw.squadcall.model.OpponentPlayerDetails
+import com.sportssoftw.squadcall.model.OpponentPlayerFilterOptions
 import com.sportssoftw.squadcall.model.OpponentPlayerInput
 import com.sportssoftw.squadcall.model.OpponentPlayerPage
 import com.sportssoftw.squadcall.model.OpponentPlayerPosition
 import com.sportssoftw.squadcall.model.OpponentPlayerSummary
 import com.sportssoftw.squadcall.model.Paging
-import com.sportssoftw.squadcall.model.UpdateOpponentRequest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -60,25 +56,19 @@ class ReferencedPlayersViewModelTest {
             return OpponentPlayerPage(matching.drop(offset).take(limit), total = matching.size)
         }
 
+        // The chip choices cover every player of the club, not only the pages loaded so far.
+        override suspend fun filterOptions(clubId: String): OpponentPlayerFilterOptions = OpponentPlayerFilterOptions(
+            opponents = all.map { OpponentChoice(it.player.opponentId, it.opponentName) }.distinct().sortedBy { it.name },
+            positions = all.mapNotNull { it.player.position }.distinct().sortedBy { it.ordinal },
+            birthYears = all.mapNotNull { it.player.birthYear }.distinct().sortedDescending()
+        )
+
         override suspend fun suggestions(opponentId: String, matchId: String?, query: String?): List<OpponentPlayerSummary> = error("unused")
         override suspend fun linkToMatch(matchId: String, request: LinkOpponentPlayerRequest): OpponentPlayerSummary = error("unused")
         override suspend fun unlinkFromMatch(matchId: String, playerId: String): Unit = error("unused")
         override suspend fun details(playerId: String): OpponentPlayerDetails = error("unused")
         override suspend fun update(playerId: String, input: OpponentPlayerInput): OpponentPlayer = error("unused")
         override suspend fun delete(playerId: String): Unit = error("unused")
-    }
-
-    /** The club's opponents, for the Adversário chip. */
-    private class FakeOpponents(private val opponents: List<Opponent>) : OpponentRepository {
-        override suspend fun getOpponentList(clubId: String, ageGroupId: String?, query: String, offset: Int, limit: Int?): OpponentList =
-            OpponentList(clubName = "Club", opponents = opponents)
-        override suspend fun getOpponents(clubId: String, ageGroupId: String?): List<Opponent> = opponents
-        override suspend fun getOpponentDetails(opponentId: String): OpponentDetails = error("unused")
-        override suspend fun createOpponent(clubId: String, request: CreateOpponentRequest): Opponent = error("unused")
-        override suspend fun updateOpponent(opponentId: String, request: UpdateOpponentRequest): Unit = error("unused")
-        override suspend fun deleteOpponent(opponentId: String): Unit = error("unused")
-        override suspend fun uploadOpponentLogo(opponentId: String, ageGroupId: String?, bytes: ByteArray): String = error("unused")
-        override suspend fun deleteOpponentLogo(opponentId: String, ageGroupId: String?): Unit = error("unused")
     }
 
     private val fontelas = Opponent("o1", "c1", "AD Fontelas", "AD Fontelas")
@@ -98,10 +88,24 @@ class ReferencedPlayersViewModelTest {
 
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(players: FakePlayers) = ReferencedPlayersViewModel(
-        players,
-        GetOpponentListUseCase(FakeOpponents(listOf(fontelas, bucelenses)))
-    )
+    private fun viewModel(players: FakePlayers) = ReferencedPlayersViewModel(players)
+
+    @Test
+    fun `the choices come from the whole club, not only the page loaded`() {
+        // The first page is all Bucelenses; the only Fontelas player and the 2014 year are further down.
+        val players = FakePlayers(
+            (1..Paging.PAGE_SIZE).map { player("p$it", bucelenses, position = OpponentPlayerPosition.DEFENDER, birthYear = 2016) } +
+                player("p-late", fontelas, position = OpponentPlayerPosition.STRIKER, birthYear = 2014)
+        )
+        val vm = viewModel(players)
+
+        vm.load("c1")
+
+        val options = vm.options.value
+        assertEquals(listOf("AD Fontelas", "Bucelenses"), options.opponents.map { it.name })
+        assertEquals(listOf(OpponentPlayerPosition.DEFENDER, OpponentPlayerPosition.STRIKER), options.positions)
+        assertEquals(listOf(2016, 2014), options.birthYears)
+    }
 
     @Test
     fun `the first page is listed with the total and whether more follow`() {
@@ -164,7 +168,7 @@ class ReferencedPlayersViewModelTest {
         val vm = viewModel(players)
         vm.load("c1")
 
-        vm.setOpponent(fontelas)
+        vm.setOpponent(OpponentChoice(fontelas.id, fontelas.name))
         vm.setBirthYear(2016)
 
         val idle = assertIs<ReferencedPlayersUiState.Idle>(vm.state.value)

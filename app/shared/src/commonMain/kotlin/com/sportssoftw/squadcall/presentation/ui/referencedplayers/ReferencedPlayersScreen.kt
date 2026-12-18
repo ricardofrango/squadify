@@ -60,7 +60,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sportssoftw.squadcall.model.Opponent
+import com.sportssoftw.squadcall.model.OpponentChoice
+import com.sportssoftw.squadcall.model.OpponentPlayerFilterOptions
 import com.sportssoftw.squadcall.model.OpponentPlayerPosition
 import com.sportssoftw.squadcall.model.OpponentPlayerSummary
 import com.sportssoftw.squadcall.presentation.ui.components.DialogPrimaryButton
@@ -165,15 +166,13 @@ private fun ReferencedPlayersBody(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
-    val opponents by viewModel.opponents.collectAsStateWithLifecycle()
-    // The year picker offers only the years the list has (newest first).
-    val years = remember(state) { birthYearOptions((state as? ReferencedPlayersUiState.Idle)?.players.orEmpty()) }
+    val options by viewModel.options.collectAsStateWithLifecycle()
     var dialog by rememberSaveable { mutableStateOf<FilterDialog?>(null) }
 
     // Rows stay readable on a landscape phone or a tablet instead of stretching edge to edge.
     Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
         SearchField(filters.query, viewModel::onQueryChange)
-        FilterChips(filters, showBirthYear = showsBirthYearFilter(years, filters.birthYear), onOpen = { dialog = it })
+        FilterChips(filters, options, onOpen = { dialog = it })
         when (val s = state) {
             ReferencedPlayersUiState.Loading -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = PitchGreen)
@@ -196,18 +195,19 @@ private fun ReferencedPlayersBody(
 
     when (dialog) {
         FilterDialog.OPPONENT -> OpponentDialog(
-            opponents = opponents,
+            opponents = options.opponents,
             selected = filters.opponent,
             onPick = { viewModel.setOpponent(it); dialog = null },
             onDismiss = { dialog = null }
         )
         FilterDialog.POSITION -> PositionDialog(
+            positions = options.positions,
             selected = filters.position,
             onPick = { viewModel.setPosition(it); dialog = null },
             onDismiss = { dialog = null }
         )
         FilterDialog.BIRTH_YEAR -> BirthYearDialog(
-            years = years,
+            years = options.birthYears,
             selected = filters.birthYear,
             onPick = { viewModel.setBirthYear(it); dialog = null },
             onDismiss = { dialog = null }
@@ -249,22 +249,27 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 
 /** Design: compact pills with a chevron, in a row that scrolls sideways when they don't fit. */
 @Composable
-private fun FilterChips(filters: ReferencedFilters, showBirthYear: Boolean, onOpen: (FilterDialog) -> Unit) {
+private fun FilterChips(filters: ReferencedFilters, options: OpponentPlayerFilterOptions, onOpen: (FilterDialog) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        FilterPill(
-            label = filters.opponent?.name ?: stringResource(Res.string.filter_opponent),
-            selected = filters.opponent != null,
-            onClick = { onOpen(FilterDialog.OPPONENT) }
-        )
-        FilterPill(
-            label = filters.position?.let { positionLabel(it) } ?: stringResource(Res.string.filter_position),
-            selected = filters.position != null,
-            onClick = { onOpen(FilterDialog.POSITION) }
-        )
-        if (showBirthYear) {
+        // A filter shows when there is something to pick, or a choice is already set (so it can be cleared).
+        if (options.opponents.isNotEmpty() || filters.opponent != null) {
+            FilterPill(
+                label = filters.opponent?.name ?: stringResource(Res.string.filter_opponent),
+                selected = filters.opponent != null,
+                onClick = { onOpen(FilterDialog.OPPONENT) }
+            )
+        }
+        if (options.positions.isNotEmpty() || filters.position != null) {
+            FilterPill(
+                label = filters.position?.let { positionLabel(it) } ?: stringResource(Res.string.filter_position),
+                selected = filters.position != null,
+                onClick = { onOpen(FilterDialog.POSITION) }
+            )
+        }
+        if (showsBirthYearFilter(options.birthYears, filters.birthYear)) {
             FilterPill(
                 label = filters.birthYear?.toString() ?: stringResource(Res.string.filter_birth_year),
                 selected = filters.birthYear != null,
@@ -401,10 +406,6 @@ internal data class ReferencedPlayerGroup(
 /** The year filter shows when there are years to pick, or a year is already picked (so it can be cleared). */
 internal fun showsBirthYearFilter(years: List<Int>, selected: Int?): Boolean = years.isNotEmpty() || selected != null
 
-/** The birth years the players have, newest first, each once. */
-internal fun birthYearOptions(players: List<OpponentPlayerSummary>): List<Int> =
-    players.mapNotNull { it.player.birthYear }.distinct().sortedDescending()
-
 internal fun groupReferencedPlayers(players: List<OpponentPlayerSummary>): List<ReferencedPlayerGroup> {
     // The server pages by shirt number; the newest sighting is ordered here, within the loaded players.
     val newestFirst = players.sortedWith(compareByDescending { it.lastSeen?.dateTime })
@@ -467,9 +468,9 @@ private fun CenteredMessage(title: String, body: String) {
 
 @Composable
 private fun OpponentDialog(
-    opponents: List<Opponent>,
-    selected: Opponent?,
-    onPick: (Opponent?) -> Unit,
+    opponents: List<OpponentChoice>,
+    selected: OpponentChoice?,
+    onPick: (OpponentChoice?) -> Unit,
     onDismiss: () -> Unit
 ) {
     SquadcallDialog(title = stringResource(Res.string.filter_opponent_title), onDismiss = onDismiss, content = {
@@ -486,6 +487,7 @@ private fun OpponentDialog(
 
 @Composable
 private fun PositionDialog(
+    positions: List<OpponentPlayerPosition>,
     selected: OpponentPlayerPosition?,
     onPick: (OpponentPlayerPosition?) -> Unit,
     onDismiss: () -> Unit
@@ -493,7 +495,7 @@ private fun PositionDialog(
     SquadcallDialog(title = stringResource(Res.string.filter_position_title), onDismiss = onDismiss, content = {
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             ChoiceRow(stringResource(Res.string.filter_any), selected == null) { onPick(null) }
-            OpponentPlayerPosition.entries.forEach { position ->
+            positions.forEach { position ->
                 ChoiceRow(positionLabel(position), selected == position) { onPick(position) }
             }
         }

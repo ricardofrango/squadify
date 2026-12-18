@@ -362,6 +362,7 @@ val coachModule = module {
     factory { UnlinkOpponentPlayerUseCase(get(), get(), get(), get()) }
     factory { GetOpponentPlayerSuggestionsUseCase(get(), get(), get(), get(), get(), get()) }
     factory { GetOpponentPlayersUseCase(get(), get(), get(), get()) }
+    factory { GetOpponentPlayerFilterOptionsUseCase(get(), get(), get()) }
     factory { GetOpponentPlayerDetailsUseCase(get(), get(), get(), get(), get()) }
     factory { UpdateOpponentPlayerUseCase(get(), get(), get(), get()) }
     factory { DeleteOpponentPlayerUseCase(get(), get(), get(), get()) }

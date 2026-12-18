@@ -4,6 +4,7 @@ import com.sportssoftw.squadcall.domain.config.AppConfig
 import com.sportssoftw.squadcall.domain.repository.OpponentPlayerRepository
 import com.sportssoftw.squadcall.model.LinkOpponentPlayerRequest
 import com.sportssoftw.squadcall.model.OpponentPlayer
+import com.sportssoftw.squadcall.model.OpponentPlayerFilterOptions
 import com.sportssoftw.squadcall.model.OpponentPlayerDetails
 import com.sportssoftw.squadcall.model.OpponentPlayerInput
 import com.sportssoftw.squadcall.model.OpponentPlayerPage
@@ -23,6 +24,11 @@ class OpponentPlayerRepositoryImpl(
     private val httpClient: HttpClient,
     private val appConfig: AppConfig
 ) : OpponentPlayerRepository {
+
+    override suspend fun filterOptions(clubId: String): OpponentPlayerFilterOptions =
+        httpClient.get("${appConfig.baseUrl}/opponent-players/filters") {
+            parameter("clubId", clubId)
+        }.handleResponse()
 
     override suspend fun page(
         clubId: String,

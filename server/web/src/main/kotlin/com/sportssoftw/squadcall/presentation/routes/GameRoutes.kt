@@ -56,6 +56,7 @@ fun Route.gameRoutes(tokens: JwtTokens) {
     val unlinkOpponentPlayer by inject<UnlinkOpponentPlayerUseCase>()
     val getOpponentPlayerSuggestions by inject<GetOpponentPlayerSuggestionsUseCase>()
     val getOpponentPlayers by inject<GetOpponentPlayersUseCase>()
+    val getOpponentPlayerFilterOptions by inject<GetOpponentPlayerFilterOptionsUseCase>()
     val getOpponentPlayerDetails by inject<GetOpponentPlayerDetailsUseCase>()
     val updateOpponentPlayer by inject<UpdateOpponentPlayerUseCase>()
     val deleteOpponentPlayer by inject<DeleteOpponentPlayerUseCase>()
@@ -72,6 +73,17 @@ fun Route.gameRoutes(tokens: JwtTokens) {
             }
         }
         route("/opponent-players") {
+            // The referenced players list's filter choices: the opponents, positions and birth years it has.
+            route("/filters") {
+                get {
+                    val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
+                    val clubId = call.request.queryParameters["clubId"] ?: return@get call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorResponse("clubId is required", "VAL_001")
+                    )
+                    call.respond(getOpponentPlayerFilterOptions(currentUserId, clubId))
+                }
+            }
             get {
                 val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
                 val params = call.request.queryParameters

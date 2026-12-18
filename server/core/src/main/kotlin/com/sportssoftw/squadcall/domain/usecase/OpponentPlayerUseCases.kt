@@ -14,6 +14,7 @@ import com.sportssoftw.squadcall.model.LinkOpponentPlayerRequest
 import com.sportssoftw.squadcall.model.MatchStatus
 import com.sportssoftw.squadcall.model.OpponentPlayer
 import com.sportssoftw.squadcall.model.OpponentPlayerDetails
+import com.sportssoftw.squadcall.model.OpponentPlayerFilterOptions
 import com.sportssoftw.squadcall.model.OpponentPlayerInput
 import com.sportssoftw.squadcall.model.OpponentPlayerPage
 import com.sportssoftw.squadcall.model.OpponentPlayerPosition
@@ -157,6 +158,18 @@ class GetOpponentPlayerSuggestionsUseCase(
             }
             reader.summaries(players)
         }
+}
+
+/** The referenced players list's filter choices: only the opponents, positions and birth years its players have. */
+class GetOpponentPlayerFilterOptionsUseCase(
+    private val opponentPlayerRepository: OpponentPlayerRepository,
+    private val accessPolicy: AccessPolicy,
+    private val transactionManager: TransactionManager
+) {
+    suspend operator fun invoke(userId: String, clubId: String): OpponentPlayerFilterOptions = transactionManager.runInTransaction {
+        accessPolicy.requireSeeRatings(userId, GameScope(clubId), READ_MESSAGE)
+        opponentPlayerRepository.filterOptionsForClub(clubId)
+    }
 }
 
 /** The Players tab: one page of the club's players across its opponents, filtered, with the total. */
