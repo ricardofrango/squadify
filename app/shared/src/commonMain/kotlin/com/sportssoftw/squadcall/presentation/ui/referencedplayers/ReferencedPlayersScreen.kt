@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,6 +79,7 @@ import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
+import com.sportssoftw.squadcall.presentation.ui.theme.LocalClubPalette
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -170,7 +173,7 @@ private fun ReferencedPlayersBody(
     // Rows stay readable on a landscape phone or a tablet instead of stretching edge to edge.
     Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
         SearchField(filters.query, viewModel::onQueryChange)
-        FilterChips(filters, onOpen = { dialog = it })
+        FilterChips(filters, showBirthYear = showsBirthYearFilter(years, filters.birthYear), onOpen = { dialog = it })
         when (val s = state) {
             ReferencedPlayersUiState.Loading -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = PitchGreen)
@@ -246,7 +249,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 
 /** Design: compact pills with a chevron, in a row that scrolls sideways when they don't fit. */
 @Composable
-private fun FilterChips(filters: ReferencedFilters, onOpen: (FilterDialog) -> Unit) {
+private fun FilterChips(filters: ReferencedFilters, showBirthYear: Boolean, onOpen: (FilterDialog) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -261,11 +264,13 @@ private fun FilterChips(filters: ReferencedFilters, onOpen: (FilterDialog) -> Un
             selected = filters.position != null,
             onClick = { onOpen(FilterDialog.POSITION) }
         )
-        FilterPill(
-            label = filters.birthYear?.toString() ?: stringResource(Res.string.filter_birth_year),
-            selected = filters.birthYear != null,
-            onClick = { onOpen(FilterDialog.BIRTH_YEAR) }
-        )
+        if (showBirthYear) {
+            FilterPill(
+                label = filters.birthYear?.toString() ?: stringResource(Res.string.filter_birth_year),
+                selected = filters.birthYear != null,
+                onClick = { onOpen(FilterDialog.BIRTH_YEAR) }
+            )
+        }
     }
 }
 
@@ -319,7 +324,7 @@ private fun PlayersList(
             val groups = remember(state.players) { groupReferencedPlayers(state.players) }
             Column(Modifier.fillMaxSize()) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -330,17 +335,19 @@ private fun PlayersList(
                         modifier = Modifier.weight(1f)
                     )
                     if (filters.active) {
-                        TextButton(onClick = onClearFilters) { Text(stringResource(Res.string.filter_clear)) }
+                        TextButton(onClick = onClearFilters) {
+                            Text(stringResource(Res.string.filter_clear), color = LocalClubPalette.current.accent, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
                 // Design: the list sits in one white card with rounded corners.
                 Box(
-                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = bottomPadding)
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color.White, RoundedCornerShape(16.dp))
                         .border(1.dp, CarbonGray.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
                 ) {
-                    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = bottomPadding)) {
+                    LazyColumn(Modifier.fillMaxWidth().wrapContentHeight(), state = listState) {
                         groups.forEach { group ->
                             // The club's header only when the list isn't already filtered to one club.
                             if (filters.opponent == null) {
@@ -390,6 +397,9 @@ internal data class ReferencedPlayerGroup(
     val opponentName: String,
     val players: List<OpponentPlayerSummary>
 )
+
+/** The year filter shows when there are years to pick, or a year is already picked (so it can be cleared). */
+internal fun showsBirthYearFilter(years: List<Int>, selected: Int?): Boolean = years.isNotEmpty() || selected != null
 
 /** The birth years the players have, newest first, each once. */
 internal fun birthYearOptions(players: List<OpponentPlayerSummary>): List<Int> =
@@ -513,11 +523,22 @@ private fun BirthYearDialog(
 
 @Composable
 private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val accent = LocalClubPalette.current.accent
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = null)
+        // Not interactive (the row takes the tap), so the colours are set for the disabled state too.
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = accent,
+                unselectedColor = CarbonGray.copy(alpha = 0.6f),
+                disabledSelectedColor = accent,
+                disabledUnselectedColor = CarbonGray.copy(alpha = 0.6f)
+            )
+        )
         Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = DeepCarbon)
     }
