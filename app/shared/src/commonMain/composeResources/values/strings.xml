@@ -1857,6 +1857,7 @@
     <string name="opp_tab_games">Matches</string>
     <string name="opp_tab_info">Info</string>
     <string name="opp_players_title">Referenced players</string>
+    <string name="opp_info_empty">No stadium, contact or notes saved for this opponent yet.</string>
     <string name="opp_players_empty">No players saved for this opponent yet. Add them from a match report.</string>
     <string name="opp_players_error">Couldn't load the players.</string>
     <string name="opp_players_seen_line">%1$s · last %2$s</string>

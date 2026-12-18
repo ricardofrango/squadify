@@ -97,6 +97,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.opp_tab_games
+import squadcall.app.shared.generated.resources.opp_info_empty
 import squadcall.app.shared.generated.resources.opp_tab_info
 import squadcall.app.shared.generated.resources.tab_players
 import squadcall.app.shared.generated.resources.btn_directions
@@ -264,9 +265,22 @@ private fun OpponentDetailsContent(
                             }
                             OpponentTab.PLAYERS -> ReferencedPlayersCard(playersState, onOpenPlayer, onRetryPlayers)
                             OpponentTab.INFO -> {
-                                StadiumCard(d.opponent)
-                                ContactCard(d.opponent)
-                                NotesCard(d.opponent)
+                                val o = d.opponent
+                                val hasInfo = o.stadiumName != null || o.stadiumAddress != null ||
+                                    o.contactEmail != null || o.contactPhone != null || o.notes != null
+                                if (hasInfo) {
+                                    StadiumCard(o)
+                                    ContactCard(o)
+                                    NotesCard(o)
+                                } else {
+                                    StatsCard {
+                                        Text(
+                                            stringResource(Res.string.opp_info_empty),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = StatsSecondaryText
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

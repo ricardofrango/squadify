@@ -1854,6 +1854,7 @@
     <string name="opp_tab_games">Jogos</string>
     <string name="opp_tab_info">Informação</string>
     <string name="opp_players_title">Jogadores referenciados</string>
+    <string name="opp_info_empty">Ainda sem estádio, contacto ou notas guardados para este adversário.</string>
     <string name="opp_players_empty">Ainda sem jogadores guardados deste adversário. Juntam-se a partir do relatório de um jogo.</string>
     <string name="opp_players_error">Não foi possível carregar os jogadores.</string>
     <string name="opp_players_seen_line">%1$s · último %2$s</string>
