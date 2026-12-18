@@ -30,6 +30,7 @@ import com.sportssoftw.squadcall.model.Opponent
 import com.sportssoftw.squadcall.model.OpponentDetails
 import com.sportssoftw.squadcall.model.OpponentList
 import com.sportssoftw.squadcall.model.OpponentPlayer
+import com.sportssoftw.squadcall.model.OpponentPlayerDetails
 import com.sportssoftw.squadcall.model.OpponentPlayerInput
 import com.sportssoftw.squadcall.model.OpponentPlayerPosition
 import com.sportssoftw.squadcall.model.OpponentPlayerSummary
@@ -89,7 +90,9 @@ class MatchReportPlayersViewModelTest {
             if (unlinkFails) throw IllegalStateException("offline")
             unlinked += playerId
         }
+        override suspend fun details(playerId: String): OpponentPlayerDetails = error("unused")
         override suspend fun update(playerId: String, input: OpponentPlayerInput): OpponentPlayer = error("unused")
+        override suspend fun delete(playerId: String): Unit = error("unused")
     }
 
     private val players = FakePlayers()

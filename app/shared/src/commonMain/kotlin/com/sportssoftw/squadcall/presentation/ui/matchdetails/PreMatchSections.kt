@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.model.MatchDetails
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
+import com.sportssoftw.squadcall.presentation.ui.matchreport.ObservedBadgeStyle
 import com.sportssoftw.squadcall.presentation.ui.matchreport.ObservedPlayerRow
 import com.sportssoftw.squadcall.presentation.ui.matchreport.SecondaryText
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
@@ -41,25 +42,35 @@ internal fun preMatchTabs(wide: Boolean, canSeePlayersToWatch: Boolean): List<Pr
  * five). Each row is the report's row without its menu. Empty: a line saying where players come from.
  */
 @Composable
-internal fun PlayersToWatchSection(details: MatchDetails) {
+internal fun PlayersToWatchSection(details: MatchDetails, onOpenPlayer: (playerId: String) -> Unit) {
     val players = details.playersToWatch
     SectionHeader(
         title = stringResource(Res.string.md_watch_title),
         pill = details.playersToWatchCount.takeIf { it > 0 }?.toString(),
         first = true
     )
-    SectionCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+    // The card has no padding of its own, so each row's ripple spans the whole card width.
+    SectionCard(contentPadding = PaddingValues(0.dp)) {
         if (players.isEmpty()) {
             Text(
                 stringResource(Res.string.md_watch_empty, details.opponent.shortName ?: details.opponent.name),
                 style = MaterialTheme.typography.bodyMedium,
                 color = SecondaryText,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)
             )
         } else {
             players.forEachIndexed { index, summary ->
-                if (index > 0) HorizontalDivider(color = CarbonGray.copy(alpha = 0.1f))
-                ObservedPlayerRow(summary = summary, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
+                if (index > 0) HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = CarbonGray.copy(alpha = 0.1f)
+                )
+                ObservedPlayerRow(
+                    summary = summary,
+                    modifier = Modifier.fillMaxWidth(),
+                    badgeStyle = ObservedBadgeStyle.PRE_MATCH,
+                    onOpen = { onOpenPlayer(summary.player.id) },
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                )
             }
         }
     }

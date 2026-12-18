@@ -314,6 +314,11 @@ sealed class Screen {
     @SerialName("match-report")
     data class MatchReport(val matchId: String, val edit: Boolean = false) : Screen()
 
+    // An opponent's scouted player, read-only: opened from the pre-match list's players to watch.
+    @Serializable
+    @SerialName("scouted-player")
+    data class ScoutedPlayer(val playerId: String) : Screen()
+
     // A match's record after the game: a finished game's goals and cards corrected, or the result of
     // one not followed live entered (TECHNICAL_DECISIONS §70).
     @Serializable

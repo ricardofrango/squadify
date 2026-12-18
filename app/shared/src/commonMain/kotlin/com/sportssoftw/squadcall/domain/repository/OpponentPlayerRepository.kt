@@ -2,6 +2,7 @@ package com.sportssoftw.squadcall.domain.repository
 
 import com.sportssoftw.squadcall.model.LinkOpponentPlayerRequest
 import com.sportssoftw.squadcall.model.OpponentPlayer
+import com.sportssoftw.squadcall.model.OpponentPlayerDetails
 import com.sportssoftw.squadcall.model.OpponentPlayerInput
 import com.sportssoftw.squadcall.model.OpponentPlayerSummary
 
@@ -16,6 +17,12 @@ interface OpponentPlayerRepository {
     /** Takes the player off this game only; the player stays on the opponent's list. */
     suspend fun unlinkFromMatch(matchId: String, playerId: String)
 
+    /** One player's details: the summary, the games it was seen in, and what the caller may do. */
+    suspend fun details(playerId: String): OpponentPlayerDetails
+
     /** Edits the player everywhere it appears. */
     suspend fun update(playerId: String, input: OpponentPlayerInput): OpponentPlayer
+
+    /** Deletes the player for good, from every game and the opponent's list. The server checks the delete right. */
+    suspend fun delete(playerId: String)
 }

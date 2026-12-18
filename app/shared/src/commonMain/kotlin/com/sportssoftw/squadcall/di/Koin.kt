@@ -24,6 +24,7 @@ import com.sportssoftw.squadcall.domain.service.PushTokenProvider
 import com.sportssoftw.squadcall.domain.service.SessionEventBus
 import com.sportssoftw.squadcall.domain.usecase.*
 import com.sportssoftw.squadcall.presentation.ui.account.AccountViewModel
+import com.sportssoftw.squadcall.presentation.ui.opponentplayer.OpponentPlayerDetailsViewModel
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentDetailsViewModel
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentFormViewModel
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentsViewModel
@@ -300,6 +301,7 @@ val presentationModule = module {
     viewModelOf(::OpponentsViewModel)
     viewModelOf(::OpponentFormViewModel)
     viewModelOf(::OpponentDetailsViewModel)
+    viewModelOf(::OpponentPlayerDetailsViewModel)
     viewModelOf(::TrainingPlansViewModel)
     viewModelOf(::PlanEditViewModel)
     viewModelOf(::CreateSessionsViewModel)

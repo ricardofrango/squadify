@@ -22,6 +22,7 @@ import com.sportssoftw.squadcall.presentation.ui.livematch.LiveMatchScreen
 import com.sportssoftw.squadcall.presentation.ui.matchdetails.MatchDetailsScreen
 import com.sportssoftw.squadcall.presentation.ui.matchrecord.MatchRecordScreen
 import com.sportssoftw.squadcall.presentation.ui.matchreport.MatchReportScreen
+import com.sportssoftw.squadcall.presentation.ui.opponentplayer.OpponentPlayerDetailsScreen
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentDetailsScreen
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentEditScreen
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentFormScreen
@@ -626,6 +627,7 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
             onOpenReport = { matchId, edit -> navigator.navigate(Screen.MatchReport(matchId, edit)) },
             onOpenRecord = { matchId -> navigator.navigate(Screen.MatchRecord(matchId)) },
             onOpenPlayer = { playerId, seasonId -> navigator.navigate(Screen.PlayerDetails(playerId, seasonId = seasonId)) },
+            onOpenScoutedPlayer = { playerId -> navigator.navigate(Screen.ScoutedPlayer(playerId)) },
             onRedirectToLiveMatch = { matchId ->
                 // Replace this entry rather than push on top of it -- otherwise back from
                 // LiveMatch lands back on this screen, which immediately redirects again.
@@ -686,6 +688,16 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
             startEditing = screen.edit,
             onNavigateBack = { navigator.popBackStack() },
             onReportSaved = { navigator.setIfAlive(openerEntry, KEY_CLUB_STRUCTURE_CHANGED, true) }
+        )
+    }
+
+    screen<Screen.ScoutedPlayer> { backStackEntry ->
+        val screen: Screen.ScoutedPlayer = backStackEntry.toRoute()
+        OpponentPlayerDetailsScreen(
+            playerId = screen.playerId,
+            onNavigateBack = { navigator.popBackStack() },
+            onOpenOpponent = { opponentId -> navigator.navigate(Screen.OpponentDetails(opponentId)) },
+            onOpenMatch = { matchId -> navigator.navigate(Screen.MatchDetails(matchId)) }
         )
     }
 

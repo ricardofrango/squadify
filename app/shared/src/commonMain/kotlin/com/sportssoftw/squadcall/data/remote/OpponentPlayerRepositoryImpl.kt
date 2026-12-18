@@ -4,6 +4,7 @@ import com.sportssoftw.squadcall.domain.config.AppConfig
 import com.sportssoftw.squadcall.domain.repository.OpponentPlayerRepository
 import com.sportssoftw.squadcall.model.LinkOpponentPlayerRequest
 import com.sportssoftw.squadcall.model.OpponentPlayer
+import com.sportssoftw.squadcall.model.OpponentPlayerDetails
 import com.sportssoftw.squadcall.model.OpponentPlayerInput
 import com.sportssoftw.squadcall.model.OpponentPlayerSummary
 import io.ktor.client.HttpClient
@@ -36,8 +37,15 @@ class OpponentPlayerRepositoryImpl(
         httpClient.delete("${appConfig.baseUrl}/matches/$matchId/opponent-players/$playerId").handleResponse<Unit>()
     }
 
+    override suspend fun details(playerId: String): OpponentPlayerDetails =
+        httpClient.get("${appConfig.baseUrl}/opponent-players/$playerId").handleResponse()
+
     override suspend fun update(playerId: String, input: OpponentPlayerInput): OpponentPlayer =
         httpClient.patch("${appConfig.baseUrl}/opponent-players/$playerId") {
             contentType(ContentType.Application.Json); setBody(input)
         }.handleResponse()
+
+    override suspend fun delete(playerId: String) {
+        httpClient.delete("${appConfig.baseUrl}/opponent-players/$playerId").handleResponse<Unit>()
+    }
 }
