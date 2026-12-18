@@ -1,0 +1,93 @@
+package com.sportssoftw.squadcall.presentation.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
+import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
+import com.sportssoftw.squadcall.presentation.ui.theme.SectionBorderColor
+
+/** One tab of an [UnderlineTabRow]: its label and, when there is something to count, a small pill. */
+data class UnderlineTab(val label: String, val count: String? = null)
+
+/**
+ * Tabs inside a white section: equal widths, the selected one in bold with a green underline and its
+ * count pill tinted. For a screen's own sections (the match's Details, Call-up, Opponent), where the
+ * shared bottom bar and rail don't fit.
+ */
+@Composable
+fun UnderlineTabRow(tabs: List<UnderlineTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, SectionBorderColor)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            tabs.forEachIndexed { index, tab ->
+                val isSelected = index == selected
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clickable(role = Role.Tab) { onSelect(index) }
+                        .semantics { this.selected = isSelected },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            tab.label,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium),
+                            color = if (isSelected) DeepCarbon else DeepCarbon.copy(alpha = 0.62f),
+                            maxLines = 1
+                        )
+                        tab.count?.let {
+                            Spacer(Modifier.width(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isSelected) Color(0xFFE8F5E9) else DeepCarbon.copy(alpha = 0.10f)
+                            ) {
+                                Text(
+                                    it,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isSelected) Color(0xFF1B5E20) else DeepCarbon.copy(alpha = 0.62f)
+                                )
+                            }
+                        }
+                    }
+                    if (isSelected) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(PitchGreen)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

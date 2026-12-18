@@ -1666,6 +1666,8 @@
     <string name="md_call_up_count">Call-up · %1$d</string>
     <string name="md_no_call_up_yet">No call-up yet</string>
     <string name="md_call_up_not_made">The call-up hasn't been made yet</string>
+    <string name="md_watch_title">Players to watch</string>
+    <string name="md_watch_empty">No players saved for %1$s yet. They are added after a game, from the match report's Opponent tab.</string>
     <string name="btn_call_up">Call up</string>
     <string name="btn_set_starting_team">Set starting team</string>
     <string name="btn_view_starting_team">View starting team</string>

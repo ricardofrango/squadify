@@ -1663,6 +1663,8 @@
     <string name="md_call_up_count">Convocatória · %1$d</string>
     <string name="md_no_call_up_yet">Ainda não há convocatória</string>
     <string name="md_call_up_not_made">A convocatória ainda não foi feita</string>
+    <string name="md_watch_title">Jogadores a ter em atenção</string>
+    <string name="md_watch_empty">Ainda sem jogadores do %1$s. Juntam-se depois de um jogo, no separador Adversário do relatório.</string>
     <string name="btn_call_up">Convocar</string>
     <string name="btn_set_starting_team">Definir equipa inicial</string>
     <string name="btn_view_starting_team">Ver equipa inicial</string>
