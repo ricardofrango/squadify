@@ -22,9 +22,11 @@ data class ReferencedFilters(
     val query: String = "",
     val opponent: OpponentChoice? = null,
     val position: OpponentPlayerPosition? = null,
-    val birthYear: Int? = null
+    val birthYear: Int? = null,
+    /** "Rating above N": only players rated higher than this. */
+    val ratingAbove: Int? = null
 ) {
-    val active: Boolean get() = opponent != null || position != null || birthYear != null
+    val active: Boolean get() = opponent != null || position != null || birthYear != null || ratingAbove != null
 }
 
 sealed class ReferencedPlayersUiState {
@@ -106,6 +108,11 @@ class ReferencedPlayersViewModel(
         reload()
     }
 
+    fun setRatingAbove(rating: Int?) {
+        _filters.update { it.copy(ratingAbove = rating) }
+        reload()
+    }
+
     fun clearFilters() {
         _filters.update { ReferencedFilters(query = it.query) }
         reload()
@@ -160,6 +167,7 @@ class ReferencedPlayersViewModel(
         opponentId = filters.opponent?.id,
         position = filters.position,
         birthYear = filters.birthYear,
+        ratingAbove = filters.ratingAbove,
         query = filters.query.trim(),
         offset = offset,
         limit = limit

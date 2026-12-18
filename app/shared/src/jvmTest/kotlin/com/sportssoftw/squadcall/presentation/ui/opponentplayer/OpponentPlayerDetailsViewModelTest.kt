@@ -48,7 +48,7 @@ class OpponentPlayerDetailsViewModelTest {
 
         override suspend fun page(
             clubId: String, opponentId: String?, position: com.sportssoftw.squadcall.model.OpponentPlayerPosition?,
-            birthYear: Int?, query: String?, offset: Int, limit: Int
+            birthYear: Int?, ratingAbove: Int?, query: String?, offset: Int, limit: Int
         ): com.sportssoftw.squadcall.model.OpponentPlayerPage = error("unused")
         override suspend fun delete(playerId: String) {
             if (deleteFails) throw IllegalStateException("offline")

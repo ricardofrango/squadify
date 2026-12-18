@@ -74,8 +74,11 @@ import squadcall.app.shared.generated.resources.player_action_saving
 import squadcall.app.shared.generated.resources.player_error_no_fields
 import squadcall.app.shared.generated.resources.player_error_number
 import squadcall.app.shared.generated.resources.player_error_save
+import squadcall.app.shared.generated.resources.player_error_rating
 import squadcall.app.shared.generated.resources.player_error_year
 import squadcall.app.shared.generated.resources.player_field_birth_year
+import squadcall.app.shared.generated.resources.player_field_rating
+import squadcall.app.shared.generated.resources.player_field_rating_hint
 import squadcall.app.shared.generated.resources.player_field_name
 import squadcall.app.shared.generated.resources.player_field_notes
 import squadcall.app.shared.generated.resources.player_field_number
@@ -102,7 +105,9 @@ internal data class PlayerSheetActions(
     val onEditSaved: (OpponentPlayerSummary) -> Unit,
     val onSave: () -> Unit,
     val onNewPlayer: () -> Unit,
-    val onBackToPicker: () -> Unit
+    val onBackToPicker: () -> Unit,
+    /** The "−" on a player already in this game: takes him out of the report. */
+    val onUnlinkSaved: (String) -> Unit = {}
 )
 
 /**
@@ -157,7 +162,8 @@ internal fun PlayerSheet(
 
             if (showForm) PlayerFormFields(sheet, actions) else SavedPlayers(sheet, opponentName, playersInGame, actions)
 
-            sheet.error?.let {
+            // The rating error is shown under its own field (see PlayerFormFields).
+            sheet.error?.takeIf { it != SheetError.INVALID_RATING }?.let {
                 Text(
                     stringResource(it.messageRes()),
                     style = MaterialTheme.typography.bodyMedium,
@@ -227,9 +233,14 @@ private fun SavedPlayers(
             val linked = summary.player.id in inGame
             ObservedPlayerRow(
                 summary = summary,
-                modifier = Modifier.alpha(if (linked) 0.5f else 1f).clickable(enabled = !sheet.saving) { actions.onEditSaved(summary) },
+                modifier = Modifier.clickable(enabled = !sheet.saving) { actions.onEditSaved(summary) },
                 trailing = when {
-                    linked -> { { Text(stringResource(Res.string.player_sheet_in_game), style = MaterialTheme.typography.labelMedium, color = SecondaryText) } }
+                    // In this game: "−" takes him out, the same circle as the "+" that adds him.
+                    linked -> { {
+                        Box(
+                            modifier = Modifier.clickable(enabled = !sheet.saving) { actions.onUnlinkSaved(summary.player.id) }
+                        ) { MinusCircle() }
+                    } }
                     sheet.linkingId == summary.player.id -> { { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp, color = Color(0xFF2E7D32)) } }
                     else -> { {
                         Box(
@@ -300,7 +311,37 @@ private fun PlayerFormFields(sheet: OpponentPlayerSheet, actions: PlayerSheetAct
         keyboardType = KeyboardType.Text,
         isError = sheet.error == SheetError.NO_FIELDS
     )
-    PositionPicker(form.position, enabled, error = sheet.error == SheetError.NO_FIELDS) { picked -> actions.onFormChanged { it.copy(position = picked) } }
+    // Posição and Avaliação share a row, so the sheet does not grow by a whole field.
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PositionPicker(
+            form.position,
+            enabled,
+            error = sheet.error == SheetError.NO_FIELDS,
+            modifier = Modifier.weight(1f)
+        ) { picked -> actions.onFormChanged { it.copy(position = picked) } }
+        Column(Modifier.width(148.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Same header as Posição, so the two boxes start at the same line. No floating label: it wraps in 148 dp.
+            Text(stringResource(Res.string.player_field_rating), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = SecondaryText)
+            FormTextField(
+                value = form.rating,
+                onValueChange = { v -> actions.onFormChanged { it.copy(rating = v) } },
+                label = null,
+                placeholder = stringResource(Res.string.player_field_rating_hint),
+                enabled = enabled,
+                keyboardType = KeyboardType.Decimal,
+                isError = sheet.error == SheetError.NO_FIELDS || sheet.error == SheetError.INVALID_RATING,
+                modifier = Modifier.fillMaxWidth()
+            )
+            // The rating's own error sits under its field, as in the design, not at the foot of the sheet.
+            if (sheet.error == SheetError.INVALID_RATING) {
+                Text(
+                    stringResource(Res.string.player_error_rating),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
     FormTextField(
         value = form.notes,
         onValueChange = { v -> actions.onFormChanged { it.copy(notes = v) } },
@@ -314,17 +355,23 @@ private fun PlayerFormFields(sheet: OpponentPlayerSheet, actions: PlayerSheetAct
     }
 }
 
-/** Position as a picker, as in the design: a 52 dp box showing the choice, "Opcional" when empty. */
+/** Position as a picker: a 56 dp box, the same height as the form's text fields, showing the choice, "Opcional" when empty. */
 @Composable
-private fun PositionPicker(position: OpponentPlayerPosition?, enabled: Boolean, error: Boolean, onPicked: (OpponentPlayerPosition?) -> Unit) {
+private fun PositionPicker(
+    position: OpponentPlayerPosition?,
+    enabled: Boolean,
+    error: Boolean,
+    modifier: Modifier = Modifier,
+    onPicked: (OpponentPlayerPosition?) -> Unit
+) {
     var open by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(Res.string.player_field_position), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = SecondaryText)
         Box {
             Surface(
                 onClick = { open = true },
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
                 shape = RoundedCornerShape(14.dp),
                 color = Color.White,
                 border = BorderStroke(if (error) 1.5.dp else 1.dp, if (error) Color(0xFFC62828) else Color(0xFF1C1C1E).copy(alpha = 0.16f))
@@ -368,10 +415,21 @@ private fun PlusCircle() {
     }
 }
 
+@Composable
+private fun MinusCircle() {
+    Box(
+        modifier = Modifier.size(32.dp).border(1.5.dp, Color(0xFF2E7D32).copy(alpha = 0.5f), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("−", color = Color(0xFF1B5E20), fontWeight = FontWeight.Bold)
+    }
+}
+
 private fun SheetError.messageRes() = when (this) {
     SheetError.NO_FIELDS -> Res.string.player_error_no_fields
     SheetError.INVALID_NUMBER -> Res.string.player_error_number
     SheetError.INVALID_YEAR -> Res.string.player_error_year
+    SheetError.INVALID_RATING -> Res.string.player_error_rating
     SheetError.FAILED -> Res.string.player_error_save
 }
 

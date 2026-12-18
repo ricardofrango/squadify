@@ -73,6 +73,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.SquadcallDialog
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
 import com.sportssoftw.squadcall.presentation.ui.components.shortDateLabel
 import com.sportssoftw.squadcall.presentation.ui.matchreport.NumberBadge
+import com.sportssoftw.squadcall.presentation.ui.matchreport.RatingBadge
 import com.sportssoftw.squadcall.presentation.ui.matchreport.ObservedBadgeStyle
 import com.sportssoftw.squadcall.presentation.ui.matchreport.SecondaryText
 import com.sportssoftw.squadcall.presentation.ui.matchreport.positionLabel
@@ -94,6 +95,8 @@ import squadcall.app.shared.generated.resources.btn_cancel
 import squadcall.app.shared.generated.resources.cd_clear_search
 import squadcall.app.shared.generated.resources.filter_any
 import squadcall.app.shared.generated.resources.filter_birth_year
+import squadcall.app.shared.generated.resources.filter_rating
+import squadcall.app.shared.generated.resources.filter_rating_title
 import squadcall.app.shared.generated.resources.filter_birth_year_hint
 import squadcall.app.shared.generated.resources.filter_birth_year_title
 import squadcall.app.shared.generated.resources.filter_clear
@@ -212,11 +215,17 @@ private fun ReferencedPlayersBody(
             onPick = { viewModel.setBirthYear(it); dialog = null },
             onDismiss = { dialog = null }
         )
+        FilterDialog.RATING -> RatingDialog(
+            choices = options.ratingAbove,
+            selected = filters.ratingAbove,
+            onPick = { viewModel.setRatingAbove(it); dialog = null },
+            onDismiss = { dialog = null }
+        )
         null -> Unit
     }
 }
 
-private enum class FilterDialog { OPPONENT, POSITION, BIRTH_YEAR }
+private enum class FilterDialog { OPPONENT, POSITION, BIRTH_YEAR, RATING }
 
 @Composable
 private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
@@ -274,6 +283,13 @@ private fun FilterChips(filters: ReferencedFilters, options: OpponentPlayerFilte
                 label = filters.birthYear?.toString() ?: stringResource(Res.string.filter_birth_year),
                 selected = filters.birthYear != null,
                 onClick = { onOpen(FilterDialog.BIRTH_YEAR) }
+            )
+        }
+        if (options.ratingAbove.isNotEmpty() || filters.ratingAbove != null) {
+            FilterPill(
+                label = filters.ratingAbove?.let { "> $it" } ?: stringResource(Res.string.filter_rating),
+                selected = filters.ratingAbove != null,
+                onClick = { onOpen(FilterDialog.RATING) }
             )
         }
     }
@@ -449,6 +465,10 @@ private fun PlayerRow(summary: OpponentPlayerSummary, onClick: () -> Unit) {
             }
             Text(seen, style = MaterialTheme.typography.bodySmall, color = SecondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        player.rating?.let {
+            Spacer(Modifier.width(8.dp))
+            RatingBadge(it)
+        }
         Icon(painterResource(Res.drawable.ic_chevron_right), null, tint = Color(0x73121212), modifier = Modifier.size(20.dp))
     }
 }
@@ -516,6 +536,25 @@ private fun BirthYearDialog(
             ChoiceRow(stringResource(Res.string.filter_any), selected == null) { onPick(null) }
             years.forEach { year ->
                 ChoiceRow(year.toString(), selected == year) { onPick(year) }
+            }
+        }
+    }, buttons = {
+        DialogSecondaryButton(stringResource(Res.string.btn_cancel), Modifier.fillMaxWidth(), onClick = onDismiss)
+    })
+}
+
+@Composable
+private fun RatingDialog(
+    choices: List<Int>,
+    selected: Int?,
+    onPick: (Int?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    SquadcallDialog(title = stringResource(Res.string.filter_rating_title), onDismiss = onDismiss, content = {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            ChoiceRow(stringResource(Res.string.filter_any), selected == null) { onPick(null) }
+            choices.forEach { n ->
+                ChoiceRow("> $n", selected == n) { onPick(n) }
             }
         }
     }, buttons = {

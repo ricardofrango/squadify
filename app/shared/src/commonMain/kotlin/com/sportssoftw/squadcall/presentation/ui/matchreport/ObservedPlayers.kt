@@ -58,11 +58,7 @@ import squadcall.app.shared.generated.resources.label_position_striker
 import squadcall.app.shared.generated.resources.label_position_winger
 import squadcall.app.shared.generated.resources.player_observed_add
 import squadcall.app.shared.generated.resources.report_observed_empty
-import squadcall.app.shared.generated.resources.observed_games_pill
 import squadcall.app.shared.generated.resources.observed_last_seen
-import squadcall.app.shared.generated.resources.observed_result_draw
-import squadcall.app.shared.generated.resources.observed_result_loss
-import squadcall.app.shared.generated.resources.observed_result_win
 import squadcall.app.shared.generated.resources.report_observed_title
 import squadcall.app.shared.generated.resources.report_observed_unnamed
 import squadcall.app.shared.generated.resources.report_observed_unnamed_plain
@@ -104,7 +100,7 @@ internal fun ObservedPlayersSection(players: List<OpponentPlayerSummary>, action
 
 /**
  * One scouted player. With [actions] the row opens the edit sheet; [trailing] is for the add sheet's
- * rows, e.g. the "Neste jogo" tag.
+ * rows, e.g. the "+" or "−" button in the add sheet.
  */
 /** How the shirt number is drawn: the report's tinted circle, or the pre-match design's dark circle. */
 internal enum class ObservedBadgeStyle { REPORT, PRE_MATCH }
@@ -130,16 +126,6 @@ internal fun ObservedPlayerRow(
         .joinToString(" · ")
     val lastDate = summary.lastSeen?.let { seen -> seen.dateTime.toLocalDateTime(TimeZone.currentSystemDefault()).date }
     val lastSeen = lastDate?.let { stringResource(Res.string.observed_last_seen, shortDateLabel(it)) }
-    // The last game's result from our side, when both scores are in: "V 3–2".
-    val result = summary.lastSeen?.let { seen ->
-        val ours = seen.ourScore ?: return@let null
-        val theirs = seen.opponentScore ?: return@let null
-        when {
-            ours > theirs -> ObservedResult(stringResource(Res.string.observed_result_win, ours, theirs), win = true)
-            ours == theirs -> ObservedResult(stringResource(Res.string.observed_result_draw, ours, theirs), win = null)
-            else -> ObservedResult(stringResource(Res.string.observed_result_loss, ours, theirs), win = false)
-        }
-    }
 
     var menuOpen by remember { mutableStateOf(false) }
     val rowModifier = when {
@@ -160,9 +146,6 @@ internal fun ObservedPlayerRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (summary.gamesSeen > 1) {
-                    GamesPill(stringResource(Res.string.observed_games_pill, summary.gamesSeen))
-                }
             }
             if (details.isNotEmpty()) {
                 Text(details, style = MaterialTheme.typography.bodyMedium, color = SecondaryText)
@@ -177,13 +160,18 @@ internal fun ObservedPlayerRow(
                 )
             }
             if (lastSeen != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(lastSeen, style = MaterialTheme.typography.bodySmall, color = SecondaryText)
-                    result?.let { ResultPill(it) }
-                }
+                Text(lastSeen, style = MaterialTheme.typography.bodySmall, color = SecondaryText)
             }
         }
-        if (trailing != null) trailing()
+        player.rating?.let {
+            Spacer(Modifier.width(8.dp))
+            RatingBadge(it)
+        }
+        if (trailing != null) {
+            // Room between the rating and the trailing button, so the two never touch.
+            Spacer(Modifier.width(16.dp))
+            trailing()
+        }
         if (actions != null) {
             Box {
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
@@ -202,40 +190,6 @@ internal fun ObservedPlayerRow(
             }
         }
     }
-}
-
-/** A last game's result for the row's pill: [win] true for a win, false for a loss, null for a draw. */
-internal data class ObservedResult(val label: String, val win: Boolean?)
-
-/** "3 jogos": how many games the player was seen in, shown beside the name. */
-@Composable
-private fun GamesPill(label: String) {
-    Text(
-        label,
-        modifier = Modifier.background(Color(0xFFE8F5E9), RoundedCornerShape(11.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
-        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-        color = Color(0xFF1B5E20),
-        maxLines = 1,
-        softWrap = false
-    )
-}
-
-/** "V 3–2": the last game's result, green for a win, red for a loss, grey for a draw. */
-@Composable
-private fun ResultPill(result: ObservedResult) {
-    val (background, foreground) = when (result.win) {
-        true -> Color(0xFFE8F5E9) to Color(0xFF1B5E20)
-        false -> Color(0xFFFDECEA) to Color(0xFFB71C1C)
-        null -> DeepCarbon.copy(alpha = 0.07f) to DeepCarbon
-    }
-    Text(
-        result.label,
-        modifier = Modifier.background(background, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
-        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-        color = foreground,
-        maxLines = 1,
-        softWrap = false
-    )
 }
 
 /** The shirt number in a circle; empty when the coach hasn't written one. */

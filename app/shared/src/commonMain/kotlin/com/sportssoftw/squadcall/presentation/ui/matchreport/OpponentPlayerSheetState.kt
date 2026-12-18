@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.matchreport
 
+import com.sportssoftw.squadcall.domain.OpponentPlayerRating
 import com.sportssoftw.squadcall.model.OpponentPlayer
 import com.sportssoftw.squadcall.model.OpponentPlayerInput
 import com.sportssoftw.squadcall.model.OpponentPlayerPosition
@@ -11,22 +12,27 @@ data class PlayerForm(
     val birthYear: String = "",
     val name: String = "",
     val position: OpponentPlayerPosition? = null,
-    val notes: String = ""
+    val notes: String = "",
+    /** The scout's rating, as typed: 0 to 10 with one decimal place. */
+    val rating: String = ""
 ) {
-    /** Checks the form the way the server does (shirt 1-99, birth year 1900 to [currentYear], one field at least). */
+    /** Checks the form the way the server does (shirt 1-99, birth year 1900 to [currentYear], rating 0-10, one field at least). */
     fun toInput(currentYear: Int): PlayerFormResult {
         val shirt = shirtNumber.trim()
         val year = birthYear.trim()
         val name = name.trim().ifEmpty { null }
         val notes = notes.trim().ifEmpty { null }
-        if (shirt.isEmpty() && year.isEmpty() && name == null && notes == null && position == null) {
+        val ratingText = rating.trim()
+        if (shirt.isEmpty() && year.isEmpty() && name == null && notes == null && position == null && ratingText.isEmpty()) {
             return PlayerFormResult.Invalid(SheetError.NO_FIELDS)
         }
+        val rating = if (ratingText.isEmpty()) null
+        else OpponentPlayerRating.parse(ratingText) ?: return PlayerFormResult.Invalid(SheetError.INVALID_RATING)
         val shirtNumber = if (shirt.isEmpty()) null
         else shirt.toIntOrNull()?.takeIf { it in 1..99 } ?: return PlayerFormResult.Invalid(SheetError.INVALID_NUMBER)
         val birthYear = if (year.isEmpty()) null
         else year.toIntOrNull()?.takeIf { it in 1900..currentYear } ?: return PlayerFormResult.Invalid(SheetError.INVALID_YEAR)
-        return PlayerFormResult.Valid(OpponentPlayerInput(shirtNumber, name, birthYear, position, notes))
+        return PlayerFormResult.Valid(OpponentPlayerInput(shirtNumber, name, birthYear, position, notes, rating))
     }
 
     companion object {
@@ -35,7 +41,8 @@ data class PlayerForm(
             birthYear = player.birthYear?.toString().orEmpty(),
             name = player.name.orEmpty(),
             position = player.position,
-            notes = player.notes.orEmpty()
+            notes = player.notes.orEmpty(),
+            rating = player.rating?.let(OpponentPlayerRating::format).orEmpty()
         )
     }
 }
@@ -46,7 +53,7 @@ sealed interface PlayerFormResult {
 }
 
 /** Why the sheet can't save yet. [FAILED] is a server or network failure. */
-enum class SheetError { NO_FIELDS, INVALID_NUMBER, INVALID_YEAR, FAILED }
+enum class SheetError { NO_FIELDS, INVALID_NUMBER, INVALID_YEAR, INVALID_RATING, FAILED }
 
 /**
  * The report's player sheet: adding a player to this game (saved players first, then a new one) or

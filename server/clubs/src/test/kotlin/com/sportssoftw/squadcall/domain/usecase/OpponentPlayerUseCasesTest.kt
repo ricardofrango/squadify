@@ -118,6 +118,19 @@ class OpponentPlayerUseCasesTest {
     }
 
     @Test
+    fun aRatingIsZeroToTenWithOneDecimalPlace() {
+        assertEquals(6.5, OpponentPlayerInput(rating = 6.5).checked(2026).rating)
+        assertEquals(0.0, OpponentPlayerInput(rating = 0.0).checked(2026).rating)
+        assertEquals(10.0, OpponentPlayerInput(rating = 10.0).checked(2026).rating)
+        // A rating alone is a player with a field, so it is enough.
+        assertEquals(7.0, OpponentPlayerInput(rating = 7.0).checked(2026).rating)
+        assertFailsWith<ValidationException> { OpponentPlayerInput(rating = 10.1).checked(2026) }
+        assertFailsWith<ValidationException> { OpponentPlayerInput(rating = -0.5).checked(2026) }
+        assertFailsWith<ValidationException> { OpponentPlayerInput(rating = 6.25).checked(2026) }
+        assertFailsWith<ValidationException> { OpponentPlayerInput(rating = Double.NaN).checked(2026) }
+    }
+
+    @Test
     fun aCoachListsAPlayerOfTheGamesOpponentInTheGame(): Unit = runBlocking<Unit> {
         val coach = stubUser(ClubRole.MEMBER, AgeGroupRole.COACH)
         stubMatch()

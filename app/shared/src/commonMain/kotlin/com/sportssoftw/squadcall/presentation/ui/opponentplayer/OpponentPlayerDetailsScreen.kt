@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sportssoftw.squadcall.domain.OpponentPlayerRating
 import com.sportssoftw.squadcall.model.OpponentPlayerAppearance
 import com.sportssoftw.squadcall.model.OpponentPlayerDetails
 import com.sportssoftw.squadcall.presentation.ui.components.DialogPrimaryButton
@@ -50,6 +51,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.labelRes
 import com.sportssoftw.squadcall.presentation.ui.components.monthShortLabel
 import com.sportssoftw.squadcall.presentation.ui.matchreport.PlayerSheet
 import com.sportssoftw.squadcall.presentation.ui.matchreport.PlayerSheetActions
+import com.sportssoftw.squadcall.presentation.ui.matchreport.RatingChip
 import com.sportssoftw.squadcall.presentation.ui.matchreport.SecondaryText
 import com.sportssoftw.squadcall.presentation.ui.matchreport.positionLabel
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
@@ -60,6 +62,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import squadcall.app.shared.generated.resources.Res
+import squadcall.app.shared.generated.resources.player_rating_of_ten
 import squadcall.app.shared.generated.resources.btn_cancel
 import squadcall.app.shared.generated.resources.btn_delete
 import squadcall.app.shared.generated.resources.cd_delete_player
@@ -198,7 +201,7 @@ private fun PlayerDetailsContent(
                         overflow = TextOverflow.Ellipsis,
                         color = if (player.name.isNullOrBlank()) SecondaryText else Color(0xFF121212)
                     )
-                    if (facts.isNotEmpty()) {
+                    if (facts.isNotEmpty() || player.rating != null) {
                         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             facts.forEach { fact ->
                                 Text(
@@ -208,9 +211,18 @@ private fun PlayerDetailsContent(
                                     fontWeight = FontWeight.Medium
                                 )
                             }
+                            player.rating?.let { RatingChip(it) }
                         }
                     }
                 }
+            }
+            player.rating?.let {
+                Text(
+                    stringResource(Res.string.player_rating_of_ten, OpponentPlayerRating.format(it)),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SecondaryText
+                )
             }
             HorizontalDivider(color = Color(0x141C1C1E))
             // The club row opens the opponent's own screen.

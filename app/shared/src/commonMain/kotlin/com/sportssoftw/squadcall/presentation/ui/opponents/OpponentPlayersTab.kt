@@ -33,6 +33,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
 import com.sportssoftw.squadcall.presentation.ui.components.shortDateLabel
 import com.sportssoftw.squadcall.presentation.ui.matchreport.ObservedBadgeStyle
 import com.sportssoftw.squadcall.presentation.ui.matchreport.NumberBadge
+import com.sportssoftw.squadcall.presentation.ui.matchreport.RatingBadge
 import com.sportssoftw.squadcall.presentation.ui.matchreport.SecondaryText
 import com.sportssoftw.squadcall.presentation.ui.matchreport.positionLabel
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
@@ -171,6 +172,10 @@ private fun ReferencedPlayerRow(summary: OpponentPlayerSummary, onClick: () -> U
                 Text(facts, style = MaterialTheme.typography.bodySmall, color = SecondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(seen, style = MaterialTheme.typography.bodySmall, color = SecondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        player.rating?.let {
+            Spacer(Modifier.width(8.dp))
+            RatingBadge(it)
         }
         Icon(painterResource(Res.drawable.ic_chevron_right), null, tint = Color(0x73121212), modifier = Modifier.size(20.dp))
     }

@@ -32,18 +32,19 @@ class ReferencedPlayersViewModelTest {
         var failNext = false
         val calls = mutableListOf<Call>()
 
-        data class Call(val opponentId: String?, val position: OpponentPlayerPosition?, val birthYear: Int?, val query: String?, val offset: Int, val limit: Int)
+        data class Call(val opponentId: String?, val position: OpponentPlayerPosition?, val birthYear: Int?, val ratingAbove: Int?, val query: String?, val offset: Int, val limit: Int)
 
         override suspend fun page(
             clubId: String,
             opponentId: String?,
             position: OpponentPlayerPosition?,
             birthYear: Int?,
+            ratingAbove: Int?,
             query: String?,
             offset: Int,
             limit: Int
         ): OpponentPlayerPage {
-            calls += Call(opponentId, position, birthYear, query, offset, limit)
+            calls += Call(opponentId, position, birthYear, ratingAbove, query, offset, limit)
             if (failNext) {
                 failNext = false
                 throw IllegalStateException("offline")
@@ -51,7 +52,8 @@ class ReferencedPlayersViewModelTest {
             val matching = all.filter { p ->
                 (opponentId == null || p.player.opponentId == opponentId) &&
                     (position == null || p.player.position == position) &&
-                    (birthYear == null || p.player.birthYear == birthYear)
+                    (birthYear == null || p.player.birthYear == birthYear) &&
+                    (ratingAbove == null || (p.player.rating ?: -1.0) > ratingAbove)
             }
             return OpponentPlayerPage(matching.drop(offset).take(limit), total = matching.size)
         }
@@ -60,7 +62,8 @@ class ReferencedPlayersViewModelTest {
         override suspend fun filterOptions(clubId: String): OpponentPlayerFilterOptions = OpponentPlayerFilterOptions(
             opponents = all.map { OpponentChoice(it.player.opponentId, it.opponentName) }.distinct().sortedBy { it.name },
             positions = all.mapNotNull { it.player.position }.distinct().sortedBy { it.ordinal },
-            birthYears = all.mapNotNull { it.player.birthYear }.distinct().sortedDescending()
+            birthYears = all.mapNotNull { it.player.birthYear }.distinct().sortedDescending(),
+            ratingAbove = all.mapNotNull { it.player.rating }.maxOrNull()?.let { high -> (0..9).filter { it < high } }.orEmpty()
         )
 
         override suspend fun suggestions(opponentId: String, matchId: String?, query: String?): List<OpponentPlayerSummary> = error("unused")
@@ -74,8 +77,8 @@ class ReferencedPlayersViewModelTest {
     private val fontelas = Opponent("o1", "c1", "AD Fontelas", "AD Fontelas")
     private val bucelenses = Opponent("o2", "c1", "Bucelenses", "CB")
 
-    private fun player(id: String, opponent: Opponent, position: OpponentPlayerPosition? = null, birthYear: Int? = null) = OpponentPlayerSummary(
-        player = OpponentPlayer(id = id, opponentId = opponent.id, shirtNumber = id.drop(1).toIntOrNull(), name = "P$id", birthYear = birthYear, position = position),
+    private fun player(id: String, opponent: Opponent, position: OpponentPlayerPosition? = null, birthYear: Int? = null, rating: Double? = null) = OpponentPlayerSummary(
+        player = OpponentPlayer(id = id, opponentId = opponent.id, shirtNumber = id.drop(1).toIntOrNull(), name = "P$id", birthYear = birthYear, position = position, rating = rating),
         opponentName = opponent.name,
         gamesSeen = 1
     )
@@ -105,6 +108,28 @@ class ReferencedPlayersViewModelTest {
         assertEquals(listOf("AD Fontelas", "Bucelenses"), options.opponents.map { it.name })
         assertEquals(listOf(OpponentPlayerPosition.DEFENDER, OpponentPlayerPosition.STRIKER), options.positions)
         assertEquals(listOf(2016, 2014), options.birthYears)
+    }
+
+    @Test
+    fun `the rating choices are the whole numbers below the highest rating, and a choice keeps the players above it`() {
+        val players = FakePlayers(
+            listOf(
+                player("p1", fontelas, rating = 6.5),
+                player("p2", fontelas, rating = 4.0),
+                player("p3", bucelenses, rating = null)
+            )
+        )
+        val vm = viewModel(players)
+        vm.load("c1")
+
+        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6), vm.options.value.ratingAbove)
+
+        vm.setRatingAbove(5)
+
+        val idle = assertIs<ReferencedPlayersUiState.Idle>(vm.state.value)
+        assertEquals(listOf("p1"), idle.players.map { it.player.id })
+        assertEquals(5, players.calls.last().ratingAbove)
+        assertEquals(5, vm.filters.value.ratingAbove)
     }
 
     @Test

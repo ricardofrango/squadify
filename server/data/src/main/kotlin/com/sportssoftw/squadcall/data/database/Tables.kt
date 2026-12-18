@@ -402,6 +402,8 @@ object OpponentPlayers : Table("opponent_players") {
     val birthYear = integer("birth_year").nullable()
     val position = enumerationByName("position", 20, OpponentPlayerPosition::class).nullable()
     val notes = text("notes").nullable()
+    // The scout's rating, 0 to 10 with one decimal place.
+    val rating = decimal("rating", 3, 1).nullable()
     val createdBy = uuid("created_by").references(Users.id, onDelete = ReferenceOption.SET_NULL).nullable()
     val createdAt = timestamp("created_at").defaultExpression(CurrentTimestamp)
     val updatedAt = timestamp("updated_at").defaultExpression(CurrentTimestamp)

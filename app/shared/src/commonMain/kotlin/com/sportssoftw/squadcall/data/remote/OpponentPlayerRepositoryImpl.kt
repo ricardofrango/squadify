@@ -35,6 +35,7 @@ class OpponentPlayerRepositoryImpl(
         opponentId: String?,
         position: OpponentPlayerPosition?,
         birthYear: Int?,
+        ratingAbove: Int?,
         query: String?,
         offset: Int,
         limit: Int
@@ -43,6 +44,7 @@ class OpponentPlayerRepositoryImpl(
         opponentId?.let { parameter("opponentId", it) }
         position?.let { parameter("position", it.name) }
         birthYear?.let { parameter("birthYear", it) }
+        ratingAbove?.let { parameter("ratingAbove", it) }
         query?.takeIf { it.isNotBlank() }?.let { parameter("q", it) }
         parameter("offset", offset)
         parameter("limit", limit)

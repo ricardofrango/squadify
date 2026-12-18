@@ -132,6 +132,7 @@ fun MatchReportScreen(
                 onFormChanged = viewModel::onPlayerFormChanged,
                 onLinkSaved = viewModel::onLinkSavedPlayer,
                 onEditSaved = viewModel::openEditPlayer,
+                onUnlinkSaved = viewModel::removePlayerFromGame,
                 onSave = viewModel::onSavePlayerForm,
                 onNewPlayer = viewModel::onOpenNewPlayerForm,
                 onBackToPicker = viewModel::onBackToPicker

@@ -26,6 +26,7 @@ interface OpponentPlayerRepository {
         opponentId: String?,
         position: OpponentPlayerPosition?,
         birthYear: Int?,
+        ratingAbove: Int?,
         query: String?,
         offset: Int,
         limit: Int

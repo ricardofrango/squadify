@@ -98,9 +98,14 @@ fun Route.gameRoutes(tokens: JwtTokens) {
                 val birthYear = params["birthYear"]?.let { raw ->
                     raw.toIntOrNull() ?: return@get call.respond(HttpStatusCode.BadRequest, ErrorResponse("birthYear must be a year", "VAL_001"))
                 }
+                // "Rating above N": N is a whole number from 0 to 9, as the filter offers it.
+                val ratingAbove = params["ratingAbove"]?.let { raw ->
+                    raw.toIntOrNull()?.takeIf { it in 0..9 }
+                        ?: return@get call.respond(HttpStatusCode.BadRequest, ErrorResponse("ratingAbove must be a whole number from 0 to 9", "VAL_001"))
+                }
                 call.respond(
                     getOpponentPlayers(
-                        currentUserId, clubId, params["opponentId"], position, birthYear, params["q"],
+                        currentUserId, clubId, params["opponentId"], position, birthYear, ratingAbove, params["q"],
                         limit = Paging.limitOf(params["limit"]) ?: Paging.PAGE_SIZE,
                         offset = Paging.offsetOf(params["offset"])
                     )

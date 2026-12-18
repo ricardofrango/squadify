@@ -1898,6 +1898,8 @@
     <string name="player_sheet_new_section">New player</string>
     <string name="player_field_number">Number</string>
     <string name="player_field_birth_year">Birth year</string>
+    <string name="player_field_rating">Rating</string>
+    <string name="player_field_rating_hint">0 to 10</string>
     <string name="player_field_name">Name</string>
     <string name="player_field_position">Position</string>
     <string name="player_field_notes">Notes</string>
@@ -1907,6 +1909,11 @@
     <string name="player_error_no_fields">Fill in at least one field.</string>
     <string name="player_error_number">The shirt number goes from 1 to 99.</string>
     <string name="player_error_year">The birth year must be between 1900 and this year.</string>
+    <string name="player_error_rating">The rating goes from 0 to 10, with one decimal place.</string>
+    <string name="player_rating_fact">Rating %1$s</string>
+    <string name="player_rating_of_ten">Rating %1$s / 10</string>
+    <string name="filter_rating">Rating</string>
+    <string name="filter_rating_title">Rating above</string>
     <string name="player_error_save">Couldn\'t save. Check the connection and try again.</string>
     <string name="player_observed_add">Add player</string>
     <string name="player_menu_edit">Edit player</string>

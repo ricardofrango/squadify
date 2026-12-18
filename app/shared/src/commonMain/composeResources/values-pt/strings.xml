@@ -1895,6 +1895,8 @@
     <string name="player_sheet_new_section">Novo jogador</string>
     <string name="player_field_number">Número</string>
     <string name="player_field_birth_year">Ano de nascimento</string>
+    <string name="player_field_rating">Avaliação</string>
+    <string name="player_field_rating_hint">0 a 10</string>
     <string name="player_field_name">Nome</string>
     <string name="player_field_position">Posição</string>
     <string name="player_field_notes">Notas</string>
@@ -1904,6 +1906,11 @@
     <string name="player_error_no_fields">É preciso preencher pelo menos um campo.</string>
     <string name="player_error_number">O número vai de 1 a 99.</string>
     <string name="player_error_year">O ano de nascimento tem de estar entre 1900 e este ano.</string>
+    <string name="player_error_rating">A avaliação vai de 0 a 10, com uma casa decimal.</string>
+    <string name="player_rating_fact">Avaliação %1$s</string>
+    <string name="player_rating_of_ten">Avaliação %1$s / 10</string>
+    <string name="filter_rating">Avaliação</string>
+    <string name="filter_rating_title">Avaliação acima de</string>
     <string name="player_error_save">Não foi possível guardar. Verifique a ligação e tente outra vez.</string>
     <string name="player_observed_add">Adicionar jogador</string>
     <string name="player_menu_edit">Editar jogador</string>

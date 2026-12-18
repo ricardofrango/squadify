@@ -22,7 +22,7 @@ interface OpponentPlayerRepository {
      * no filter). [search] is already folded (`SearchText.key`) and matches the name or the shirt number.
      */
     suspend fun getPageForClub(
-        clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?,
+        clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?, ratingAbove: Int?,
         search: String?, limit: Int, offset: Int
     ): List<OpponentPlayer>
 
@@ -30,7 +30,8 @@ interface OpponentPlayerRepository {
     suspend fun filterOptionsForClub(clubId: String): OpponentPlayerFilterOptions
 
     suspend fun countForClub(
-        clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?, search: String?
+        clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?, ratingAbove: Int?,
+        search: String?
     ): Int
 
     suspend fun create(player: OpponentPlayer, createdByUserId: String): OpponentPlayer

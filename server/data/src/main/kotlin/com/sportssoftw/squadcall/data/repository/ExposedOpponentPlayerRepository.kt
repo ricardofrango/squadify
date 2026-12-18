@@ -10,10 +10,12 @@ import com.sportssoftw.squadcall.model.OpponentPlayer
 import com.sportssoftw.squadcall.model.OpponentPlayerFilterOptions
 import com.sportssoftw.squadcall.model.OpponentPlayerPosition
 import com.sportssoftw.squadcall.util.toUuid
+import java.math.BigDecimal
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.or
@@ -53,11 +55,11 @@ class ExposedOpponentPlayerRepository : OpponentPlayerRepository {
     }
 
     override suspend fun getPageForClub(
-        clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?,
+        clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?, ratingAbove: Int?,
         search: String?, limit: Int, offset: Int
     ): List<OpponentPlayer> =
         (OpponentPlayers innerJoin Opponents).selectAll()
-            .where { clubFilter(clubId, opponentId, position, birthYear, search) }
+            .where { clubFilter(clubId, opponentId, position, birthYear, ratingAbove, search) }
             .orderBy(OpponentPlayers.shirtNumber to SortOrder.ASC, OpponentPlayers.id to SortOrder.ASC)
             .limit(limit)
             .offset(offset.toLong())
@@ -73,13 +75,17 @@ class ExposedOpponentPlayerRepository : OpponentPlayerRepository {
             .sortedBy { it.name }
         val positions = rows.mapNotNull { it[OpponentPlayers.position] }.distinct().sortedBy { it.ordinal }
         val birthYears = rows.mapNotNull { it[OpponentPlayers.birthYear] }.distinct().sortedDescending()
-        return OpponentPlayerFilterOptions(opponents = opponents, positions = positions, birthYears = birthYears)
+        // "Rating above N" for each whole N below the highest rating in the club.
+        val highest = rows.mapNotNull { it[OpponentPlayers.rating] }.maxOrNull()
+        val ratingAbove = if (highest == null) emptyList() else (0..9).filter { BigDecimal.valueOf(it.toLong()) < highest }
+        return OpponentPlayerFilterOptions(opponents = opponents, positions = positions, birthYears = birthYears, ratingAbove = ratingAbove)
     }
 
     override suspend fun countForClub(
-        clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?, search: String?
+        clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?, ratingAbove: Int?,
+        search: String?
     ): Int = (OpponentPlayers innerJoin Opponents).selectAll()
-        .where { clubFilter(clubId, opponentId, position, birthYear, search) }
+        .where { clubFilter(clubId, opponentId, position, birthYear, ratingAbove, search) }
         .count()
         .toInt()
 
@@ -92,6 +98,7 @@ class ExposedOpponentPlayerRepository : OpponentPlayerRepository {
             it[birthYear] = player.birthYear
             it[position] = player.position
             it[notes] = player.notes
+            it[rating] = player.rating?.let(BigDecimal::valueOf)
             it[createdBy] = createdByUserId.toUuid()
         }.resultedValues
             ?.singleOrNull()
@@ -105,6 +112,7 @@ class ExposedOpponentPlayerRepository : OpponentPlayerRepository {
             it[birthYear] = player.birthYear
             it[position] = player.position
             it[notes] = player.notes
+            it[rating] = player.rating?.let(BigDecimal::valueOf)
             it[updatedAt] = Clock.System.now()
         } > 0
 
@@ -129,12 +137,14 @@ class ExposedOpponentPlayerRepository : OpponentPlayerRepository {
         } > 0
 
     private fun clubFilter(
-        clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?, search: String?
+        clubId: String, opponentId: String?, position: OpponentPlayerPosition?, birthYear: Int?, ratingAbove: Int?,
+        search: String?
     ): Op<Boolean> {
         var op: Op<Boolean> = Opponents.clubId eq clubId.toUuid()
         opponentId?.let { op = op and (OpponentPlayers.opponentId eq it.toUuid()) }
         position?.let { op = op and (OpponentPlayers.position eq it) }
         birthYear?.let { op = op and (OpponentPlayers.birthYear eq it) }
+        ratingAbove?.let { op = op and (OpponentPlayers.rating greater BigDecimal.valueOf(it.toLong())) }
         search?.takeIf { it.isNotEmpty() }?.let { s ->
             val byName = searchKeyOf(OpponentPlayers.name).containsSearch(s)
             val number = s.toIntOrNull()
@@ -150,6 +160,7 @@ class ExposedOpponentPlayerRepository : OpponentPlayerRepository {
         name = row[OpponentPlayers.name],
         birthYear = row[OpponentPlayers.birthYear],
         position = row[OpponentPlayers.position],
-        notes = row[OpponentPlayers.notes]
+        notes = row[OpponentPlayers.notes],
+        rating = row[OpponentPlayers.rating]?.toDouble()
     )
 }

@@ -20,6 +20,7 @@ import com.sportssoftw.squadcall.model.OpponentPlayerPage
 import com.sportssoftw.squadcall.model.OpponentPlayerPosition
 import com.sportssoftw.squadcall.model.OpponentPlayerSummary
 import com.sportssoftw.squadcall.model.SearchText
+import kotlin.math.abs
 import kotlin.uuid.Uuid
 
 // The opponent's scouting list (docs/superpowers/specs/2026-12-17-opponent-players-design.md). Who may do
@@ -31,27 +32,38 @@ private const val MIN_SHIRT_NUMBER = 1
 private const val MAX_SHIRT_NUMBER = 99
 private const val FIRST_BIRTH_YEAR = 1900
 private const val NAME_MAX = 255
+private const val MIN_RATING = 0.0
+private const val MAX_RATING = 10.0
+private const val RATING_EPSILON = 1e-9
 private const val READ_MESSAGE = "Only admins, coordinators, or this age group's staff can see the opponent players"
 private const val GAME_EDIT_MESSAGE = "Only admins, coordinators, or this team's coaches can change the opponent players of a match"
 
 /**
  * Checks a player's fields and trims the text. A player needs at least one field; the shirt number is 1-99,
- * the birth year is from 1900 to [currentYear], and the name is at most [NAME_MAX] characters.
+ * the birth year is from 1900 to [currentYear], the rating is 0 to 10 with at most one decimal place, and
+ * the name is at most [NAME_MAX] characters.
  */
-internal fun OpponentPlayerInput.checked(currentYear: Int): OpponentPlayerInput {
+fun OpponentPlayerInput.checked(currentYear: Int): OpponentPlayerInput {
     shirtNumber?.let {
         if (it !in MIN_SHIRT_NUMBER..MAX_SHIRT_NUMBER) throw ValidationException("Shirt number must be between $MIN_SHIRT_NUMBER and $MAX_SHIRT_NUMBER")
     }
     birthYear?.let {
         if (it !in FIRST_BIRTH_YEAR..currentYear) throw ValidationException("Birth year must be between $FIRST_BIRTH_YEAR and $currentYear")
     }
+    rating?.let {
+        if (!(it >= MIN_RATING && it <= MAX_RATING)) throw ValidationException("Rating must be between 0 and 10")
+        if (abs(it * 10 - Math.round(it * 10).toDouble()) > RATING_EPSILON) {
+            throw ValidationException("Rating can have one decimal place")
+        }
+    }
     val cleanName = name.cleaned()
     if (cleanName != null && cleanName.length > NAME_MAX) throw ValidationException("Name can have at most $NAME_MAX characters")
     val cleanNotes = notes.cleaned()
-    if (shirtNumber == null && cleanName == null && birthYear == null && position == null && cleanNotes == null) {
+    val cleanRating = rating?.let { Math.round(it * 10) / 10.0 }
+    if (shirtNumber == null && cleanName == null && birthYear == null && position == null && cleanNotes == null && cleanRating == null) {
         throw ValidationException("Fill in at least one field")
     }
-    return OpponentPlayerInput(shirtNumber, cleanName, birthYear, position, cleanNotes)
+    return OpponentPlayerInput(shirtNumber, cleanName, birthYear, position, cleanNotes, cleanRating)
 }
 
 private fun currentYear(): Int = java.time.Year.now().value
@@ -97,7 +109,8 @@ class LinkOpponentPlayerUseCase(
                             name = fields.name,
                             birthYear = fields.birthYear,
                             position = fields.position,
-                            notes = fields.notes
+                            notes = fields.notes,
+                            rating = fields.rating
                         ),
                         createdByUserId = userId
                     )
@@ -185,14 +198,15 @@ class GetOpponentPlayersUseCase(
         opponentId: String?,
         position: OpponentPlayerPosition?,
         birthYear: Int?,
+        ratingAbove: Int?,
         search: String?,
         limit: Int,
         offset: Int
     ): OpponentPlayerPage = transactionManager.runInTransaction {
         accessPolicy.requireSeeRatings(userId, GameScope(clubId), READ_MESSAGE)
         val needle = searchNeedle(search)
-        val total = opponentPlayerRepository.countForClub(clubId, opponentId, position, birthYear, needle)
-        val players = opponentPlayerRepository.getPageForClub(clubId, opponentId, position, birthYear, needle, limit, offset)
+        val total = opponentPlayerRepository.countForClub(clubId, opponentId, position, birthYear, ratingAbove, needle)
+        val players = opponentPlayerRepository.getPageForClub(clubId, opponentId, position, birthYear, ratingAbove, needle, limit, offset)
         OpponentPlayerPage(players = reader.summaries(players), total = total)
     }
 }
@@ -237,7 +251,8 @@ class UpdateOpponentPlayerUseCase(
                 name = fields.name,
                 birthYear = fields.birthYear,
                 position = fields.position,
-                notes = fields.notes
+                notes = fields.notes,
+                rating = fields.rating
             )
             if (!opponentPlayerRepository.update(updated)) throw NotFoundException("Opponent player not found")
             updated

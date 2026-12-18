@@ -3651,7 +3651,7 @@ Every record created is remembered in `import_records` (kind and source id to it
 
 The opponent's scouted players, kept across games (TECHNICAL_DECISIONS §103). Shared by both servers through the game routes.
 
-**The tables.** `opponent_players` (`opponent_id` → `opponents`, cascading; `created_by` → `users`, set null on delete; `shirt_number` 1-99 and `birth_year` 1900-2100 as checks) and `match_opponent_players` (`match_id` → `matches` and `opponent_player_id` → `opponent_players`, both cascading, the composite primary key). `match_reports.opponent_best_players` is dropped (`V42` clubs, `V18` coach).
+**The tables.** `opponent_players` (`opponent_id` → `opponents`, cascading; `created_by` → `users`, set null on delete; `shirt_number` 1-99, `birth_year` 1900-2100 and `rating` 0-10 as checks; `rating` is `numeric(3,1)`, one decimal place; `V43` clubs, `V19` coach) and `match_opponent_players` (`match_id` → `matches` and `opponent_player_id` → `opponent_players`, both cascading, the composite primary key). `match_reports.opponent_best_players` is dropped (`V42` clubs, `V18` coach).
 
 **Linking a player to a game** (`LinkOpponentPlayerUseCase`, `POST /matches/{id}/opponent-players`)
 - The game must be FINISHED and the caller must pass the report's edit gate (`requireManageMatch`).
@@ -3665,7 +3665,7 @@ The opponent's scouted players, kept across games (TECHNICAL_DECISIONS §103). S
 
 **The Players tab** (`GetOpponentPlayersUseCase`, `GET /opponent-players`): the club's players across its opponents, paged, filtered by opponent, position, birth year and search, with the total. The club-level read gate (coordinators and admins in the clubs app; see §103's known limit).
 
-**The list's filter choices** (`GetOpponentPlayerFilterOptionsUseCase`, `GET /opponent-players/filters?clubId`): the club's saved players only, the opponents that have players (by name), the positions they have and their birth years (newest first). The read gate is the same as the list's. The filters offer these choices and hide any filter with nothing to pick, so the list never offers a choice with no players behind it.
+**The list's filter choices** (`GetOpponentPlayerFilterOptionsUseCase`, `GET /opponent-players/filters?clubId`): the club's saved players only, the opponents that have players (by name), the positions they have, their birth years (newest first), and `ratingAbove`: each whole N from 0 to 9 that the highest rating is above. The list filters with `ratingAbove=N` (rating strictly greater than N). The read gate is the same as the list's. The filters offer these choices and hide any filter with nothing to pick, so the list never offers a choice with no players behind it.
 
 **A player** (`GetOpponentPlayerDetailsUseCase`, `UpdateOpponentPlayerUseCase`, `DeleteOpponentPlayerUseCase`; `GET|PATCH|DELETE /opponent-players/{id}`). The details show every game the player was seen in, newest first, and whether the caller may edit or delete. Editing follows `requireEditOpponent`, deleting `requireDeleteOpponent`. Deleting removes the player and every link to them.
 

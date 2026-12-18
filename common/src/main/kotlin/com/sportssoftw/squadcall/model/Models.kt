@@ -1001,7 +1001,9 @@ data class OpponentPlayer(
     val name: String? = null,
     val birthYear: Int? = null,
     val position: OpponentPlayerPosition? = null,
-    val notes: String? = null
+    val notes: String? = null,
+    // The scout's rating, 0 to 10 with one decimal place.
+    val rating: Double? = null
 )
 
 /** The editable fields of an [OpponentPlayer], in the add and edit bodies. */
@@ -1011,7 +1013,8 @@ data class OpponentPlayerInput(
     val name: String? = null,
     val birthYear: Int? = null,
     val position: OpponentPlayerPosition? = null,
-    val notes: String? = null
+    val notes: String? = null,
+    val rating: Double? = null
 )
 
 /**
@@ -1069,7 +1072,9 @@ data class OpponentChoice(val id: String, val name: String)
 data class OpponentPlayerFilterOptions(
     val opponents: List<OpponentChoice>,
     val positions: List<OpponentPlayerPosition>,
-    val birthYears: List<Int>
+    val birthYears: List<Int>,
+    /** The "rating above N" choices: each N from 0 to 9 that some player's rating is above. */
+    val ratingAbove: List<Int> = emptyList()
 )
 
 /**
