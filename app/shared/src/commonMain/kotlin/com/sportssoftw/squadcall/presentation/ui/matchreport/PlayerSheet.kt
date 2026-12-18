@@ -98,6 +98,8 @@ internal data class PlayerSheetActions(
     val onSearchChanged: (String) -> Unit,
     val onFormChanged: ((PlayerForm) -> PlayerForm) -> Unit,
     val onLinkSaved: (String) -> Unit,
+    /** Tapping a saved player's row opens its edit form; only its "+" adds it to the game. */
+    val onEditSaved: (OpponentPlayerSummary) -> Unit,
     val onSave: () -> Unit,
     val onNewPlayer: () -> Unit,
     val onBackToPicker: () -> Unit
@@ -225,13 +227,15 @@ private fun SavedPlayers(
             val linked = summary.player.id in inGame
             ObservedPlayerRow(
                 summary = summary,
-                modifier = Modifier.alpha(if (linked) 0.5f else 1f).let { base ->
-                    if (linked || sheet.saving || sheet.linkingId != null) base else base.clickable { actions.onLinkSaved(summary.player.id) }
-                },
+                modifier = Modifier.alpha(if (linked) 0.5f else 1f).clickable(enabled = !sheet.saving) { actions.onEditSaved(summary) },
                 trailing = when {
                     linked -> { { Text(stringResource(Res.string.player_sheet_in_game), style = MaterialTheme.typography.labelMedium, color = SecondaryText) } }
                     sheet.linkingId == summary.player.id -> { { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp, color = Color(0xFF2E7D32)) } }
-                    else -> { { PlusCircle() } }
+                    else -> { {
+                        Box(
+                            modifier = Modifier.clickable(enabled = !sheet.saving && sheet.linkingId == null) { actions.onLinkSaved(summary.player.id) }
+                        ) { PlusCircle() }
+                    } }
                 }
             )
         }

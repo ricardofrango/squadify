@@ -131,6 +131,7 @@ fun MatchReportScreen(
                 onSearchChanged = viewModel::onPlayerSearchChanged,
                 onFormChanged = viewModel::onPlayerFormChanged,
                 onLinkSaved = viewModel::onLinkSavedPlayer,
+                onEditSaved = viewModel::openEditPlayer,
                 onSave = viewModel::onSavePlayerForm,
                 onNewPlayer = viewModel::onOpenNewPlayerForm,
                 onBackToPicker = viewModel::onBackToPicker
@@ -521,7 +522,7 @@ private fun PreviewContent(state: MatchReportUiState) = SquadcallTheme {
         uiState = state, onNavigateBack = {}, onRetry = {}, onStartEditing = {}, onTabSelected = {}, onFieldsChanged = {},
         onToggleRating = {}, onRate = { _, _ -> }, onClearRating = {}, onRateNext = {}, onReadSortSelected = {}, onRatingSortSelected = {}, onSave = {}, onToastShown = {},
         playerActions = null,
-        playerSheetActions = PlayerSheetActions(onDismiss = {}, onSearchChanged = {}, onFormChanged = {}, onLinkSaved = {}, onSave = {}, onNewPlayer = {}, onBackToPicker = {})
+        playerSheetActions = PlayerSheetActions(onDismiss = {}, onSearchChanged = {}, onFormChanged = {}, onLinkSaved = {}, onEditSaved = {}, onSave = {}, onNewPlayer = {}, onBackToPicker = {})
     )
 }
 
