@@ -23,6 +23,7 @@ import com.sportssoftw.squadcall.presentation.ui.matchdetails.MatchDetailsScreen
 import com.sportssoftw.squadcall.presentation.ui.matchrecord.MatchRecordScreen
 import com.sportssoftw.squadcall.presentation.ui.matchreport.MatchReportScreen
 import com.sportssoftw.squadcall.presentation.ui.opponentplayer.OpponentPlayerDetailsScreen
+import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallClubTheme
 import com.sportssoftw.squadcall.presentation.ui.referencedplayers.ReferencedPlayersScreen
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentDetailsScreen
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentEditScreen
@@ -704,12 +705,15 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
 
     screen<Screen.ScoutedPlayer> { backStackEntry ->
         val screen: Screen.ScoutedPlayer = backStackEntry.toRoute()
-        OpponentPlayerDetailsScreen(
-            playerId = screen.playerId,
-            onNavigateBack = { navigator.popBackStack() },
-            onOpenOpponent = { opponentId -> navigator.navigate(Screen.OpponentDetails(opponentId)) },
-            onOpenMatch = { matchId -> navigator.navigate(Screen.MatchDetails(matchId)) }
-        )
+        // The club's colours (its bar, its accents): the club screen under this one in the back stack.
+        SquadcallClubTheme {
+            OpponentPlayerDetailsScreen(
+                playerId = screen.playerId,
+                onNavigateBack = { navigator.popBackStack() },
+                onOpenOpponent = { opponentId -> navigator.navigate(Screen.OpponentDetails(opponentId)) },
+                onOpenMatch = { matchId -> navigator.navigate(Screen.MatchDetails(matchId)) }
+            )
+        }
     }
 
     screen<Screen.MatchRecord> { backStackEntry ->
