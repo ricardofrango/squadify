@@ -95,7 +95,7 @@ fun UnderlineTabRow(
                             Spacer(Modifier.width(4.dp))
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) Color(0xFFE8F5E9) else DeepCarbon.copy(alpha = 0.10f)
+                                color = if (isSelected) PitchGreen.copy(alpha = 0.1f) else DeepCarbon.copy(alpha = 0.10f)
                             ) {
                                 Text(
                                     it,
@@ -103,7 +103,7 @@ fun UnderlineTabRow(
                                     softWrap = false,
                                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isSelected) Color(0xFF1B5E20) else DeepCarbon.copy(alpha = 0.62f)
+                                    color = if (isSelected) PitchGreen else DeepCarbon.copy(alpha = 0.62f)
                                 )
                             }
                         }
