@@ -301,7 +301,7 @@ private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.height(32.dp)
             .clip(shape)
-            .background(if (selected) Color(0xFFE8F5E9) else Color.White, shape)
+            .background(if (selected) PitchGreen.copy(alpha = 0.1f) else Color.White, shape)
             .border(1.dp, if (selected) PitchGreen else CarbonGray.copy(alpha = 0.2f), shape)
             .clickable(onClick = onClick)
             .padding(start = 10.dp, end = 6.dp),
@@ -312,7 +312,7 @@ private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
             label,
             style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
             fontWeight = FontWeight.Medium,
-            color = if (selected) Color(0xFF1B5E20) else DeepCarbon,
+            color = if (selected) PitchGreen else DeepCarbon,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
