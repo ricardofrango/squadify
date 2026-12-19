@@ -32,6 +32,11 @@ h1{margin:0 0 16px;font:900 clamp(34px,7vw,60px)/1.05 Roboto,system-ui,sans-seri
 .small{font-size:14px;color:var(--muted);margin:14px 0 0}
 .store{display:inline-block;line-height:0}
 .store img{height:60px;width:auto}
+.ctas{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.web-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:60px;padding:0 22px;border-radius:10px;background:#fff;border:2px solid var(--pitch);color:var(--pitch);font:700 16px Roboto,system-ui,sans-serif;text-decoration:none}
+.web-btn svg{width:20px;height:20px;flex:none}
+.web-btn:hover{background:#E8F5E9}
+@media (max-width:480px){.ctas{flex-direction:column;align-items:flex-start}.web-btn{min-width:202px}}
 .photo{position:relative;width:100%;aspect-ratio:4/3;border-radius:16px;background:linear-gradient(160deg,#dfe7df,#c9d6c9);display:flex;align-items:flex-end;padding:16px;color:#1f2a1f;font:500 14px/1.3 Roboto,system-ui,sans-serif;overflow:hidden}
 .photo span{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:8px}
 .phone-wrap{display:flex;justify-content:center}
@@ -113,10 +118,13 @@ body.review .ph{outline:2px dashed var(--ph);outline-offset:3px;border-radius:4p
         <p class="eyebrow"><span class="t-pt">Para treinadores de futebol</span><span class="t-en">For football coaches</span></p>
         <h1><span class="t-pt ph">Gere a equipa. Acompanhe o jogo.</span><span class="t-en ph">Run the team. Follow the match.</span></h1>
         <p class="lead"><span class="t-pt">A Squadcall é a app para treinadores de equipas de futebol de formação e amador.</span><span class="t-en">Squadcall is the app for coaches of youth and amateur football teams.</span></p>
-        <a class="store" href="https://play.google.com/store/apps/details?id=com.sportssoftw.squadcall.coach" aria-label="Transferir a Squadcall no Google Play">
-          <img class="t-pt" src="google-play-badge-en.png" width="478" height="142" alt="Transferir no Google Play">
-          <img class="t-en" src="google-play-badge-en.png" width="478" height="142" alt="Get it on Google Play">
-        </a>
+        <div class="ctas">
+          <a class="store" href="https://play.google.com/store/apps/details?id=com.sportssoftw.squadcall.coach" aria-label="Transferir a Squadcall no Google Play">
+            <img class="t-pt" src="google-play-badge-en.png" width="478" height="142" alt="Transferir no Google Play">
+            <img class="t-en" src="google-play-badge-en.png" width="478" height="142" alt="Get it on Google Play">
+          </a>
+          <a class="web-btn" href="https://coach.squadcallapp.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span class="t-pt">Abrir no navegador</span><span class="t-en">Open in browser</span></a>
+        </div>
         <p class="small"><span class="t-pt">Jogos de 5, 7, 9 ou 11 jogadores.</span><span class="t-en">Games of 5, 7, 9 or 11 players.</span></p>
       </div>
       <div class="phone-wrap">
