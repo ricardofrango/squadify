@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -32,12 +33,13 @@ fun PillPrimaryButton(
 ) {
     val busy = isLoading
     val active = enabled && !busy
+    val green = PitchGreen
     Surface(
         onClick = onClick,
         enabled = active,
         modifier = modifier.height(48.dp),
         shape = RoundedCornerShape(24.dp),
-        color = if (active) PillGreen else PillGreen.copy(alpha = 0.5f),
+        color = if (active) green else green.copy(alpha = 0.5f),
         contentColor = Color.White
     ) {
         Row(
@@ -81,5 +83,4 @@ fun PillSecondaryButton(
     }
 }
 
-private val PillGreen = Color(0xFF2E7D32)
 private val PillLabel = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium)

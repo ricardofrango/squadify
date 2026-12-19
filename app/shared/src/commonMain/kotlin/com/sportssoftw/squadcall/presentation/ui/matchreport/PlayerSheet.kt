@@ -57,6 +57,7 @@ import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentLogo
 import com.sportssoftw.squadcall.presentation.ui.components.PillSecondaryButton
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
+import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import androidx.compose.material3.CircularProgressIndicator
 import org.jetbrains.compose.resources.stringResource
 import squadcall.app.shared.generated.resources.Res
@@ -241,7 +242,7 @@ private fun SavedPlayers(
                             modifier = Modifier.clickable(enabled = !sheet.saving) { actions.onUnlinkSaved(summary.player.id) }
                         ) { MinusCircle() }
                     } }
-                    sheet.linkingId == summary.player.id -> { { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp, color = Color(0xFF2E7D32)) } }
+                    sheet.linkingId == summary.player.id -> { { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp, color = PitchGreen) } }
                     else -> { {
                         Box(
                             modifier = Modifier.clickable(enabled = !sheet.saving && sheet.linkingId == null) { actions.onLinkSaved(summary.player.id) }
@@ -254,6 +255,7 @@ private fun SavedPlayers(
     val density = LocalDensity.current
     val corner = with(density) { 12.dp.toPx() }
     val strokeW = with(density) { 1.5.dp.toPx() }
+    val green = PitchGreen
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -261,7 +263,7 @@ private fun SavedPlayers(
             .clickable(enabled = !sheet.saving, onClick = actions.onNewPlayer)
             .drawBehind {
                 drawRoundRect(
-                    color = Color(0xFF2E7D32).copy(alpha = 0.55f),
+                    color = green.copy(alpha = 0.55f),
                     cornerRadius = CornerRadius(corner),
                     style = Stroke(width = strokeW, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
                 )
@@ -272,7 +274,7 @@ private fun SavedPlayers(
             "+  " + stringResource(Res.string.btn_add_new_player),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF1B5E20)
+            color = green
         )
     }
 }
@@ -408,20 +410,20 @@ private fun PositionPicker(
 @Composable
 private fun PlusCircle() {
     Box(
-        modifier = Modifier.size(32.dp).border(1.5.dp, Color(0xFF2E7D32).copy(alpha = 0.5f), CircleShape),
+        modifier = Modifier.size(32.dp).border(1.5.dp, PitchGreen.copy(alpha = 0.5f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Text("+", color = Color(0xFF1B5E20), fontWeight = FontWeight.Bold)
+        Text("+", color = PitchGreen, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 private fun MinusCircle() {
     Box(
-        modifier = Modifier.size(32.dp).border(1.5.dp, Color(0xFF2E7D32).copy(alpha = 0.5f), CircleShape),
+        modifier = Modifier.size(32.dp).border(1.5.dp, PitchGreen.copy(alpha = 0.5f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Text("−", color = Color(0xFF1B5E20), fontWeight = FontWeight.Bold)
+        Text("−", color = PitchGreen, fontWeight = FontWeight.Bold)
     }
 }
 
