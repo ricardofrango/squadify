@@ -74,6 +74,7 @@ Each server reads its settings from environment variables (on Railway: the servi
 | `WEBAPP_BASE_URL` | clubs | The web client's origin, for CORS and the links in emails. |
 | `API_BASE_URL` | coach web | The coach web service's variable (Railway): the coach API address the page calls, e.g. `https://stg-coach-api.squadcallapp.com/v1`. Read at container start (§93). |
 | `AD_CLIENT_WEB`, `AD_TEST` | coach web | The web service's AdSense publisher id (`ca-pub-…`) and `true` for test ads. Both unset on staging, so no ad code loads; production sets the id and leaves `AD_TEST` unset (§93). |
+| `ANDROID_APP_LINK_PACKAGE`, `ANDROID_APP_LINK_SHA256` | coach web | Android App Links: the coach app's package (`com.sportssoftw.squadcall.coach`, staging `….coach.stg`) and its Play app signing key's SHA-256 fingerprint(s), comma-separated (Play Console, App integrity). Written to `/.well-known/assetlinks.json` at container start, so links to the web app open the installed app. Both or neither; unset: no file, links stay in the browser. |
 | `SEED_ADMIN_ENABLED`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | clubs | A platform-admin account created at startup. On by default for local development only, with labelled fallback credentials from the code. On a deployed server (`APP_ENV` `staging` or `production`) it is off unless `SEED_ADMIN_ENABLED=true`, and then the email and password are required. |
 
 ### Running tests
