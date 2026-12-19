@@ -985,6 +985,110 @@ data class Opponent(
 /** The most characters an opponent's short name can have (it's shown on match cards). */
 const val OPPONENT_SHORT_NAME_MAX = 5
 
+/** An opponent player's position, as the scout noted it. */
+@Serializable
+enum class OpponentPlayerPosition { GOALKEEPER, DEFENDER, MIDFIELD, WINGER, STRIKER }
+
+/**
+ * A player of an opponent, kept for scouting (the opponent's "Jogadores a observar"). Every field is
+ * optional; a row with all of them empty is refused. Shirt numbers run 1-99, birth years 1900 to this year.
+ */
+@Serializable
+data class OpponentPlayer(
+    val id: String,
+    val opponentId: String,
+    val shirtNumber: Int? = null,
+    val name: String? = null,
+    val birthYear: Int? = null,
+    val position: OpponentPlayerPosition? = null,
+    val notes: String? = null,
+    // The scout's rating, 0 to 10 with one decimal place.
+    val rating: Double? = null
+)
+
+/** The editable fields of an [OpponentPlayer], in the add and edit bodies. */
+@Serializable
+data class OpponentPlayerInput(
+    val shirtNumber: Int? = null,
+    val name: String? = null,
+    val birthYear: Int? = null,
+    val position: OpponentPlayerPosition? = null,
+    val notes: String? = null,
+    val rating: Double? = null
+)
+
+/**
+ * A game an opponent player was seen in. [ourScore]/[opponentScore] are null until the game started,
+ * and the client shows the result from them (V/E/D).
+ */
+@Serializable
+data class OpponentPlayerAppearance(
+    val matchId: String,
+    val dateTime: Instant,
+    val teamName: String,
+    val matchType: MatchType? = null,
+    val ourScore: Int? = null,
+    val opponentScore: Int? = null
+)
+
+/**
+ * An opponent player with how often and when they were seen: a row of the report's list, the pre-match
+ * list and the Players tab. [opponentName]/[opponentShortName]/[opponentLogoUrl] say whose player it is.
+ */
+@Serializable
+data class OpponentPlayerSummary(
+    val player: OpponentPlayer,
+    val opponentName: String,
+    val opponentShortName: String? = null,
+    val opponentLogoUrl: String? = null,
+    val gamesSeen: Int,
+    val lastSeen: OpponentPlayerAppearance? = null
+)
+
+/** Body of `POST /matches/{matchId}/opponent-players`: an existing player of the match's opponent, or a new one. */
+@Serializable
+data class LinkOpponentPlayerRequest(
+    val opponentPlayerId: String? = null,
+    val player: OpponentPlayerInput? = null
+)
+
+/** `GET /opponent-players`: one page of the club's players (the Players tab), with the total before paging. */
+@Serializable
+data class OpponentPlayerPage(
+    val players: List<OpponentPlayerSummary>,
+    val total: Int
+)
+
+/** An opponent that has saved players, for the list's Adversário filter. */
+@Serializable
+data class OpponentChoice(val id: String, val name: String)
+
+/**
+ * `GET /opponent-players/filters`: the choices the referenced players list offers, taken from the club's
+ * saved players only: the opponents that have players, the positions they have, and their birth years
+ * (newest first). A filter with nothing to choose from is not shown.
+ */
+@Serializable
+data class OpponentPlayerFilterOptions(
+    val opponents: List<OpponentChoice>,
+    val positions: List<OpponentPlayerPosition>,
+    val birthYears: List<Int>,
+    /** The "rating above N" choices: each N from 0 to 9 that some player's rating is above. */
+    val ratingAbove: List<Int> = emptyList()
+)
+
+/**
+ * `GET /opponent-players/{id}`: the player's details, every game they were seen in (newest first), and
+ * what the caller may do. Only report readers can see it.
+ */
+@Serializable
+data class OpponentPlayerDetails(
+    val summary: OpponentPlayerSummary,
+    val appearances: List<OpponentPlayerAppearance>,
+    val canEdit: Boolean,
+    val canDelete: Boolean
+)
+
 /**
  * Response for `GET /opponents/list` -- the Opponents screen (design 38), in both its modes: picking
  * one for a match, and browsing them from the More panel. [opponents] are sorted by name.
@@ -1195,7 +1299,6 @@ data class MatchReport(
     val opponentTactic: String? = null,
     val opponentStrengths: String? = null,
     val opponentWeaknesses: String? = null,
-    val opponentBestPlayers: String? = null,
     val opponentAdditionalInfo: String? = null,
     val completedAt: Instant? = null,
     val updatedAt: Instant,
@@ -1224,7 +1327,6 @@ data class SaveMatchReportRequest(
     val opponentTactic: String? = null,
     val opponentStrengths: String? = null,
     val opponentWeaknesses: String? = null,
-    val opponentBestPlayers: String? = null,
     val opponentAdditionalInfo: String? = null,
     val ratings: List<MatchPlayerRatingInput> = emptyList(),
     val complete: Boolean = false
@@ -1251,7 +1353,9 @@ data class MatchReportDetails(
     // Full name of whoever last saved the report, for "Last updated 28 Sep by Nuno Ferreira".
     val updatedByName: String? = null,
     val playerStats: List<MatchPlayerStatsWithPlayer>,
-    val canEdit: Boolean
+    val canEdit: Boolean,
+    // The opponent players seen in this game (the report's "Jogadores a observar"), in shirt-number order.
+    val opponentPlayers: List<OpponentPlayerSummary> = emptyList()
 )
 
 @Serializable
@@ -1350,7 +1454,13 @@ data class MatchDetails(
     // (Match.liveManagerUserId), so this phone only watches and offers to take over. [liveManagerName]
     // is theirs. False otherwise, and from a server that predates it.
     val liveManagedByOther: Boolean = false,
-    val liveManagerName: String? = null
+    val liveManagerName: String? = null,
+    // The pre-match list ("Jogadores a observar"): the opponent players to be aware of for this game, at most 5,
+    // the most recently seen first, and how many there are in all. [canSeePlayersToWatch] is whether the section
+    // is shown at all: before kickoff, for the report's readers only (never players or parents).
+    val canSeePlayersToWatch: Boolean = false,
+    val playersToWatch: List<OpponentPlayerSummary> = emptyList(),
+    val playersToWatchCount: Int = 0
 )
 
 @Serializable

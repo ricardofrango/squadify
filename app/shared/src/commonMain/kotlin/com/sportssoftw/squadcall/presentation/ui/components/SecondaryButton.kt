@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
@@ -42,14 +43,16 @@ fun SecondaryButton(
     enabled: Boolean = true,
     icon: DrawableResource? = null,
     neutral: Boolean = false,
-    color: Color? = null
+    color: Color? = null,
+    // 58dp by default, the height of the primary button it sits beside; a secondary inside a card can be 48dp.
+    height: Dp = 58.dp
 ) {
     val content = color ?: if (neutral) DeepCarbon else PitchGreen
     val border = color?.copy(alpha = if (enabled) 1f else 0.4f)
         ?: (if (neutral) DeepCarbon else PitchGreen).copy(alpha = if (enabled) 0.35f else 0.15f)
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(58.dp),
+        modifier = modifier.fillMaxWidth().height(height),
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.5.dp, border),

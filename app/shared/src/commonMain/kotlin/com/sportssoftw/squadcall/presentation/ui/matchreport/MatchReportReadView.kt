@@ -49,13 +49,13 @@ import squadcall.app.shared.generated.resources.*
  * screen the tab keeps a readable width, centred.
  */
 @Composable
-internal fun ReadView(state: MatchReportUiState.Idle, onSortSelected: (ReportPlayerSort) -> Unit) {
+internal fun ReadView(state: MatchReportUiState.Idle, onSortSelected: (ReportPlayerSort) -> Unit, playerActions: ObservedPlayerActions? = null) {
     BoxWithConstraints(Modifier.fillMaxSize().background(ScreenBackground)) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = readableListPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (state.tab) {
                 ReportTab.PLAYERS -> playersRead(state, onSortSelected)
                 ReportTab.TEAM -> item { TeamReadCard(state) }
-                ReportTab.OPPONENT -> item { OpponentReadCard(state) }
+                ReportTab.OPPONENT -> item { OpponentReadCard(state, playerActions) }
             }
         }
     }
@@ -82,22 +82,23 @@ private fun TeamReadCard(state: MatchReportUiState.Idle) {
 }
 
 @Composable
-private fun OpponentReadCard(state: MatchReportUiState.Idle) {
+private fun OpponentReadCard(state: MatchReportUiState.Idle, playerActions: ObservedPlayerActions?) {
     val f = state.fields
     val texts = listOf(
         Res.string.report_field_strengths to f.opponentStrengths,
         Res.string.report_field_weaknesses to f.opponentWeaknesses,
-        Res.string.report_field_best_players to f.opponentBestPlayers,
         Res.string.report_field_additional_info to f.opponentAdditionalInfo
     ).filter { it.second.isNotBlank() }
     ReportCard {
         CardHeaderWithTactic(state.details.opponentName, f.opponentTactic)
-        if (f.opponentTactic.isBlank() && texts.isEmpty()) {
+        if (f.opponentTactic.isBlank() && texts.isEmpty() && state.details.opponentPlayers.isEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text(stringResource(Res.string.report_nothing_opponent), style = MaterialTheme.typography.bodyMedium, color = SecondaryText)
         } else {
             ReadFields(texts)
         }
+        Spacer(Modifier.height(14.dp))
+        ObservedPlayersSection(state.details.opponentPlayers, playerActions)
     }
 }
 

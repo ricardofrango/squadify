@@ -2,6 +2,7 @@ package com.sportssoftw.squadcall.di
 
 import com.sportssoftw.squadcall.domain.repository.AgeGroupImportRepository
 import com.sportssoftw.squadcall.domain.repository.FeatureFlagsRepository
+import com.sportssoftw.squadcall.domain.repository.OpponentPlayerRepository
 import com.sportssoftw.squadcall.data.remote.FeatureFlagsRepositoryImpl
 import com.sportssoftw.squadcall.domain.config.FeatureFlagsStore
 import com.sportssoftw.squadcall.domain.config.FeatureFlagsKeeper
@@ -23,6 +24,9 @@ import com.sportssoftw.squadcall.domain.service.PushTokenProvider
 import com.sportssoftw.squadcall.domain.service.SessionEventBus
 import com.sportssoftw.squadcall.domain.usecase.*
 import com.sportssoftw.squadcall.presentation.ui.account.AccountViewModel
+import com.sportssoftw.squadcall.presentation.ui.opponentplayer.OpponentPlayerDetailsViewModel
+import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentPlayersViewModel
+import com.sportssoftw.squadcall.presentation.ui.referencedplayers.ReferencedPlayersViewModel
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentDetailsViewModel
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentFormViewModel
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentsViewModel
@@ -166,6 +170,7 @@ val dataModule = module {
     single<SeasonRepository> { SeasonRepositoryImpl(get(), get()) }
     single<AgeGroupRepository> { AgeGroupRepositoryImpl(get(), get()) }
     single<MatchRepository> { MatchRepositoryImpl(get(), get(), get()) }
+    single<OpponentPlayerRepository> { OpponentPlayerRepositoryImpl(get(), get()) }
     single<OpponentRepository> { OpponentRepositoryImpl(get(), get()) }
     single<TrainingPlanRepository> { TrainingPlanRepositoryImpl(get(), get()) }
     single<TrainingSessionRepository> { TrainingSessionRepositoryImpl(get(), get()) }
@@ -298,6 +303,9 @@ val presentationModule = module {
     viewModelOf(::OpponentsViewModel)
     viewModelOf(::OpponentFormViewModel)
     viewModelOf(::OpponentDetailsViewModel)
+    viewModelOf(::OpponentPlayerDetailsViewModel)
+    viewModelOf(::OpponentPlayersViewModel)
+    viewModelOf(::ReferencedPlayersViewModel)
     viewModelOf(::TrainingPlansViewModel)
     viewModelOf(::PlanEditViewModel)
     viewModelOf(::CreateSessionsViewModel)

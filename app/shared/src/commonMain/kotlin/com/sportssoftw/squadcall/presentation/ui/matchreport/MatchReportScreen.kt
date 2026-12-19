@@ -122,7 +122,21 @@ fun MatchReportScreen(
             onReadSortSelected = viewModel::onReadSortSelected,
             onRatingSortSelected = viewModel::onRatingSortSelected,
             onSave = viewModel::onSave,
-            onToastShown = viewModel::onToastShown
+            onToastShown = viewModel::onToastShown,
+            playerActions = (uiState as? MatchReportUiState.Idle)?.takeIf { it.details.canEdit }?.let {
+                ObservedPlayerActions(onAdd = viewModel::openAddPlayer, onEdit = viewModel::openEditPlayer, onRemove = viewModel::removePlayerFromGame)
+            },
+            playerSheetActions = PlayerSheetActions(
+                onDismiss = viewModel::closePlayerSheet,
+                onSearchChanged = viewModel::onPlayerSearchChanged,
+                onFormChanged = viewModel::onPlayerFormChanged,
+                onLinkSaved = viewModel::onLinkSavedPlayer,
+                onEditSaved = viewModel::openEditPlayer,
+                onUnlinkSaved = viewModel::removePlayerFromGame,
+                onSave = viewModel::onSavePlayerForm,
+                onNewPlayer = viewModel::onOpenNewPlayerForm,
+                onBackToPicker = viewModel::onBackToPicker
+            )
         )
     }
 }
@@ -130,6 +144,8 @@ fun MatchReportScreen(
 @Composable
 private fun MatchReportContent(
     uiState: MatchReportUiState,
+    playerActions: ObservedPlayerActions?,
+    playerSheetActions: PlayerSheetActions,
     onNavigateBack: () -> Unit,
     onRetry: () -> Unit,
     onStartEditing: () -> Unit,
@@ -260,14 +276,18 @@ private fun MatchReportContent(
                 )
                 is MatchReportUiState.Idle -> if (uiState.editing) {
                     Row(modifier) {
-                        EditorBody(uiState, wide, onFieldsChanged, onToggleRating, onRate, onClearRating, onRateNext, onRatingSortSelected, Modifier.weight(1f))
+                        EditorBody(uiState, wide, onFieldsChanged, onToggleRating, onRate, onClearRating, onRateNext, onRatingSortSelected, Modifier.weight(1f), playerActions = playerActions)
                         if (wide) EditorActions(uiState, wide = true, onSaveDraft = { onSave(SaveAction.DRAFT) }, onComplete = { showCompleteDialog = true })
                     }
                 } else {
-                    Box(modifier) { ReadView(uiState, onReadSortSelected) }
+                    Box(modifier) { ReadView(uiState, onReadSortSelected, playerActions) }
                 }
             }
         }
+    }
+
+    idle?.playerSheet?.let { sheet ->
+        PlayerSheet(sheet, idle.details.opponentName, idle.opponent, idle.details.opponentPlayers, playerSheetActions)
     }
 
     if (showCompleteDialog && idle != null) {
@@ -483,7 +503,6 @@ private val previewReport = MatchReport(
     positiveAspects = "Pressed high for the first 30 minutes and won the ball back in their half six times.",
     aspectsToImprove = "Communication at corners. Second balls in midfield.",
     opponentTactic = "3-5-2",
-    opponentBestPlayers = "Their #10, quick on the turn.",
     completedAt = Instant.parse("2026-09-28T09:00:00Z"),
     updatedAt = Instant.parse("2026-09-28T09:00:00Z"),
     updatedByUserId = "u1"
@@ -502,7 +521,9 @@ private fun previewIdle(details: MatchReportDetails, editing: Boolean, tab: Repo
 private fun PreviewContent(state: MatchReportUiState) = SquadcallTheme {
     MatchReportContent(
         uiState = state, onNavigateBack = {}, onRetry = {}, onStartEditing = {}, onTabSelected = {}, onFieldsChanged = {},
-        onToggleRating = {}, onRate = { _, _ -> }, onClearRating = {}, onRateNext = {}, onReadSortSelected = {}, onRatingSortSelected = {}, onSave = {}, onToastShown = {}
+        onToggleRating = {}, onRate = { _, _ -> }, onClearRating = {}, onRateNext = {}, onReadSortSelected = {}, onRatingSortSelected = {}, onSave = {}, onToastShown = {},
+        playerActions = null,
+        playerSheetActions = PlayerSheetActions(onDismiss = {}, onSearchChanged = {}, onFormChanged = {}, onLinkSaved = {}, onEditSaved = {}, onSave = {}, onNewPlayer = {}, onBackToPicker = {})
     )
 }
 

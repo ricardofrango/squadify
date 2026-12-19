@@ -6,6 +6,7 @@ import com.sportssoftw.squadcall.domain.repository.ClubPermissionRepository
 import com.sportssoftw.squadcall.domain.repository.MatchPlayerStatsRepository
 import com.sportssoftw.squadcall.domain.repository.MatchReportRepository
 import com.sportssoftw.squadcall.domain.repository.MatchRepository
+import com.sportssoftw.squadcall.domain.repository.OpponentPlayerRepository
 import com.sportssoftw.squadcall.domain.repository.OpponentRepository
 import com.sportssoftw.squadcall.domain.repository.PlayerRepository
 import com.sportssoftw.squadcall.domain.repository.TeamRepository
@@ -58,9 +59,13 @@ class GetMatchReportUseCaseTest {
     private val checkUserPermissionUseCase = CheckUserPermissionUseCase(
         userRepository, teamRepository, playerRepository, ageGroupRepository, transactionManager, clubPermissionRepository
     )
+    private val opponentPlayerRepository = mockk<OpponentPlayerRepository>(relaxed = true)
+    private val opponentPlayerReader = OpponentPlayerReader(
+        opponentPlayerRepository, opponentRepository, matchRepository, teamRepository, mockk(relaxed = true)
+    )
     private val useCase = GetMatchReportUseCase(
         matchRepository, matchReportRepository, matchPlayerStatsRepository, userRepository, teamRepository, opponentRepository,
-        ClubAccessPolicy(checkUserPermissionUseCase), transactionManager
+        opponentPlayerRepository, opponentPlayerReader, ClubAccessPolicy(checkUserPermissionUseCase), transactionManager
     )
 
     private val clubId = "club-1"

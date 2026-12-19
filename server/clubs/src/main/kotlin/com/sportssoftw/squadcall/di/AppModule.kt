@@ -52,6 +52,7 @@ val appModule = module {
     single<MatchPlayerStatsRepository> { ExposedMatchPlayerStatsRepository() }
     single<MatchReportRepository> { ExposedMatchReportRepository() }
     single<OpponentRepository> { ExposedOpponentRepository() }
+    single<OpponentPlayerRepository> { ExposedOpponentPlayerRepository() }
     single<TrainingPlanRepository> { ExposedTrainingPlanRepository() }
     single<TrainingSessionRepository> { ExposedTrainingSessionRepository() }
     single<TrainingExerciseRepository> { ExposedTrainingExerciseRepository() }
@@ -218,10 +219,20 @@ val appModule = module {
     factory { GetTeamsUseCase(get(), get(), get()) }
     factory { CreateMatchUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { GetMatchesUseCase(get(), get(), get(), get(), get()) }
-    factory { GetMatchDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { PlayersToWatchReader(get(), get(), get(), get()) }
+    factory { GetMatchDetailsUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { UpdateMatchUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { DeleteMatchUseCase(get(), get(), get(), get()) }
-    factory { GetMatchReportUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { GetMatchReportUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { OpponentPlayerReader(get(), get(), get(), get(), get()) }
+    factory { LinkOpponentPlayerUseCase(get(), get(), get(), get(), get()) }
+    factory { UnlinkOpponentPlayerUseCase(get(), get(), get(), get()) }
+    factory { GetOpponentPlayerSuggestionsUseCase(get(), get(), get(), get(), get(), get()) }
+    factory { GetOpponentPlayersUseCase(get(), get(), get(), get()) }
+    factory { GetOpponentPlayerFilterOptionsUseCase(get(), get(), get()) }
+    factory { GetOpponentPlayerDetailsUseCase(get(), get(), get(), get(), get()) }
+    factory { UpdateOpponentPlayerUseCase(get(), get(), get(), get()) }
+    factory { DeleteOpponentPlayerUseCase(get(), get(), get(), get()) }
     factory { SaveMatchReportUseCase(get(), get(), get(), get(), get()) }
     factory { UpdateMatchStatusUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { StartMatchUseCase(get(), get(), get(), get(), get(), get(), get()) }

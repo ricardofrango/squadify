@@ -35,6 +35,10 @@ private val MonthShort: List<StringResource> = listOf(
 @Composable
 fun shortDateLabel(date: LocalDate): String = "${date.day} ${stringResource(MonthShort[date.month.ordinal])}"
 
+/** "set" / "Sep" -- the month alone, for a date shown as day and month. */
+@Composable
+fun monthShortLabel(date: LocalDate): String = stringResource(MonthShort[date.month.ordinal])
+
 // The month and day names come from the string resources, in the device's language: kotlinx-datetime's
 // MonthNames/DayOfWeekNames only have English ones, which put "31 Oct" in the Portuguese app.
 

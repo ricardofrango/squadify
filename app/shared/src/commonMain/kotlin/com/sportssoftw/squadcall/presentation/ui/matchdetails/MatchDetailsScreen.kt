@@ -70,6 +70,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.sportssoftw.squadcall.presentation.ui.components.labelRes
 import com.sportssoftw.squadcall.presentation.ui.components.PlayerBadge
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
+import com.sportssoftw.squadcall.presentation.ui.components.UnderlineTab
+import com.sportssoftw.squadcall.presentation.ui.components.UnderlineTabRow
+import com.sportssoftw.squadcall.presentation.ui.components.bleedHorizontally
 import com.sportssoftw.squadcall.presentation.ui.components.isWide
 import com.sportssoftw.squadcall.presentation.ui.theme.screenContentPadding
 import squadcall.app.shared.generated.resources.*
@@ -118,6 +121,8 @@ fun MatchDetailsScreen(
     onOpenRecord: (matchId: String) -> Unit,
     // A player in a finished match's Stats tab: their details, on the match's season.
     onOpenPlayer: (playerId: String, seasonId: String) -> Unit,
+    // A player in the pre-match list of players to watch: their details.
+    onOpenScoutedPlayer: (playerId: String) -> Unit = {},
     refreshOnReturn: Boolean = false,
     viewModel: MatchDetailsViewModel = koinViewModel()
 ) {
@@ -163,7 +168,8 @@ fun MatchDetailsScreen(
                 onOpenCallUp = { onOpenCallUp(matchId) },
                 onOpenReport = { edit -> onOpenReport(matchId, edit) },
                 onOpenRecord = { onOpenRecord(matchId) },
-                onOpenPlayer = onOpenPlayer
+                onOpenPlayer = onOpenPlayer,
+                onOpenScoutedPlayer = onOpenScoutedPlayer
             )
         }
     }
@@ -191,6 +197,7 @@ private fun MatchDetailsContent(
     onOpenReport: (edit: Boolean) -> Unit,
     onOpenRecord: () -> Unit = {},
     onOpenPlayer: (playerId: String, seasonId: String) -> Unit = { _, _ -> },
+    onOpenScoutedPlayer: (playerId: String) -> Unit = {},
     initialTab: FinishedTab = FinishedTab.GENERAL,
     now: Instant = Clock.System.now()
 ) {
@@ -215,8 +222,10 @@ private fun MatchDetailsContent(
                 // The teams and the score are the band below; the bar says when and what kind of game.
                 SquadcallTopBar(
                     // Played: no band, leaving the tabs more room; the result is the General tab's first card.
-                    title = details?.let { whenLabel(it.match.dateTime) } ?: stringResource(Res.string.title_match),
-                    subtitle = details?.let { matchSubtitle(it) },
+                    // Before kickoff the design's bar is just "Jogo"; the time is in the band.
+                    title = if (details?.match?.status == MatchStatus.SCHEDULED) stringResource(Res.string.title_match)
+                        else details?.let { whenLabel(it.match.dateTime) } ?: stringResource(Res.string.title_match),
+                    subtitle = details?.takeIf { it.match.status != MatchStatus.SCHEDULED }?.let { matchSubtitle(it) },
                     onNavigateBack = onNavigateBack,
                     actions = {
                         // A played game's goals and cards can be corrected afterwards, by its staff.
@@ -246,7 +255,9 @@ private fun MatchDetailsContent(
                         }
                     }
                 )
-                if (details != null && !finished) StatusBand(details)
+                if (details != null && !finished) {
+                    if (details.match.status == MatchStatus.SCHEDULED) PreMatchBand(details) else StatusBand(details)
+                }
             }
         },
         bottomBar = {
@@ -279,7 +290,8 @@ private fun MatchDetailsContent(
                     modifier = Modifier.fillMaxSize(),
                     onEditMatch = onEditMatch,
                     onOpenCallUp = onOpenCallUp,
-                    onOpenPlayer = { playerId -> onOpenPlayer(playerId, uiState.details.season.id) }
+                    onOpenPlayer = { playerId -> onOpenPlayer(playerId, uiState.details.season.id) },
+                    onOpenScoutedPlayer = onOpenScoutedPlayer
                 )
             }
         }
@@ -334,6 +346,44 @@ private fun StatusBand(details: MatchDetails) {
             BandName(right.name, nameStyle, nameColor, TextAlign.Start, Modifier.weight(1f, fill = false))
             right.logoUrl?.let { Spacer(Modifier.width(8.dp)); BandCrest(it, right.name) }
         }
+    }
+}
+
+/**
+ * The pre-match band, as the design: each team in a column (crest, then name) with the kickoff time and
+ * its date between them. No score yet, so the time is what the band is for.
+ */
+@Composable
+private fun PreMatchBand(details: MatchDetails) {
+    val us = BandSide(details.team.name, ourSideLogoUrl(details.ageGroup.logoUrl, details.clubLogoUrl), details.score.ourScore)
+    val them = BandSide(details.opponent.shortName ?: details.opponent.name, details.opponent.logoUrl, details.score.opponentScore)
+    val (left, right) = if (details.match.venue.ourSideFirst()) us to them else them to us
+    val date = details.match.dateTime.toLocalDateTime(TimeZone.currentSystemDefault()).date
+    Row(
+        Modifier.fillMaxWidth().background(ClubChrome).padding(start = 16.dp, end = 16.dp, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PreMatchTeam(left, Modifier.weight(1f))
+        Column(Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(timeLabel(details.match.dateTime), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black), color = Color.White)
+            Text(weekdayDateLabel(date), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+        }
+        PreMatchTeam(right, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun PreMatchTeam(side: BandSide, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ClubLogo(side.logoUrl, side.name.take(2).uppercase(), size = 44.dp, background = Color.White, initialsColor = DeepCarbon)
+        Text(
+            side.name,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -394,7 +444,8 @@ private fun MatchBody(
     modifier: Modifier,
     onEditMatch: (UpdateMatchRequest) -> Unit,
     onOpenCallUp: () -> Unit,
-    onOpenPlayer: (playerId: String) -> Unit
+    onOpenPlayer: (playerId: String) -> Unit,
+    onOpenScoutedPlayer: (playerId: String) -> Unit
 ) {
     val details = state.details
     val view = details.preKickoffView()
@@ -410,28 +461,55 @@ private fun MatchBody(
     // A finished match isn't shown here but by FinishedMatchBody (its report card included).
     BoxWithConstraints(modifier) {
         val wide = isWide
+        // The design's body: the tabs (phone) sit right under the band, the sections 8dp apart. On the phone
+        // only the sections scroll; the tabs stay pinned. Wide scrolls the whole body.
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenContentPadding(),
+            Modifier.fillMaxSize()
+                .then(if (wide) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(PaddingValues(start = ScreenPadding.Horizontal, top = if (wide) 4.dp else 0.dp, end = ScreenPadding.Horizontal, bottom = 16.dp)),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             state.transientError?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth())
             }
             val onSetType = if (canEditMatch) { { showEdit = true } } else null
+            // The sections sit in tabs (the design's pre-match): Details, Call-up and, for the report's readers
+            // before kickoff, the players to watch. Wide: Details stays on the left, the rest are tabs on the right.
+            val tabs = preMatchTabs(wide, details.canSeePlayersToWatch)
+            var tab by rememberSaveable { mutableStateOf(PreMatchTab.DETAILS) }
+            val selected = tab.takeIf { it in tabs } ?: tabs.first()
+            val callUpCount = if (view.section == PreKickoffSection.PLAYERS) calledUpForDisplay(details).size.toString() else null
+            val tabItems = tabs.map {
+                when (it) {
+                    PreMatchTab.DETAILS -> UnderlineTab(stringResource(Res.string.label_details_section))
+                    PreMatchTab.CALL_UP -> UnderlineTab(stringResource(Res.string.label_call_up), callUpCount)
+                    PreMatchTab.WATCH -> UnderlineTab(stringResource(Res.string.report_tab_opponent), details.playersToWatchCount.takeIf { n -> n > 0 }?.toString())
+                }
+            }
             if (wide) {
-                // Wide: Details and the call-up side by side, two equal columns, centred.
+                // Wide: Details and the tabs side by side, two equal columns, centred.
                 Row(Modifier.widthIn(max = WideBodyMaxWidth).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         DetailsSection(details, first, onSetType)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CallUpSection(details, view, first, onOpenCallUp, onOpenPlayer)
+                        if (tabs.size > 1) UnderlineTabRow(tabItems, tabs.indexOf(selected), { tab = tabs[it] })
+                        PreMatchContent(selected, details, view, onSetType, onOpenCallUp, onOpenPlayer, onOpenScoutedPlayer)
                     }
                 }
             } else {
-                DetailsSection(details, first, onSetType)
-                CallUpSection(details, view, first = false, onOpenCallUp = onOpenCallUp, onOpenPlayer = onOpenPlayer)
+                // Phone: the tab bar runs edge to edge, as the design's phone tabs do.
+                if (tabs.size > 1) UnderlineTabRow(
+                    tabItems,
+                    tabs.indexOf(selected),
+                    { tab = tabs[it] },
+                    modifier = Modifier.bleedHorizontally(ScreenPadding.Horizontal).padding(bottom = 4.dp),
+                    flat = true
+                )
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    PreMatchContent(selected, details, view, onSetType, onOpenCallUp, onOpenPlayer, onOpenScoutedPlayer)
+                }
             }
         }
     }
@@ -443,6 +521,24 @@ private fun MatchBody(
             onSave = { onEditMatch(it); showEdit = false },
             onDismiss = { showEdit = false }
         )
+    }
+}
+
+/** The selected pre-kickoff tab's section. */
+@Composable
+private fun PreMatchContent(
+    tab: PreMatchTab,
+    details: MatchDetails,
+    view: PreKickoffView,
+    onSetType: (() -> Unit)?,
+    onOpenCallUp: () -> Unit,
+    onOpenPlayer: (playerId: String) -> Unit,
+    onOpenScoutedPlayer: (playerId: String) -> Unit
+) {
+    when (tab) {
+        PreMatchTab.DETAILS -> DetailsSection(details, first = true, onEdit = onSetType)
+        PreMatchTab.CALL_UP -> CallUpSection(details, view, first = true, onOpenCallUp = onOpenCallUp, onOpenPlayer = onOpenPlayer)
+        PreMatchTab.WATCH -> PlayersToWatchSection(details, onOpenPlayer = onOpenScoutedPlayer)
     }
 }
 
@@ -968,6 +1064,40 @@ private fun MatchDetailsScheduledCanManagePreview() {
         )
     }
 }
+
+/** The players-to-watch tab with [count] players (the list shows at most five). */
+@Composable
+private fun PlayersToWatchPreview(count: Int) {
+    SquadcallTheme {
+        val opponent = sampleDetails(MatchStatus.SCHEDULED, canManage = true).opponent
+        val seen = listOf(
+            OpponentPlayerSummary(
+                player = OpponentPlayer(id = "op1", opponentId = opponent.id, shirtNumber = 10, name = "Rodrigo Almeida", birthYear = 2013, position = OpponentPlayerPosition.WINGER, notes = "Left-footed, very fast."),
+                opponentName = opponent.name, gamesSeen = 3,
+                lastSeen = OpponentPlayerAppearance("m0", Instant.parse("2026-12-14T10:00:00Z"), "Sub 13", null, 3, 2)
+            ),
+            OpponentPlayerSummary(
+                player = OpponentPlayer(id = "op2", opponentId = opponent.id, shirtNumber = null, name = null, birthYear = null, position = null, notes = null),
+                opponentName = opponent.name, gamesSeen = 1,
+                lastSeen = OpponentPlayerAppearance("m0", Instant.parse("2026-12-12T10:00:00Z"), "Sub 13", null, 1, 1)
+            )
+        )
+        val details = sampleDetails(MatchStatus.SCHEDULED, canManage = true).copy(
+            canSeePlayersToWatch = true,
+            playersToWatch = seen.take(count.coerceAtMost(seen.size)),
+            playersToWatchCount = count
+        )
+        Column(Modifier.background(ScreenBackground).padding(16.dp)) { PlayersToWatchSection(details) {} }
+    }
+}
+
+@Preview
+@Composable
+private fun MatchDetailsPlayersToWatchPreview() = PlayersToWatchPreview(count = 2)
+
+@Preview
+@Composable
+private fun MatchDetailsPlayersToWatchEmptyPreview() = PlayersToWatchPreview(count = 0)
 
 /** A long opponent name with a crest: two lines, then "…", the crest at full size. */
 @Composable

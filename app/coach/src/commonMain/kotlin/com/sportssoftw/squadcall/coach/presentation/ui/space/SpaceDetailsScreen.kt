@@ -71,6 +71,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.isWide
 import com.sportssoftw.squadcall.presentation.ui.components.shortWindow
 import com.sportssoftw.squadcall.presentation.ui.components.previewPlans
 import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentsBrowser
+import com.sportssoftw.squadcall.presentation.ui.referencedplayers.ReferencedPlayersBrowser
 import com.sportssoftw.squadcall.presentation.ui.theme.ClubChrome
 import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
@@ -84,6 +85,7 @@ import squadcall.app.coach.generated.resources.coach_home_my_space
 import squadcall.app.coach.generated.resources.msg_space_details_failed
 import squadcall.app.coach.generated.resources.space_details_new_opponent
 import squadcall.app.coach.generated.resources.space_details_tab_opponents
+import squadcall.app.coach.generated.resources.space_details_tab_players
 import squadcall.app.coach.generated.resources.space_details_tab_settings
 import squadcall.app.shared.generated.resources.ic_back
 import squadcall.app.shared.generated.resources.ic_calendar
@@ -105,6 +107,8 @@ fun SpaceDetailsScreen(
     onOpenAgeGroup: (ageGroupId: String) -> Unit,
     onEditAgeGroup: (ageGroupId: String) -> Unit,
     onOpenOpponent: (opponentId: String) -> Unit,
+    // A referenced player in the Jogadores tab: its details.
+    onOpenPlayer: (playerId: String) -> Unit,
     onCreateOpponent: (name: String) -> Unit,
     onSeePlans: () -> Unit,
     onSpaceDeleted: () -> Unit,
@@ -146,6 +150,13 @@ fun SpaceDetailsScreen(
             OpponentsBrowser(
                 spaceId, onOpponentClick = { onOpenOpponent(it.id) }, onCreateOpponent = onCreateOpponent, refresh = refresh,
                 // Room under the last row for "Novo adversário", which floats over the list.
+                listBottomPadding = 88.dp
+            )
+        },
+        players = {
+            ReferencedPlayersBrowser(
+                spaceId, onOpenPlayer = onOpenPlayer,
+                // Room under the last row, as the opponents list has.
                 listBottomPadding = 88.dp
             )
         },
@@ -201,6 +212,8 @@ private fun SpaceDetailsContent(
     onNavigateBack: () -> Unit,
     onRetry: () -> Unit,
     opponents: @Composable () -> Unit,
+    // The referenced players (Adversários › Jogadores), a tab between the opponents and the settings.
+    players: @Composable () -> Unit,
     onCreateOpponent: () -> Unit,
     // Definições, given its pane's modifier.
     settings: @Composable (Modifier) -> Unit,
@@ -240,6 +253,7 @@ private fun SpaceDetailsContent(
                         Box(Modifier.weight(1f).fillMaxHeight()) { settings(Modifier) }
                     }
                     tab == OPPONENTS_TAB -> opponents()
+                    tab == PLAYERS_TAB -> players()
                     else -> settings(Modifier)
                 }
             }
@@ -254,7 +268,8 @@ private fun SpaceDetailsContent(
 internal fun mySpaceSideBySide(wide: Boolean, short: Boolean): Boolean = wide && !short
 
 private const val OPPONENTS_TAB = 0
-private const val SETTINGS_TAB = 1
+private const val PLAYERS_TAB = 1
+private const val SETTINGS_TAB = 2
 
 /**
  * Definições, from [state] (the space and its plan, `/spaces`) and [ageGroups] (the space's details): a spinner until
@@ -333,7 +348,11 @@ private fun SpaceHeader(
                 indicator = { TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(tab), width = 64.dp, color = PitchGreen) },
                 divider = {}
             ) {
-                listOf(OPPONENTS_TAB to Res.string.space_details_tab_opponents, SETTINGS_TAB to Res.string.space_details_tab_settings).forEach { (index, label) ->
+                listOf(
+                    OPPONENTS_TAB to Res.string.space_details_tab_opponents,
+                    PLAYERS_TAB to Res.string.space_details_tab_players,
+                    SETTINGS_TAB to Res.string.space_details_tab_settings
+                ).forEach { (index, label) ->
                     Tab(
                         selected = tab == index,
                         onClick = { onSelectTab(index) },
@@ -406,7 +425,7 @@ private fun SpaceDetailsPreviewContent(initialTab: Int = OPPONENTS_TAB) {
         CompositionLocalProvider(LocalPlans provides previewPlans) {
             val loaded = SpaceDetailsUiState.Loaded(previewDetails)
             SpaceDetailsContent(
-                loaded, "space-1", onNavigateBack = {}, onRetry = {}, opponents = {}, onCreateOpponent = {},
+                loaded, "space-1", onNavigateBack = {}, onRetry = {}, opponents = {}, players = {}, onCreateOpponent = {},
                 initialTab = initialTab,
                 settings = { modifier ->
                     SettingsPane(
@@ -449,6 +468,6 @@ private fun SpaceDetailsLandscapePreview() {
 @Composable
 private fun SpaceDetailsFailedPreview() {
     SquadcallTheme {
-        SpaceDetailsContent(SpaceDetailsUiState.Failed, "space-1", onNavigateBack = {}, onRetry = {}, opponents = {}, onCreateOpponent = {}, settings = {})
+        SpaceDetailsContent(SpaceDetailsUiState.Failed, "space-1", onNavigateBack = {}, onRetry = {}, opponents = {}, players = {}, onCreateOpponent = {}, settings = {})
     }
 }

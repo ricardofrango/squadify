@@ -3,6 +3,7 @@ package com.sportssoftw.squadcall.domain.usecase
 import com.sportssoftw.squadcall.domain.access.ClubAccessPolicy
 import com.sportssoftw.squadcall.domain.repository.AgeGroupRepository
 import com.sportssoftw.squadcall.domain.repository.MatchEventRepository
+import com.sportssoftw.squadcall.domain.repository.OpponentPlayerRepository
 import com.sportssoftw.squadcall.domain.repository.MatchRepository
 import com.sportssoftw.squadcall.domain.repository.MatchPlayerStatsRepository
 import com.sportssoftw.squadcall.domain.repository.MatchReportRepository
@@ -21,6 +22,7 @@ import com.sportssoftw.squadcall.model.Club
 import com.sportssoftw.squadcall.model.ClubRole
 import com.sportssoftw.squadcall.model.ClubStatus
 import com.sportssoftw.squadcall.model.Match
+import com.sportssoftw.squadcall.model.OpponentPlayer
 import com.sportssoftw.squadcall.model.MatchStatus
 import com.sportssoftw.squadcall.model.MatchReportStatus
 import com.sportssoftw.squadcall.model.MatchPlayerStats
@@ -72,10 +74,15 @@ class GetMatchDetailsUseCaseTest {
     private val matchReportRepository = mockk<MatchReportRepository>()
     private val matchPlayerStatsRepository = mockk<MatchPlayerStatsRepository>()
     private val clubRepository = mockk<ClubRepository>()
+    private val opponentPlayerRepository = mockk<OpponentPlayerRepository>(relaxed = true)
+    private val playersToWatchReader = PlayersToWatchReader(
+        opponentPlayerRepository, matchRepository, teamRepository,
+        OpponentPlayerReader(opponentPlayerRepository, opponentRepository, matchRepository, teamRepository, matchEventRepository)
+    )
     private val useCase = GetMatchDetailsUseCase(
         matchRepository, opponentRepository, teamRepository, ageGroupRepository, seasonRepository,
         playerRepository, matchEventRepository, matchReportRepository, matchPlayerStatsRepository, userRepository,
-        ClubAccessPolicy(checkUserPermissionUseCase), transactionManager, clubRepository
+        ClubAccessPolicy(checkUserPermissionUseCase), transactionManager, clubRepository, playersToWatchReader
     )
 
     private val clubId = "club-1"
@@ -320,5 +327,56 @@ class GetMatchDetailsUseCaseTest {
         coEvery { playerRepository.getPlayersByAgeGroup(ag1) } returns listOf(player("p-called"), player("p-free"))
 
         assertEquals(null, useCase(parent.id, matchId).report)
+    }
+
+    // The pre-match list ("Jogadores a observar"): shown before kickoff to the report's readers only.
+    @Test
+    fun aCoachSeesThePlayersToWatchBeforeKickoff() = runBlocking {
+        val coach = stubCoachOf("coach")
+        baseStubs()
+        coEvery { opponentPlayerRepository.getByOpponent("opp-1") } returns
+            listOf(OpponentPlayer("op-1", "opp-1", shirtNumber = 7, name = "Rui", birthYear = 2011))
+        coEvery { opponentPlayerRepository.matchIdsByPlayers(any()) } returns emptyMap()
+        coEvery { matchRepository.getMatchesByOpponent("opp-1") } returns emptyList()
+        coEvery { teamRepository.getTeamsByClub(clubId) } returns listOf(team)
+
+        val d = useCase(coach.id, matchId)
+
+        assertTrue(d.canSeePlayersToWatch)
+        assertEquals(1, d.playersToWatchCount)
+        assertEquals("op-1", d.playersToWatch.single().player.id)
+    }
+
+    @Test
+    fun thePlayersToWatchSectionIsGoneAfterKickoff() = runBlocking {
+        val coach = stubCoachOf("coach")
+        baseStubs()
+        coEvery { matchRepository.getMatchById(matchId) } returns match.copy(status = MatchStatus.LIVE, kickoffAt = Instant.fromEpochMilliseconds(2))
+        coEvery { opponentPlayerRepository.getByOpponent("opp-1") } returns
+            listOf(OpponentPlayer("op-1", "opp-1", shirtNumber = 7, name = "Rui", birthYear = 2011))
+
+        val d = useCase(coach.id, matchId)
+
+        assertFalse(d.canSeePlayersToWatch)
+        assertEquals(0, d.playersToWatchCount)
+        assertTrue(d.playersToWatch.isEmpty())
+    }
+
+    @Test
+    fun thePlayersToWatchSectionIsHiddenFromPeopleWhoCannotReadTheReport() = runBlocking {
+        val parent = user("parent")
+        coEvery { userRepository.findById(parent.id) } returns parent
+        coEvery { userRepository.getUserRoleInClub(parent.id, clubId) } returns ClubRole.MEMBER
+        coEvery { ageGroupRepository.getUserRoleInAgeGroup(parent.id, ag1) } returns null
+        // A parent of a player in the age group can open the game, but not its report.
+        coEvery { playerRepository.getPlayersByUser(parent.id) } returns listOf(player("p-called"))
+        baseStubs()
+        coEvery { opponentPlayerRepository.getByOpponent("opp-1") } returns
+            listOf(OpponentPlayer("op-1", "opp-1", shirtNumber = 7, name = "Rui", birthYear = 2011))
+
+        val d = useCase(parent.id, matchId)
+
+        assertFalse(d.canSeePlayersToWatch)
+        assertTrue(d.playersToWatch.isEmpty())
     }
 }

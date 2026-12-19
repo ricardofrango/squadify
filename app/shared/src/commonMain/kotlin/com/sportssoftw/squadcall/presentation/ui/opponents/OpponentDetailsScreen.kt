@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,6 +85,10 @@ import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallClubTheme
 import com.sportssoftw.squadcall.presentation.ui.theme.SuccessGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
+import com.sportssoftw.squadcall.presentation.ui.components.UnderlineTab
+import com.sportssoftw.squadcall.presentation.ui.components.UnderlineTabRow
+import com.sportssoftw.squadcall.presentation.ui.components.bleedHorizontally
+import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 import com.sportssoftw.squadcall.presentation.ui.theme.screenContentPadding
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
@@ -91,6 +96,10 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import squadcall.app.shared.generated.resources.Res
+import squadcall.app.shared.generated.resources.opp_tab_games
+import squadcall.app.shared.generated.resources.opp_info_empty
+import squadcall.app.shared.generated.resources.opp_tab_info
+import squadcall.app.shared.generated.resources.tab_players
 import squadcall.app.shared.generated.resources.btn_directions
 import squadcall.app.shared.generated.resources.btn_retry
 import squadcall.app.shared.generated.resources.cd_edit_opponent
@@ -124,19 +133,26 @@ import kotlin.time.Instant
  * contact and notes when filled. Two columns on a wide screen. The pencil (Edit opponent) shows only
  * with permission.
  */
+/** The opponent screen's tabs; the Matches tab is the head-to-head and the games. */
+private enum class OpponentTab { GAMES, PLAYERS, INFO }
+
 @Composable
 fun OpponentDetailsScreen(
     opponentId: String,
     onNavigateBack: () -> Unit,
     onOpenMatch: (matchId: String) -> Unit,
     onEdit: () -> Unit,
+    // A referenced player in the Players tab: its details.
+    onOpenPlayer: (playerId: String) -> Unit = {},
     // True right after returning from Edit opponent: reload.
     refresh: Boolean = false,
-    viewModel: OpponentDetailsViewModel = koinViewModel()
+    viewModel: OpponentDetailsViewModel = koinViewModel(),
+    playersViewModel: OpponentPlayersViewModel = koinViewModel()
 ) {
     SquadcallClubTheme {
         val state = viewModel.state.collectSettledState()
-        LaunchedEffect(opponentId) { viewModel.load(opponentId) }
+        val playersState by playersViewModel.state.collectAsStateWithLifecycle()
+        LaunchedEffect(opponentId) { viewModel.load(opponentId); playersViewModel.load(opponentId) }
         LaunchedEffect(refresh) { if (refresh) viewModel.load(opponentId, force = true) }
         val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
         val snackbarHostState = remember { SnackbarHostState() }
@@ -148,13 +164,16 @@ fun OpponentDetailsScreen(
         OpponentDetailsContent(
             state = state,
             isRefreshing = isRefreshing,
-            onRefresh = { viewModel.refresh(opponentId) },
+            onRefresh = { viewModel.refresh(opponentId); playersViewModel.load(opponentId, force = true) },
             snackbarHostState = snackbarHostState,
             onNavigateBack = onNavigateBack,
             onEdit = onEdit,
             onRetry = { viewModel.load(opponentId, force = true) },
             onSeasonSelected = viewModel::onSeasonSelected,
-            onOpenMatch = onOpenMatch
+            onOpenMatch = onOpenMatch,
+            playersState = playersState,
+            onOpenPlayer = onOpenPlayer,
+            onRetryPlayers = playersViewModel::retry
         )
     }
 }
@@ -171,9 +190,13 @@ private fun OpponentDetailsContent(
     // Pull-to-refresh: the content stays under the small indicator.
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    playersState: OpponentPlayersUiState = OpponentPlayersUiState.Loading,
+    onOpenPlayer: (playerId: String) -> Unit = {},
+    onRetryPlayers: () -> Unit = {}
 ) {
     val details = (state as? OpponentDetailsUiState.Idle)?.details
+    var tab by rememberSaveable { mutableStateOf(OpponentTab.GAMES) }
     Scaffold(
         contentWindowInsets = ScreenWindowInsets,
         containerColor = ScreenBackground,
@@ -211,6 +234,7 @@ private fun OpponentDetailsContent(
                         Column(Modifier.weight(1.2f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             HeadToHeadCard(d, state.seasonId, onSeasonSelected, onOpenMatch)
                             MatchesSection(d, onOpenMatch)
+                            ReferencedPlayersCard(playersState, onOpenPlayer, onRetryPlayers)
                         }
                     }
                 } else {
@@ -219,11 +243,46 @@ private fun OpponentDetailsContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         HeaderCard(d)
-                        StadiumCard(d.opponent)
-                        HeadToHeadCard(d, state.seasonId, onSeasonSelected, onOpenMatch)
-                        MatchesSection(d, onOpenMatch)
-                        ContactCard(d.opponent)
-                        NotesCard(d.opponent)
+                        // The design's tabs: Matches | Players | Info, under the header, edge to edge.
+                        UnderlineTabRow(
+                            tabs = listOf(
+                                UnderlineTab(stringResource(Res.string.opp_tab_games)),
+                                UnderlineTab(
+                                    stringResource(Res.string.tab_players),
+                                    (playersState as? OpponentPlayersUiState.Idle)?.players?.size?.takeIf { it > 0 }?.toString()
+                                ),
+                                UnderlineTab(stringResource(Res.string.opp_tab_info))
+                            ),
+                            selected = tab.ordinal,
+                            onSelect = { tab = OpponentTab.entries[it] },
+                            modifier = Modifier.bleedHorizontally(ScreenPadding.Horizontal),
+                            flat = true
+                        )
+                        when (tab) {
+                            OpponentTab.GAMES -> {
+                                HeadToHeadCard(d, state.seasonId, onSeasonSelected, onOpenMatch)
+                                MatchesSection(d, onOpenMatch)
+                            }
+                            OpponentTab.PLAYERS -> ReferencedPlayersCard(playersState, onOpenPlayer, onRetryPlayers)
+                            OpponentTab.INFO -> {
+                                val o = d.opponent
+                                val hasInfo = o.stadiumName != null || o.stadiumAddress != null ||
+                                    o.contactEmail != null || o.contactPhone != null || o.notes != null
+                                if (hasInfo) {
+                                    StadiumCard(o)
+                                    ContactCard(o)
+                                    NotesCard(o)
+                                } else {
+                                    StatsCard {
+                                        Text(
+                                            stringResource(Res.string.opp_info_empty),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = StatsSecondaryText
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             } }

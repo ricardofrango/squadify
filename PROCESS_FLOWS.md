@@ -3121,6 +3121,7 @@ The coach server has its own Postgres database (`squadcall_coach_dev` locally, i
 | Games: `matches`, `match_call_ups`, `match_events`, `match_lineup_changes`, `match_player_stats`, `match_reports` | yes | yes |
 | Training: `training_plans`, `training_sessions`, `training_exercises`, `training_session_exercises`, `training_ratings` | yes | yes |
 | Age group copy: `export_grants`, `import_links`, `import_records` (§14) | yes (V37) | yes (V13) |
+| Opponent players: `opponent_players`, `match_opponent_players` (§15) | yes (V42) | yes (V18) |
 | `club_permission_overrides`, `invites`, `user_players` | yes | no (no configurable permissions, no email invites, no parent accounts) |
 | `space_plans`, `plan_requests`, `staff_invites`, `store_subscriptions` | no | yes (plans, payments, staff join codes) |
 
@@ -3643,3 +3644,41 @@ Every record created is remembered in `import_records` (kind and source id to it
 **The copy's tables** (§12): `export_grants` (a token's SHA-256, its user, `expires_at`, `used_at`), `import_links` (club, source address, source age group, its copy) and `import_records` (club, source address, source age group, `kind`, source id, copy id). Clubs `V37__age_group_import.sql`, coach `V13__age_group_import.sql`.
 
 **Tests:** `CoachAgeGroupImportTest`, `CoachAgeGroupImportMatchesTest` (a result typed in afterwards keeps its minutes), `CoachGoalkeeperOnGoalsAgainstTest`, `FeatureFlagsTest` (the import refused while its flag is off) and the app's `AgeGroupImportRepositoryImplTest`.
+
+---
+
+## 15. Opponent Players (the Scouting List)
+
+The opponent's scouted players, kept across games (TECHNICAL_DECISIONS §103). Shared by both servers through the game routes.
+
+**The tables.** `opponent_players` (`opponent_id` → `opponents`, cascading; `created_by` → `users`, set null on delete; `shirt_number` 1-99, `birth_year` 1900-2100 and `rating` 0-10 as checks; `rating` is `numeric(3,1)`, one decimal place; `V43` clubs, `V19` coach) and `match_opponent_players` (`match_id` → `matches` and `opponent_player_id` → `opponent_players`, both cascading, the composite primary key). `match_reports.opponent_best_players` is dropped (`V42` clubs, `V18` coach).
+
+**Linking a player to a game** (`LinkOpponentPlayerUseCase`, `POST /matches/{id}/opponent-players`)
+- The game must be FINISHED and the caller must pass the report's edit gate (`requireManageMatch`).
+- With an existing `opponentPlayerId`: the player must belong to the game's opponent, or it's refused.
+- With a new `player`: the fields are checked (at least one filled; shirt 1-99; birth year 1900 to this year; name at most 255), the player is created under the game's opponent, then linked.
+- The link is idempotent. Returns the player's summary (games seen, the last one).
+
+**Unlinking** (`UnlinkOpponentPlayerUseCase`, `DELETE /matches/{id}/opponent-players/{playerId}`): the report's edit gate; removes the link only. 404 when there was no link.
+
+**Suggestions** (`GetOpponentPlayerSuggestionsUseCase`, `GET /opponents/{id}/players?q=&matchId=`): the report's read gate, with `matchId` the game's scope (so an age group's staff can use it from their game), without it the opponent's club. `q` matches the name (accents folded) or the shirt number.
+
+**The Players tab** (`GetOpponentPlayersUseCase`, `GET /opponent-players`): the club's players across its opponents, paged, filtered by opponent, position, birth year and search, with the total. The club-level read gate (coordinators and admins in the clubs app; see §103's known limit).
+
+**The list's filter choices** (`GetOpponentPlayerFilterOptionsUseCase`, `GET /opponent-players/filters?clubId`): the club's saved players only, the opponents that have players (by name), the positions they have, their birth years (newest first), and `ratingAbove`: each whole N from 0 to 9 that the highest rating is above. The list filters with `ratingAbove=N` (rating strictly greater than N). The read gate is the same as the list's. The filters offer these choices and hide any filter with nothing to pick, so the list never offers a choice with no players behind it.
+
+**A player** (`GetOpponentPlayerDetailsUseCase`, `UpdateOpponentPlayerUseCase`, `DeleteOpponentPlayerUseCase`; `GET|PATCH|DELETE /opponent-players/{id}`). The details show every game the player was seen in, newest first, and whether the caller may edit or delete. Editing follows `requireEditOpponent`, deleting `requireDeleteOpponent`. Deleting removes the player and every link to them.
+
+**Batched reads** (`OpponentPlayerReader`): a list of players reads the links, the opponents and their games once each, and the score of every started game in one query, however many players there are.
+
+**Pre-match** (`GetMatchDetailsUseCase` → `PlayersToWatchReader`): before kickoff and for the report's readers, `playersToWatch` (at most five) of the players who were seen in a game of this age group or are born in its years, the most recently seen first, with `playersToWatchCount` in all. After kickoff, or for anyone who can't read the report, the section is not shown (`canSeePlayersToWatch` false).
+
+**The report** (`GetMatchReportUseCase`): `opponentPlayers` lists the players linked to the game.
+
+**Tests:** `OpponentPlayerUseCasesTest` (incl. the filter choices), `PlayersToWatchReaderTest`, `GetMatchDetailsUseCaseTest` (the pre-match section), `CoachOpponentPlayerRoutesTest`, and the schema checks.
+
+**In the coach app (the report's opponent tab).** Only the report's editors see the add button and the row menu (`canEdit`); the read view shows the list only.
+- **Add:** "Adicionar jogador" opens the sheet on the saved players (`suggestions`, searchable by number or name). The row's "+" links the player (`linkToMatch` with `opponentPlayerId`): the "+" spins, then the row shows "Neste jogo", and the sheet stays open. Tapping the row opens its edit form instead. "Novo jogador" opens the form; saving creates the player, links it and returns to the list with it marked "Neste jogo".
+- **Edit:** the row's menu, "Editar jogador", opens the form pre-filled. Saving calls `update` and replaces the row everywhere it shows. This sheet has no removal.
+- **Before kickoff (the match's tabs, `MatchBody`).** Phone: Detalhes | Convocatória | Adversário; the Adversário tab (`PlayersToWatchSection`) lists `playersToWatch` from `GetMatchDetailsUseCase`, up to five, the count in its pill. Wide: Detalhes on the left, Convocatória | Adversário on the right. The tab exists only when `canSeePlayersToWatch` is true (before kickoff, for the report's readers). The rows are the report's rows without the menu, with the game count, the "Visto a <date>" line and its W/D/L pill. Tapping a row opens the opponent player's detail (`OpponentPlayerDetailsScreen`, route `Screen.ScoutedPlayer`, `GET /opponent-players/{playerId}`): the number, name, birth year and position, the club (opens the opponent's screen), the notes and every game the player was seen in with its score (opens that game). Edit (`PATCH`) and delete (`DELETE`, after a confirmation) show in the top bar only when the server says `canEdit` / `canDelete`. The opponent's details screen has a Players tab (`OpponentPlayersViewModel`): the same server list as the add sheet (`GET /opponents/{opponentId}/players`), each row opens that player's detail. The club-wide list (`ReferencedPlayersScreen`, `GET /opponent-players?clubId`, paged, filtered by opponent, position and birth year, searched) is reached from the clubs app's More menu ("Jogadores referenciados") and from the coach app's space as the Jogadores tab (`ReferencedPlayersBrowser`).
+- **Take off this game:** the row's menu, "Retirar deste jogo", calls `unlinkFromMatch`. The row goes; the opponent's player stays on the list. A failure keeps the row and shows the save error.

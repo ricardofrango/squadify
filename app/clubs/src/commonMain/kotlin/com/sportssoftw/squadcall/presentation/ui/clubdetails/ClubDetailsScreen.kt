@@ -213,6 +213,7 @@ fun ClubDetailsScreen(
     // The club's player list -- its own screen, not a tab under this bottom bar.
     onNavigateToPlayers: () -> Unit = {},
     onNavigateToOpponents: () -> Unit = {},
+    onNavigateToReferencedPlayers: () -> Unit = {},
     // A Home missing-plan alert: the plan editor of that age group and period.
     onNavigateToEditPlan: (ageGroupId: String, level: TrainingPlanLevel, periodStart: LocalDate) -> Unit = { _, _, _ -> },
     onNavigateToRateSession: (sessionId: String) -> Unit = {},
@@ -249,6 +250,7 @@ fun ClubDetailsScreen(
             onNavigateToEditClub = onNavigateToEditClub,
             onNavigateToPlayers = onNavigateToPlayers,
             onNavigateToOpponents = onNavigateToOpponents,
+            onNavigateToReferencedPlayers = onNavigateToReferencedPlayers,
             onNavigateToEditPlan = onNavigateToEditPlan,
             onNavigateToRateSession = onNavigateToRateSession,
             onSwitchClub = onSwitchClub,
@@ -854,6 +856,7 @@ private fun ClubDetailsContent(
     onNavigateToEditClub: () -> Unit,
     onNavigateToPlayers: () -> Unit = {},
     onNavigateToOpponents: () -> Unit = {},
+    onNavigateToReferencedPlayers: () -> Unit = {},
     onNavigateToEditPlan: (ageGroupId: String, level: TrainingPlanLevel, periodStart: LocalDate) -> Unit = { _, _, _ -> },
     onNavigateToRateSession: (sessionId: String) -> Unit = {},
     onSwitchClub: () -> Unit = {},
@@ -990,6 +993,7 @@ private fun ClubDetailsContent(
             // Players is its own screen now; it slides in over the open panel like the other rows.
             onPlayers = onNavigateToPlayers,
             onOpponents = onNavigateToOpponents,
+            onReferencedPlayers = onNavigateToReferencedPlayers,
             onClubSettings = onNavigateToEditClub,
             onAddSeason = { onNavigateToCreateSeason(clubName) },
             onCreateAgeGroup = { if (details.seasons.isNotEmpty()) onNavigateToCreateAgeGroups(clubName, sport, null) },

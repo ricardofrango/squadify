@@ -89,7 +89,6 @@ class SaveMatchReportUseCaseTest {
         useCase(coach.id, matchId, SaveMatchReportRequest(
             tactic = " 4-4-2 ", positiveAspects = "Pressing", teamNotes = "   ",
             opponentTactic = " 3-5-2 ",
-            opponentBestPlayers = "Their #10",
             ratings = listOf(MatchPlayerRatingInput("p1", 8), MatchPlayerRatingInput("p2", null)),
             complete = true
         ))
@@ -97,7 +96,6 @@ class SaveMatchReportUseCaseTest {
         assertEquals("4-4-2", saved.captured.tactic)
         assertEquals("Pressing", saved.captured.positiveAspects)
         assertNull(saved.captured.teamNotes, "blank text is stored as null")
-        assertEquals("Their #10", saved.captured.opponentBestPlayers)
         assertEquals("3-5-2", saved.captured.opponentTactic)
         assertNotNull(saved.captured.completedAt)
         assertEquals(coach.id, saved.captured.updatedByUserId)

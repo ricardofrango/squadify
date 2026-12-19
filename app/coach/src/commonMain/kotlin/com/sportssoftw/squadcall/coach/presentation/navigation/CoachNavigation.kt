@@ -268,6 +268,7 @@ private fun coachScreens(navigator: AppNavigator, deepLinkRoute: String?): Scree
             onOpenAgeGroup = { ageGroupId -> navigator.navigate(Screen.AgeGroupDetails(ageGroupId)) },
             onEditAgeGroup = { ageGroupId -> navigator.navigate(Screen.EditAgeGroup(ageGroupId)) },
             onOpenOpponent = { opponentId -> navigator.navigate(Screen.OpponentDetails(opponentId)) },
+            onOpenPlayer = { playerId -> navigator.navigate(Screen.ScoutedPlayer(playerId)) },
             onCreateOpponent = { name -> navigator.navigate(Screen.CreateOpponent(screen.spaceId, name = name)) },
             onSeePlans = { navigator.navigate(Screen.Plans) },
             // The space is gone: back to Home, which lists what's left.

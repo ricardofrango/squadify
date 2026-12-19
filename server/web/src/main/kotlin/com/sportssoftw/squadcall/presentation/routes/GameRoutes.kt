@@ -52,8 +52,85 @@ fun Route.gameRoutes(tokens: JwtTokens) {
     val getAgeGroupSeasonRecordUseCase by inject<GetAgeGroupSeasonRecordUseCase>()
     val getFullStatsUseCase by inject<GetFullStatsUseCase>()
     val getPlayerSeasonStatsUseCase by inject<GetPlayerSeasonStatsUseCase>()
+    val linkOpponentPlayer by inject<LinkOpponentPlayerUseCase>()
+    val unlinkOpponentPlayer by inject<UnlinkOpponentPlayerUseCase>()
+    val getOpponentPlayerSuggestions by inject<GetOpponentPlayerSuggestionsUseCase>()
+    val getOpponentPlayers by inject<GetOpponentPlayersUseCase>()
+    val getOpponentPlayerFilterOptions by inject<GetOpponentPlayerFilterOptionsUseCase>()
+    val getOpponentPlayerDetails by inject<GetOpponentPlayerDetailsUseCase>()
+    val updateOpponentPlayer by inject<UpdateOpponentPlayerUseCase>()
+    val deleteOpponentPlayer by inject<DeleteOpponentPlayerUseCase>()
 
     authenticate("auth-jwt") {
+        // The opponent's scouting list (docs/superpowers/specs/2026-12-17-opponent-players-design.md): the
+        // saved players of one opponent for the add sheet, the club's Players tab, and one player.
+        route("/opponents/{opponentId}/players") {
+            get {
+                val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
+                val opponentId = call.parameters["opponentId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
+                val params = call.request.queryParameters
+                call.respond(getOpponentPlayerSuggestions(currentUserId, opponentId, params["matchId"], params["q"]))
+            }
+        }
+        route("/opponent-players") {
+            // The referenced players list's filter choices: the opponents, positions and birth years it has.
+            route("/filters") {
+                get {
+                    val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
+                    val clubId = call.request.queryParameters["clubId"] ?: return@get call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorResponse("clubId is required", "VAL_001")
+                    )
+                    call.respond(getOpponentPlayerFilterOptions(currentUserId, clubId))
+                }
+            }
+            get {
+                val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
+                val params = call.request.queryParameters
+                val clubId = params["clubId"] ?: return@get call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("clubId is required", "VAL_001")
+                )
+                val position = params["position"]?.let { raw ->
+                    OpponentPlayerPosition.entries.firstOrNull { it.name == raw }
+                        ?: return@get call.respond(HttpStatusCode.BadRequest, ErrorResponse("position must be GOALKEEPER, DEFENDER, MIDFIELD, WINGER or STRIKER", "VAL_001"))
+                }
+                val birthYear = params["birthYear"]?.let { raw ->
+                    raw.toIntOrNull() ?: return@get call.respond(HttpStatusCode.BadRequest, ErrorResponse("birthYear must be a year", "VAL_001"))
+                }
+                // "Rating above N": N is a whole number from 0 to 9, as the filter offers it.
+                val ratingAbove = params["ratingAbove"]?.let { raw ->
+                    raw.toIntOrNull()?.takeIf { it in 0..9 }
+                        ?: return@get call.respond(HttpStatusCode.BadRequest, ErrorResponse("ratingAbove must be a whole number from 0 to 9", "VAL_001"))
+                }
+                call.respond(
+                    getOpponentPlayers(
+                        currentUserId, clubId, params["opponentId"], position, birthYear, ratingAbove, params["q"],
+                        limit = Paging.limitOf(params["limit"]) ?: Paging.PAGE_SIZE,
+                        offset = Paging.offsetOf(params["offset"])
+                    )
+                )
+            }
+            route("/{playerId}") {
+                get {
+                    val currentUserId = call.userId ?: return@get call.respond(HttpStatusCode.Unauthorized)
+                    val playerId = call.parameters["playerId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
+                    call.respond(getOpponentPlayerDetails(currentUserId, playerId))
+                }
+                patch {
+                    val currentUserId = call.userId ?: return@patch call.respond(HttpStatusCode.Unauthorized)
+                    val playerId = call.parameters["playerId"] ?: return@patch call.respond(HttpStatusCode.BadRequest)
+                    call.respond(updateOpponentPlayer(currentUserId, playerId, call.receive<OpponentPlayerInput>()))
+                }
+                delete {
+                    val currentUserId = call.userId ?: return@delete call.respond(HttpStatusCode.Unauthorized)
+                    val playerId = call.parameters["playerId"] ?: return@delete call.respond(HttpStatusCode.BadRequest)
+                    deleteOpponentPlayer(currentUserId, playerId)
+                    call.respond(HttpStatusCode.NoContent)
+                }
+            }
+        }
+
         route("/matches") {
             get {
                 val clubId = call.request.queryParameters["clubId"] ?: return@get call.respond(
@@ -136,6 +213,24 @@ fun Route.gameRoutes(tokens: JwtTokens) {
                         val matchId = call.parameters["matchId"] ?: return@put call.respond(HttpStatusCode.BadRequest)
                         val request = call.receive<SaveMatchReportRequest>()
                         call.respond(saveMatchReportUseCase(currentUserId, matchId, request))
+                    }
+                }
+
+                // The game's opponent players (the report's "Jogadores a observar"). Linking a new player
+                // creates it under the opponent first; unlinking leaves the player on the opponent's list.
+                route("/opponent-players") {
+                    post {
+                        val currentUserId = call.userId ?: return@post call.respond(HttpStatusCode.Unauthorized)
+                        val matchId = call.parameters["matchId"] ?: return@post call.respond(HttpStatusCode.BadRequest)
+                        val request = call.receive<LinkOpponentPlayerRequest>()
+                        call.respond(HttpStatusCode.Created, linkOpponentPlayer(currentUserId, matchId, request))
+                    }
+                    delete("/{playerId}") {
+                        val currentUserId = call.userId ?: return@delete call.respond(HttpStatusCode.Unauthorized)
+                        val matchId = call.parameters["matchId"] ?: return@delete call.respond(HttpStatusCode.BadRequest)
+                        val playerId = call.parameters["playerId"] ?: return@delete call.respond(HttpStatusCode.BadRequest)
+                        unlinkOpponentPlayer(currentUserId, matchId, playerId)
+                        call.respond(HttpStatusCode.NoContent)
                     }
                 }
 

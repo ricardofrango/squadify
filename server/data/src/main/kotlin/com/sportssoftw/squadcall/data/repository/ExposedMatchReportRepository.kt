@@ -38,7 +38,6 @@ class ExposedMatchReportRepository : MatchReportRepository {
             it[opponentTactic] = report.opponentTactic
             it[opponentStrengths] = report.opponentStrengths
             it[opponentWeaknesses] = report.opponentWeaknesses
-            it[opponentBestPlayers] = report.opponentBestPlayers
             it[opponentAdditionalInfo] = report.opponentAdditionalInfo
             it[completedAt] = report.completedAt
             it[updatedAt] = report.updatedAt
@@ -64,7 +63,6 @@ class ExposedMatchReportRepository : MatchReportRepository {
         opponentTactic = row[MatchReports.opponentTactic],
         opponentStrengths = row[MatchReports.opponentStrengths],
         opponentWeaknesses = row[MatchReports.opponentWeaknesses],
-        opponentBestPlayers = row[MatchReports.opponentBestPlayers],
         opponentAdditionalInfo = row[MatchReports.opponentAdditionalInfo],
         completedAt = row[MatchReports.completedAt],
         updatedAt = row[MatchReports.updatedAt],
