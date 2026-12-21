@@ -117,6 +117,8 @@ import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 import org.jetbrains.compose.resources.stringResource
 import squadcall.app.shared.generated.resources.*
 import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.atan2
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -126,7 +128,7 @@ import kotlin.math.roundToInt
 
 private val FieldColor = Color(0xFF173321)
 // Futsal's court: a dark wood floor (the developer, 2026-11-06), its planks running the length.
-private val CourtColor = Color(0xFF4A3424)
+internal val CourtColor = Color(0xFF4A3424)
 private val TokenFill = Color(0xFF2C2C2E)
 
 /**
@@ -270,11 +272,33 @@ internal fun PitchField(
     }
 }
 
-private fun DrawScope.drawPitchLines(horizontal: Boolean, ourGoalAtStart: Boolean) {
-    val inset = 8.dp.toPx()
+/**
+ * How a pitch's markings look away from the live match (an exercise's drawing): brighter, drawn to scale
+ * at any size, and without the small extras a thumbnail can't show. [inset] is the space around the
+ * markings, as a fraction of the pitch's width.
+ */
+internal class PitchLook(val line: Color, val ours: Color, val theirs: Color, val inset: Float)
+
+/**
+ * The area inside the touch lines. For a [half] it runs on below the canvas, so that the halfway line
+ * falls on the bottom edge and only the half with the goal at the top shows.
+ */
+private fun DrawScope.markedField(look: PitchLook?, half: Boolean, stroke: Float): Rect {
+    val inset = look?.let { it.inset * size.width } ?: 8.dp.toPx()
+    val bottom = if (half) 2 * (size.height - stroke / 2) - inset else size.height - inset
+    return Rect(inset, inset, size.width - inset, bottom)
+}
+
+/** The football pitch's markings. [half] draws only their half, upright, with its goal at the top. */
+internal fun DrawScope.drawPitchLines(horizontal: Boolean, ourGoalAtStart: Boolean, half: Boolean = false, look: PitchLook? = null) {
+    if (half) clipRect { pitchLines(horizontal = false, ourGoalAtStart = true, half = true, look) }
+    else pitchLines(horizontal, ourGoalAtStart, half = false, look)
+}
+
+private fun DrawScope.pitchLines(horizontal: Boolean, ourGoalAtStart: Boolean, half: Boolean, look: PitchLook?) {
     val stroke = Stroke(width = 1.5.dp.toPx())
-    val line = Color.White.copy(alpha = 0.22f)
-    val field = Rect(inset, inset, size.width - inset, size.height - inset)
+    val line = look?.line ?: Color.White.copy(alpha = 0.22f)
+    val field = markedField(look, half, stroke.width)
     fun at(along: Float, across: Float): Offset {
         val p = pitchPoint(along, across, horizontal, ourGoalAtStart)
         return Offset(field.left + p.x * field.width, field.top + p.y * field.height)
@@ -284,28 +308,56 @@ private fun DrawScope.drawPitchLines(horizontal: Boolean, ourGoalAtStart: Boolea
         val b = at(alongTo, acrossTo)
         drawRect(color, topLeft = Offset(min(a.x, b.x), min(a.y, b.y)), size = Size(abs(a.x - b.x), abs(a.y - b.y)), style = stroke)
     }
-    drawRoundRect(line, topLeft = field.topLeft, size = field.size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = stroke)
+    val corner = if (look == null) 4.dp.toPx() else 0f
+    drawRoundRect(line, topLeft = field.topLeft, size = field.size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner), style = stroke)
     drawLine(line, at(0.5f, 0f), at(0.5f, 1f), strokeWidth = stroke.width)
-    drawCircle(line, radius = min(field.width, field.height) * 0.12f, center = at(0.5f, 0.5f), style = stroke)
     // Our end reads a little brighter than theirs.
-    val ours = Color.White.copy(alpha = 0.30f)
-    val theirs = Color.White.copy(alpha = 0.12f)
-    box(0f, 0.16f, 0.22f, 0.78f, ours)
-    box(0f, 0.06f, 0.38f, 0.62f, ours)
-    box(1f, 0.84f, 0.22f, 0.78f, theirs)
-    box(1f, 0.94f, 0.38f, 0.62f, theirs)
+    val ours = look?.ours ?: Color.White.copy(alpha = 0.30f)
+    val theirs = look?.theirs ?: Color.White.copy(alpha = 0.12f)
+    if (look == null) {
+        drawCircle(line, radius = min(field.width, field.height) * 0.12f, center = at(0.5f, 0.5f), style = stroke)
+        box(0f, 0.16f, 0.22f, 0.78f, ours)
+        box(0f, 0.06f, 0.38f, 0.62f, ours)
+        box(1f, 0.84f, 0.22f, 0.78f, theirs)
+        box(1f, 0.94f, 0.38f, 0.62f, theirs)
+        return
+    }
+    // To scale: the lines are 101 by 64 metres here, the pitch's 105 by 68 less the space around them.
+    val metre = min(field.width, field.height) / 64f
+    drawCircle(line, radius = 9.15f * metre, center = at(0.5f, 0.5f), style = stroke)
+    drawCircle(line, radius = 0.4f * metre, center = at(0.5f, 0.5f))
+    for ((goal, inward, color) in listOf(Triple(0f, 1f, ours), Triple(1f, -1f, theirs))) {
+        box(goal, goal + inward * 16.5f / 101f, 0.5f - 20.16f / 64f, 0.5f + 20.16f / 64f, color)
+        box(goal, goal + inward * 5.5f / 101f, 0.5f - 9.16f / 64f, 0.5f + 9.16f / 64f, color)
+        val spot = at(goal + inward * 11f / 101f, 0.5f)
+        drawCircle(color, radius = 0.35f * metre, center = spot)
+        // The arc: the part of the 9.15 m around the spot that's outside the box, towards halfway.
+        val towards = at(0.5f, 0.5f) - spot
+        val middle = atan2(towards.y, towards.x) * 180f / PI.toFloat()
+        val side = acos(5.5f / 9.15f) * 180f / PI.toFloat()
+        val radius = 9.15f * metre
+        drawArc(
+            color, startAngle = middle - side, sweepAngle = 2 * side, useCenter = false,
+            topLeft = spot - Offset(radius, radius), size = Size(2 * radius, 2 * radius), style = stroke
+        )
+    }
 }
 
 /**
  * A futsal court, 40 by 20 metres, on [CourtColor]'s wood: the planks, the touch lines and halfway line,
  * the 3 m centre circle, each penalty area (6 m quarter circles from the posts joined by a straight
  * line, a little darker), the 6 m and 10 m penalty marks, the corner arcs and the substitution zones on
- * one touch line. Turned like the football pitch ([pitchPoint]); our end a little brighter.
+ * one touch line. Turned like the football pitch ([pitchPoint]); our end a little brighter. [half] draws
+ * only their half, upright, with its goal at the top. With a [look], no corner arcs or substitution zones.
  */
-private fun DrawScope.drawFutsalCourt(horizontal: Boolean, ourGoalAtStart: Boolean) {
-    val inset = 8.dp.toPx()
+internal fun DrawScope.drawFutsalCourt(horizontal: Boolean, ourGoalAtStart: Boolean, half: Boolean = false, look: PitchLook? = null) {
+    if (half) clipRect { futsalCourt(horizontal = false, ourGoalAtStart = true, half = true, look) }
+    else futsalCourt(horizontal, ourGoalAtStart, half = false, look)
+}
+
+private fun DrawScope.futsalCourt(horizontal: Boolean, ourGoalAtStart: Boolean, half: Boolean, look: PitchLook?) {
     val stroke = Stroke(width = 1.5.dp.toPx())
-    val field = Rect(inset, inset, size.width - inset, size.height - inset)
+    val field = markedField(look, half, stroke.width)
     // A point on the court in metres: [along] from our goal line (0 to 40), [across] from our left (0 to 20).
     fun at(along: Float, across: Float): Offset {
         val p = pitchPoint(along / 40f, across / 20f, horizontal, ourGoalAtStart)
@@ -315,21 +367,23 @@ private fun DrawScope.drawFutsalCourt(horizontal: Boolean, ourGoalAtStart: Boole
     // The planks: thin seams along the court's length, every 1.25 m across it.
     val seam = Color.Black.copy(alpha = 0.14f)
     val grain = Color.White.copy(alpha = 0.025f)
+    val acrossPx = if (horizontal) field.height else field.width
+    val seamWidth = if (look == null) 1.dp.toPx() else acrossPx * 0.06f / 20f
+    val mark = if (look == null) 2.dp.toPx() else acrossPx * 0.2f / 20f
     for (i in 1 until 16) {
         val across = i * 1.25f
         if (i % 2 == 0) {
             val a = at(0f, across); val b = at(40f, across + 1.25f)
             drawRect(grain, topLeft = Offset(min(a.x, b.x), min(a.y, b.y)), size = Size(abs(a.x - b.x), abs(a.y - b.y)))
         }
-        drawLine(seam, at(0f, across), at(40f, across), strokeWidth = 1.dp.toPx())
+        drawLine(seam, at(0f, across), at(40f, across), strokeWidth = seamWidth)
     }
 
-    val line = Color.White.copy(alpha = 0.32f)
+    val line = look?.line ?: Color.White.copy(alpha = 0.32f)
     drawRect(line, topLeft = field.topLeft, size = field.size, style = stroke)
     drawLine(line, at(20f, 0f), at(20f, 20f), strokeWidth = stroke.width)
-    val acrossPx = if (horizontal) field.height else field.width
     drawCircle(line, radius = acrossPx * 3f / 20f, center = at(20f, 10f), style = stroke)
-    drawCircle(line, radius = 2.dp.toPx(), center = at(20f, 10f))
+    drawCircle(line, radius = mark, center = at(20f, 10f))
 
     // The penalty area from a goal line at [goal] (0 or 40), [inward] pointing into the court.
     fun penaltyArea(goal: Float, inward: Float, color: Color) {
@@ -349,12 +403,13 @@ private fun DrawScope.drawFutsalCourt(horizontal: Boolean, ourGoalAtStart: Boole
         arc(11.5f, 90, 0)    // across to the right post's arc, back to the goal line
         drawPath(area, Color.Black.copy(alpha = 0.12f))
         drawPath(area, color, style = stroke)
-        drawCircle(color, radius = 2.dp.toPx(), center = at(goal + inward * 6f, 10f))
-        drawCircle(color, radius = 2.dp.toPx(), center = at(goal + inward * 10f, 10f))
+        drawCircle(color, radius = mark, center = at(goal + inward * 6f, 10f))
+        drawCircle(color, radius = mark, center = at(goal + inward * 10f, 10f))
     }
     // Our end reads a little brighter than theirs.
-    penaltyArea(0f, 1f, Color.White.copy(alpha = 0.40f))
-    penaltyArea(40f, -1f, Color.White.copy(alpha = 0.20f))
+    penaltyArea(0f, 1f, look?.ours ?: Color.White.copy(alpha = 0.40f))
+    penaltyArea(40f, -1f, look?.theirs ?: Color.White.copy(alpha = 0.20f))
+    if (look != null) return
 
     // The corner arcs (25 cm, drawn a touch bigger to be seen).
     val corner = 4.dp.toPx()
