@@ -8,7 +8,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.domain.usecase.GetTrainingSessionUseCase
 import com.sportssoftw.squadcall.domain.usecase.TrainingExercisesUseCase
-import com.sportssoftw.squadcall.model.SaveExerciseRequest
 import com.sportssoftw.squadcall.model.TrainingExercise
 import com.sportssoftw.squadcall.model.TrainingSessionDetails
 import com.sportssoftw.squadcall.presentation.errorMessage
@@ -22,26 +21,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.msg_exercise_save_failed
-
-/** The new / edit exercise form (design 39h). Duration is typed as text and must be a positive number. */
-data class ExerciseForm(
-    val name: String = "",
-    val description: String = "",
-    val duration: String = "",
-    val objectives: String = ""
-) {
-    val durationMinutes: Int? get() = duration.trim().toIntOrNull()
-    val valid: Boolean get() = name.isNotBlank() && (duration.isBlank() || (durationMinutes ?: 0) > 0)
-
-    fun toRequest() = SaveExerciseRequest(
-        name = name.trim(),
-        description = description.trim().ifEmpty { null },
-        durationMinutes = durationMinutes,
-        objectives = objectives.trim().ifEmpty { null }
-    )
-}
-
-internal fun TrainingExercise.toForm() = ExerciseForm(name, description.orEmpty(), durationMinutes?.toString().orEmpty(), objectives.orEmpty())
 
 /** The library filtered by [query] on name and description, leaving out what the session already has. */
 internal fun filterLibrary(library: List<TrainingExercise>, query: String, inSession: Set<String>): List<TrainingExercise> {
@@ -57,14 +36,11 @@ data class ExerciseLibraryUiState(
     val query: String = "",
     // Picked, in the order picked (they're added in that order).
     val selected: List<String> = emptyList(),
-    // The form, when creating (editing == null) or editing an exercise.
-    val form: ExerciseForm? = null,
-    val editing: TrainingExercise? = null,
     val saving: Boolean = false,
     val error: String? = null
 )
 
-/** Add exercises to a session from its age group's library, create new ones, edit them (design 39h). */
+/** Add exercises to a session from its age group's library (design 39h). The designer creates and edits them. */
 class ExerciseLibraryViewModel(
     private val getTrainingSessionUseCase: GetTrainingSessionUseCase,
     private val trainingExercisesUseCase: TrainingExercisesUseCase
@@ -91,6 +67,19 @@ class ExerciseLibraryViewModel(
         viewModelScope.launch { fetch(sessionId) }
     }
 
+    /**
+     * The designer saved an exercise: read the library and the session again. The rows stay, but nothing can
+     * be added until it's done: the session may have a new exercise, which adding to the old list would drop.
+     */
+    fun reload() {
+        val id = sessionId ?: return
+        _state.update { it.copy(loading = true, loadFailed = false) }
+        viewModelScope.launch {
+            fetch(id)
+            _state.update { if (it.loadFailed) it.copy(session = null) else it }
+        }
+    }
+
     /** A pull-to-refresh: the server, not the cache, for the session and the library. */
     fun refreshContent() {
         val id = sessionId ?: return
@@ -113,41 +102,11 @@ class ExerciseLibraryViewModel(
         it.copy(selected = if (exerciseId in it.selected) it.selected - exerciseId else it.selected + exerciseId)
     }
 
-    fun newExercise() = _state.update { it.copy(form = ExerciseForm(name = it.query.trim()), editing = null, error = null) }
-    fun edit(exercise: TrainingExercise) = _state.update { it.copy(form = exercise.toForm(), editing = exercise, error = null) }
-    fun closeForm() = _state.update { it.copy(form = null, editing = null, error = null) }
-    fun onFormChange(form: ExerciseForm) = _state.update { it.copy(form = form, error = null) }
-
     /** Adds the picked exercises after the session's own. */
     fun addSelected() {
         val s = _state.value
-        if (s.selected.isEmpty()) return
+        if (s.selected.isEmpty() || s.loading || s.saving) return
         addToSession(s.selected)
-    }
-
-    /** New: saves it to the library and adds it to the session. Edit: saves it everywhere it's used. */
-    fun saveForm() {
-        val s = _state.value
-        val form = s.form ?: return
-        val ageGroupId = s.session?.ageGroup?.id ?: return
-        if (!form.valid || s.saving) return
-        viewModelScope.launch {
-            _state.update { it.copy(saving = true, error = null) }
-            try {
-                val editing = s.editing
-                if (editing != null) {
-                    val updated = trainingExercisesUseCase.update(editing.id, form.toRequest())
-                    _state.update { st -> st.copy(saving = false, form = null, editing = null, library = st.library.map { if (it.id == updated.id) updated else it }) }
-                } else {
-                    val created = trainingExercisesUseCase.create(ageGroupId, form.toRequest())
-                    _state.update { it.copy(library = it.library + created) }
-                    addToSession(listOf(created.id))
-                }
-            } catch (e: Exception) {
-                val message = errorMessage(e, Res.string.msg_exercise_save_failed)
-                _state.update { it.copy(saving = false, error = message) }
-            }
-        }
     }
 
     private fun addToSession(ids: List<String>) {

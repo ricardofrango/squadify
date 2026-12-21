@@ -33,6 +33,7 @@ import com.sportssoftw.squadcall.presentation.ui.playerdetails.PlayerDetailsScre
 import com.sportssoftw.squadcall.presentation.ui.teamdetails.TeamDetailsScreen
 import com.sportssoftw.squadcall.presentation.ui.training.CreateSessionsScreen
 import com.sportssoftw.squadcall.presentation.ui.training.ExerciseLibraryScreen
+import com.sportssoftw.squadcall.presentation.ui.training.designer.ExerciseDesignerScreen
 import com.sportssoftw.squadcall.presentation.ui.training.MonthPlanScreen
 import com.sportssoftw.squadcall.presentation.ui.training.PeriodPlanEditScreen
 import com.sportssoftw.squadcall.presentation.ui.training.RatePlayersScreen
@@ -589,10 +590,29 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
 
     screen<Screen.ExerciseLibrary> { backStackEntry ->
         val screen: Screen.ExerciseLibrary = backStackEntry.toRoute()
+        val exerciseSaved by backStackEntry.savedStateHandle
+            .getStateFlow(KEY_CLUB_STRUCTURE_CHANGED, false)
+            .collectAsStateWithLifecycle()
+        if (exerciseSaved) navigator.consumeAndCascadeStructureChanged(backStackEntry)
         ExerciseLibraryScreen(
             sessionId = screen.sessionId,
             onNavigateBack = { navigator.popBackStack() },
             onAdded = {
+                navigator.setIfAlive(navigator.previousBackStackEntry, KEY_CLUB_STRUCTURE_CHANGED, true)
+                navigator.popBackStack()
+            },
+            onDesign = { exerciseId -> navigator.navigate(Screen.ExerciseDesigner(screen.sessionId, exerciseId)) },
+            refresh = exerciseSaved
+        )
+    }
+
+    screen<Screen.ExerciseDesigner> { backStackEntry ->
+        val screen: Screen.ExerciseDesigner = backStackEntry.toRoute()
+        ExerciseDesignerScreen(
+            sessionId = screen.sessionId,
+            exerciseId = screen.exerciseId,
+            onNavigateBack = { navigator.popBackStack() },
+            onSaved = {
                 navigator.setIfAlive(navigator.previousBackStackEntry, KEY_CLUB_STRUCTURE_CHANGED, true)
                 navigator.popBackStack()
             }

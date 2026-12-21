@@ -40,6 +40,8 @@ class NavigationTest {
             Screen.FullStats(ageGroupId = "a1"),
             Screen.Opponents("c1", select = true, ageGroupId = "a1"),
             Screen.CreateOpponent("c1", name = "Benfica & Co"),
+            Screen.ExerciseDesigner("s1"),
+            Screen.ExerciseDesigner("s1", exerciseId = "e1"),
             Screen.PlayerDetails("p1", seasonId = "s1", statsFilter = "OFFICIAL")
         )
         screens.forEach { assertEquals(it, screenFromRoute(it.toRoute()), it.toRoute()) }

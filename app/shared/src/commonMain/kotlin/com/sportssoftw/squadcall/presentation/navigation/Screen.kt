@@ -289,6 +289,11 @@ sealed class Screen {
     @SerialName("exercise-library")
     data class ExerciseLibrary(val sessionId: String) : Screen()
 
+    // Draw an exercise and fill in its details: a new one for the session, or [exerciseId] from its library.
+    @Serializable
+    @SerialName("exercise-designer")
+    data class ExerciseDesigner(val sessionId: String, val exerciseId: String? = null) : Screen()
+
     // Rate players after a training session (design 39g).
     @Serializable
     @SerialName("rate-training")
