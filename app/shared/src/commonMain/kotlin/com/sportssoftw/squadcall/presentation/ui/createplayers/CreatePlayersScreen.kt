@@ -210,7 +210,7 @@ private fun CreatePlayersContent(
                 .padding(paddingValues)
                 .background(ScreenBackground)
         ) {
-            // Fixed header: intro + "add row" -- stays put as the list below grows, instead of
+            // Fixed header: "add row" -- stays put as the list below grows, instead of
             // scrolling out of reach. On a phone lying down it would leave a sliver for the rows,
             // so there it's the first thing in the scrolling list.
             val headerScrolls = maxHeight < 480.dp
@@ -218,13 +218,6 @@ private fun CreatePlayersContent(
                 modifier = modifier,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = stringResource(
-                        if (oldestBirthYear != null) Res.string.msg_players_intro_into_age_group else Res.string.msg_players_intro
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = DeepCarbon.copy(alpha = 0.6f)
-                )
                 OutlinedButton(
                     onClick = onAddRow,
                     modifier = Modifier.fillMaxWidth(),
