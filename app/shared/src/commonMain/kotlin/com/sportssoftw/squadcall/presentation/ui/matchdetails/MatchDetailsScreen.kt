@@ -476,7 +476,8 @@ private fun MatchBody(
         Column(
             Modifier.fillMaxSize()
                 .then(if (wide) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(PaddingValues(start = ScreenPadding.Horizontal, top = if (wide) 4.dp else 0.dp, end = ScreenPadding.Horizontal, bottom = 16.dp)),
+                // The 16dp at the end scrolls with the sections on the phone, or it stood as a fixed strip over the ad.
+                .padding(PaddingValues(start = ScreenPadding.Horizontal, top = if (wide) 4.dp else 0.dp, end = ScreenPadding.Horizontal, bottom = if (wide) 16.dp else 0.dp)),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -517,7 +518,7 @@ private fun MatchBody(
                     modifier = Modifier.bleedHorizontally(ScreenPadding.Horizontal).padding(bottom = 4.dp),
                     flat = true
                 )
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
                     PreMatchContent(selected, details, view, onSetType, onOpenCallUp, onOpenPlayer, onOpenScoutedPlayer)
                 }
             }
