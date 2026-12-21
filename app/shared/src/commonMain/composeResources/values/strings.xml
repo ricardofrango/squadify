@@ -1374,7 +1374,10 @@
     <string name="label_library">%1$s LIBRARY</string>
     <string name="label_library_subtitle">%1$s library</string>
     <string name="label_used_n">Used %1$d×</string>
-    <string name="btn_add_n_exercises">Add %1$d exercises</string>
+    <plurals name="btn_add_n_exercises">
+        <item quantity="one">Add %1$d exercise</item>
+        <item quantity="other">Add %1$d exercises</item>
+    </plurals>
     <string name="title_new_exercise">New exercise</string>
     <string name="title_edit_exercise">Edit exercise</string>
     <string name="label_exercise_name">Name *</string>

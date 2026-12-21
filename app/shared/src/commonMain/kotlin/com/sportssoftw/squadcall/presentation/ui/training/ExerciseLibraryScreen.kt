@@ -95,10 +95,10 @@ import com.sportssoftw.squadcall.presentation.ui.training.designer.label
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import squadcall.app.shared.generated.resources.Res
-import squadcall.app.shared.generated.resources.btn_add_n_exercises
 import squadcall.app.shared.generated.resources.btn_new
 import squadcall.app.shared.generated.resources.btn_saving_changes
 import squadcall.app.shared.generated.resources.cd_clear_search
@@ -122,6 +122,7 @@ import squadcall.app.shared.generated.resources.lib_no_results
 import squadcall.app.shared.generated.resources.lib_no_results_help
 import squadcall.app.shared.generated.resources.msg_library_empty
 import squadcall.app.shared.generated.resources.msg_library_no_match
+import squadcall.app.shared.generated.resources.btn_add_n_exercises
 import squadcall.app.shared.generated.resources.title_add_exercises
 
 /**
@@ -217,7 +218,8 @@ private fun ExerciseLibraryContent(
             if (!keyboardOnShortWindow()) Surface(color = Color.White, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.safeSidesPadding().padding(horizontal = ScreenPadding.Horizontal, vertical = if (short) 8.dp else 14.dp), horizontalAlignment = Alignment.End) {
                     PrimaryLoadingButton(
-                        text = stringResource(Res.string.btn_add_n_exercises, state.selected.size),
+                        text = if (state.selected.isEmpty()) stringResource(Res.string.title_add_exercises)
+                            else pluralStringResource(Res.plurals.btn_add_n_exercises, state.selected.size, state.selected.size),
                         submittingText = stringResource(Res.string.btn_saving_changes),
                         isLoading = state.saving,
                         enabled = state.selected.isNotEmpty() && !state.loading && !state.saving,
