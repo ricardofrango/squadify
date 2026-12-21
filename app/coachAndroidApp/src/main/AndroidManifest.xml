@@ -35,6 +35,18 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Android App Links: a link to the web app (e.g. the marketing site's "Use in your browser")
+                 opens this app when it's installed. Verified against the host's /.well-known/assetlinks.json;
+                 the host is per build, from build.gradle.kts. The app opens on its home screen. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="${appLinkHost}" />
+            </intent-filter>
         </activity>
         <!-- Allows the other app's copy of an age group: asks for consent, then returns a grant (only started explicitly). -->
         <activity

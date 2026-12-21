@@ -102,6 +102,10 @@ android {
         // clicks of ours that could get an account banned). The prod flavor sets the developer's own below.
         manifestPlaceholders["adMobAppId"] = "ca-app-pub-3940256099942544~3347511713"
         buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
+        // Android App Links: links to the web app open this app when it's installed. The host must serve
+        // /.well-known/assetlinks.json naming this package (TECHNICAL_DECISIONS, the coach web app). Dev and
+        // staging claim the staging web app; dev isn't verified there, so its links stay in the browser.
+        manifestPlaceholders["appLinkHost"] = "stg-coach.squadcallapp.com"
     }
     packaging {
         resources {
@@ -135,6 +139,7 @@ android {
             // The developer's AdMob app and its Free-plan banner (the only build that serves real ads).
             manifestPlaceholders["adMobAppId"] = "ca-app-pub-3440435107955103~3537164483"
             buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3440435107955103/6563103870\"")
+            manifestPlaceholders["appLinkHost"] = "coach.squadcallapp.com"
         }
     }
     signingConfigs {
