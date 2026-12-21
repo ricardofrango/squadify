@@ -9,6 +9,14 @@ import com.sportssoftw.squadcall.model.CreateMatchRequest
 import com.sportssoftw.squadcall.model.CreateOpponentRequest
 import com.sportssoftw.squadcall.model.CreatePlayer
 import com.sportssoftw.squadcall.model.CreatePlayersRequest
+import com.sportssoftw.squadcall.model.DiagramColor
+import com.sportssoftw.squadcall.model.DiagramItem
+import com.sportssoftw.squadcall.model.DiagramItemKind
+import com.sportssoftw.squadcall.model.DiagramPitch
+import com.sportssoftw.squadcall.model.DiagramPosition
+import com.sportssoftw.squadcall.model.DiagramStep
+import com.sportssoftw.squadcall.model.ExerciseDiagram
+import com.sportssoftw.squadcall.model.ExerciseExtras
 import com.sportssoftw.squadcall.model.ExportGrantResponse
 import com.sportssoftw.squadcall.model.Match
 import com.sportssoftw.squadcall.model.MatchType
@@ -45,6 +53,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.time.Clock
 import org.junit.Test
@@ -206,6 +215,55 @@ class CoachAgeGroupImportTest {
             val second = importUseCase(benId, benSpace, "https://ana.example", exportBundle())
             assertEquals(1, second.teams)
             assertEquals(1, second.matches)
+        } finally {
+            stopKoin()
+        }
+    }
+
+    // What the exercise designer adds travels with the copy: the drawing, players, space, tags, format and ages.
+    @Test
+    fun anExercisesDrawingIsCopied() = testApplication {
+        application { module() }
+        val api = jsonClient()
+
+        val ana = api.signUp()
+        val setup = api.post("/v1/space") {
+            json(ana, SetUpSpaceRequest("Ana's team", SportType.FOOTBALL, AgeGroupItemRequest("Sub-12", 2015, 2015, teamSize = 4), "Sub-12 A"))
+        }.body<SpaceSetup>()
+        api.setPlan(setup.space.id, PlanLimits.PRO)
+        val diagram = ExerciseDiagram(
+            pitch = DiagramPitch.HALF,
+            items = listOf(DiagramItem("a", DiagramItemKind.PLAYER, DiagramColor.RED, "7"), DiagramItem("b", DiagramItemKind.MINI_GOAL)),
+            steps = listOf(
+                DiagramStep(mapOf("a" to DiagramPosition(0.25f, 0.3f), "b" to DiagramPosition(0.6f, 0.7f, rotation = 90))),
+                DiagramStep(mapOf("a" to DiagramPosition(0.4f, 0.5f), "b" to DiagramPosition(0.6f, 0.7f, rotation = 180)))
+            )
+        )
+        val extras = ExerciseExtras(10, 25, 15, diagram, listOf("DEFENSIVE_TRANSITION", "DELAY"), "3v2", 8, 10)
+        val exercise = api.post("/v1/age-groups/${setup.ageGroup.id}/exercises") {
+            json(ana, SaveExerciseRequest("Rondo", extras = extras))
+        }.body<TrainingExercise>()
+        val grant = api.post("/v1/export/grants") { bearerAuth(ana) }.body<ExportGrantResponse>()
+        val bundle = api.get("/v1/export/age-groups/${setup.ageGroup.id}/bundle") { header("X-Export-Grant", grant.token) }.body<AgeGroupBundle>()
+
+        val ben = api.signUp()
+        val benSpace = api.post("/v1/space") {
+            json(ben, SetUpSpaceRequest("Ben's team", SportType.FOOTBALL, AgeGroupItemRequest("Sub-10", 2016, 2016, teamSize = 4), "Sub-10 A"))
+        }.body<SpaceSetup>().space.id
+        api.setPlan(benSpace, PlanLimits.PRO)
+        val benId = api.get("/v1/users/me") { bearerAuth(ben) }.body<com.sportssoftw.squadcall.model.User>().id
+
+        val koin = koinApplication { modules(coachModule) }.koin
+        try {
+            val result = koin.get<ImportAgeGroupUseCase>()(benId, benSpace, "https://ana.example", bundle)
+            val copied = api.get("/v1/age-groups/${result.ageGroupId}/exercises") { bearerAuth(ben) }.body<List<TrainingExercise>>().single()
+            val expected = TrainingExercise(
+                copied.id, result.ageGroupId, "Rondo",
+                playersNeeded = 10, areaLengthM = 25, areaWidthM = 15, diagram = diagram,
+                tags = listOf("DEFENSIVE_TRANSITION", "DELAY"), format = "3v2", ageFrom = 8, ageTo = 10
+            )
+            assertEquals(expected, copied)
+            assertNotEquals(exercise.id, copied.id)
         } finally {
             stopKoin()
         }

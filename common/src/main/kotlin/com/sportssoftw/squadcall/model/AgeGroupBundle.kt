@@ -27,13 +27,22 @@ data class AgeGroupBundle(
     val plans: List<TrainingPlan> = emptyList()
 )
 
+/** An exercise. From [playersNeeded] on, the defaults are for a server from before the exercise designer. */
 @Serializable
 data class BundleExercise(
     val id: String,
     val name: String,
     val description: String?,
     val durationMinutes: Int?,
-    val objectives: String?
+    val objectives: String?,
+    val playersNeeded: Int? = null,
+    val areaLengthM: Int? = null,
+    val areaWidthM: Int? = null,
+    val diagram: ExerciseDiagram? = null,
+    val tags: List<String> = emptyList(),
+    val format: String? = null,
+    val ageFrom: Int? = null,
+    val ageTo: Int? = null
 )
 
 /** A training session, its exercises in order (their ids), and the ratings in hundredths. */
