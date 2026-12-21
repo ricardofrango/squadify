@@ -1572,6 +1572,18 @@
         <item quantity="one">%1$d player</item>
         <item quantity="other">%1$d players</item>
     </plurals>
+    <!-- The exercise library's filter by tags -->
+    <string name="lib_filters">Filters</string>
+    <string name="lib_filters_help">Only the tags used in this library are listed. It shows the exercises with at least one of the tags chosen in each group.</string>
+    <string name="lib_count_of">%1$d of %2$d exercises</string>
+    <string name="lib_no_results">No exercises with these filters</string>
+    <string name="lib_no_results_help">Remove a filter, or clear them all to see the whole library.</string>
+    <string name="cd_remove_filter">Remove the filter %1$s</string>
+    <string name="cd_exercise_tags">Tags: %1$s</string>
+    <plurals name="lib_see_n">
+        <item quantity="one">See %1$d exercise</item>
+        <item quantity="other">See %1$d exercises</item>
+    </plurals>
     <!-- Training ratings (design 39g/i) -->
     <string name="title_rate_players">Rate players</string>
     <string name="label_absent">Did not take part</string>

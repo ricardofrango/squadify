@@ -8,8 +8,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sportssoftw.squadcall.domain.usecase.GetTrainingSessionUseCase
 import com.sportssoftw.squadcall.domain.usecase.TrainingExercisesUseCase
+import com.sportssoftw.squadcall.model.ExerciseTag
+import com.sportssoftw.squadcall.model.ExerciseTagGroup
+import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.model.TrainingExercise
 import com.sportssoftw.squadcall.model.TrainingSessionDetails
+import com.sportssoftw.squadcall.model.exerciseTagsFor
 import com.sportssoftw.squadcall.presentation.errorMessage
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,10 +26,24 @@ import kotlinx.coroutines.launch
 import squadcall.app.shared.generated.resources.Res
 import squadcall.app.shared.generated.resources.msg_exercise_save_failed
 
-/** The library filtered by [query] on name and description, leaving out what the session already has. */
-internal fun filterLibrary(library: List<TrainingExercise>, query: String, inSession: Set<String>): List<TrainingExercise> {
+/**
+ * The library filtered by [query] on name, description and format, and by [tags], leaving out what the session
+ * already has. An exercise needs any of the tags picked in a group, in every group that has one picked.
+ */
+internal fun filterLibrary(library: List<TrainingExercise>, query: String, inSession: Set<String>, tags: Set<ExerciseTag> = emptySet()): List<TrainingExercise> {
     val q = query.trim().lowercase()
-    return library.filter { it.id !in inSession && (q.isEmpty() || it.name.lowercase().contains(q) || it.description?.lowercase()?.contains(q) == true) }
+    val groups = tags.groupBy({ it.group }, { it.name }).values
+    return library.filter { exercise ->
+        exercise.id !in inSession &&
+            (q.isEmpty() || listOfNotNull(exercise.name, exercise.description, exercise.format).any { it.lowercase().contains(q) }) &&
+            groups.all { picked -> picked.any { it in exercise.tags } }
+    }
+}
+
+/** The tags to filter by: [sport]'s own that some exercise in the library has, by group, without the groups that have none. */
+internal fun tagsInUse(library: List<TrainingExercise>, sport: SportType): Map<ExerciseTagGroup, List<ExerciseTag>> {
+    val used = library.flatMapTo(mutableSetOf()) { it.tags }
+    return exerciseTagsFor(sport).mapValues { (_, tags) -> tags.filter { it.name in used } }.filterValues { it.isNotEmpty() }
 }
 
 data class ExerciseLibraryUiState(
@@ -34,6 +52,7 @@ data class ExerciseLibraryUiState(
     val session: TrainingSessionDetails? = null,
     val library: List<TrainingExercise> = emptyList(),
     val query: String = "",
+    val filters: Set<ExerciseTag> = emptySet(),
     // Picked, in the order picked (they're added in that order).
     val selected: List<String> = emptyList(),
     val saving: Boolean = false,
@@ -97,6 +116,12 @@ class ExerciseLibraryViewModel(
     }
 
     fun onQueryChange(query: String) = _state.update { it.copy(query = query) }
+
+    fun toggleFilter(tag: ExerciseTag) = _state.update {
+        it.copy(filters = if (tag in it.filters) it.filters - tag else it.filters + tag)
+    }
+
+    fun clearFilters() = _state.update { it.copy(filters = emptySet()) }
 
     fun toggle(exerciseId: String) = _state.update {
         it.copy(selected = if (exerciseId in it.selected) it.selected - exerciseId else it.selected + exerciseId)
