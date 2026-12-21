@@ -1,6 +1,6 @@
 # Exercise designer — design
 
-**Design source:** Claude Design, still to come; the prompt is in the conversation of 2026-12-21. The visual details of the screens follow it. This spec fixes the behaviour, the data and the rules.
+**Design source:** Claude Design artifact `WxbfuFrdjTUkFM8Qzxr8Hc` ("Squadcall — Desenhador de exercícios", version `1797888652-a249`, 2026-12-21). Its screens are in `project/*.dc.html` (board and its states, details, classification and tag sheets, library and filters, details view, wide layouts). This spec fixes the behaviour, the data and the rules; the look follows the design.
 
 ## Intent
 
