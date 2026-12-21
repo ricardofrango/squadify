@@ -229,21 +229,18 @@
     <!-- Add Players to the Club -->
     <string name="title_create_players">Add players</string>
     <string name="label_add_players_to_club">Create player</string>
-    <string name="msg_players_intro">Add each player's name and date of birth. You can put them in age groups afterwards.</string>
     <string name="label_player_section">Player</string>
     <string name="label_first_name_field">First name *</string>
     <string name="label_last_name_field">Last name *</string>
     <string name="label_date_of_birth">Date of birth *</string>
     <string name="msg_date_of_birth_helper">Used to check which age groups this player is eligible for.</string>
     <!-- Creating players straight into an age group (the coach app). -->
-    <string name="msg_players_intro_into_age_group">Add each player's name and date of birth. They join this age group straight away.</string>
     <string name="msg_date_of_birth_helper_age_group">Born in %1$d or later.</string>
     <string name="label_pick_a_date">Pick a date</string>
     <string name="label_shirt_number">Number</string>
     <string name="label_add_another_player">Add another player</string>
     <string name="msg_player_name_required">Give every player a first and last name.</string>
     <string name="msg_player_dob_required">Pick a date of birth for every player.</string>
-    <string name="msg_players_footer_helper">All players are added together — if one fails, none are saved.</string>
     <string name="msg_create_players_failed">Something went wrong adding the players. Please try again.</string>
     <string name="label_select_birth_date">Select date of birth</string>
 

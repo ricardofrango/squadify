@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.training
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.keyboardOnShortWindow
 import androidx.compose.foundation.layout.only
@@ -247,6 +248,8 @@ private fun CreateSessionsContent(
 
 @Composable
 private fun BottomBar(content: @Composable () -> Unit) {
+    // The ad, fixed above the buttons.
+    AdBanner()
     if (keyboardOnShortWindow()) return
     Surface(color = Color.White, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.safeSidesPadding().padding(horizontal = ScreenPadding.Horizontal, vertical = 14.dp)) { content() }

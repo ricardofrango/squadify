@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.createagegroups
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import androidx.compose.runtime.CompositionLocalProvider
 import com.sportssoftw.squadcall.presentation.ui.components.previewPlans
@@ -259,6 +260,8 @@ private fun CreateAgeGroupsContent(
     Scaffold(
         contentWindowInsets = ScreenWindowInsets,
         containerColor = ScreenBackground,
+        // The ad, fixed under the content.
+        bottomBar = { AdBanner(alone = true) },
         topBar = {
             SquadcallTopBar(
                 title = stringResource(Res.string.title_create_age_groups),

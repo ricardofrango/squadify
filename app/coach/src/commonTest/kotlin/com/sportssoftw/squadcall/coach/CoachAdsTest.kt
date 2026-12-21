@@ -1,6 +1,12 @@
 package com.sportssoftw.squadcall.coach
 
 import com.sportssoftw.squadcall.coach.domain.CoachAds
+import com.sportssoftw.squadcall.model.Club
+import com.sportssoftw.squadcall.model.ClubStatus
+import com.sportssoftw.squadcall.model.SpaceAgeGroups
+import com.sportssoftw.squadcall.model.SpacePlan
+import com.sportssoftw.squadcall.model.SportType
+import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -32,5 +38,46 @@ class CoachAdsTest {
     @Test
     fun noUnitWhenNeitherSetsOne() {
         assertNull(CoachAds().bannerUnitId)
+    }
+
+    // Which space a screen's banner is for (the developer, 2026-12-21): its own when it knows it, else the last
+    // space a screen showed (a form opened from a team is the team's space), else Home's.
+
+    private fun space(id: String, owner: Boolean = false) = SpaceAgeGroups(
+        Club(id = id, name = id, status = ClubStatus.ACTIVE, createdAt = Instant.fromEpochMilliseconds(0), sport = SportType.FOOTBALL),
+        isOwner = owner, ageGroups = emptyList(), plan = SpacePlan("FREE"), showsAds = true
+    )
+
+    @Test
+    fun aScreenThatKnowsItsSpaceUsesIt() {
+        val ads = CoachAds().apply { remember(listOf(space("mine", owner = true), space("anas"))) }
+        assertEquals("anas", ads.bannerSpace("anas"))
+    }
+
+    @Test
+    fun aScreenWithoutItsSpaceUsesTheLastSpaceShown() {
+        val ads = CoachAds().apply { remember(listOf(space("mine", owner = true), space("anas"))) }
+        ads.bannerSpace("anas")
+        assertEquals("anas", ads.bannerSpace(null))
+    }
+
+    @Test
+    fun beforeAnySpaceIsShownItIsHomesSpace() {
+        val ads = CoachAds().apply { remember(listOf(space("anas"), space("mine", owner = true))) }
+        assertEquals("mine", ads.bannerSpace(null))
+    }
+
+    @Test
+    fun aSpaceNoLongerListedIsForgotten() {
+        val ads = CoachAds().apply { remember(listOf(space("mine", owner = true), space("anas"))) }
+        ads.bannerSpace("anas")
+        // Left or deleted: the next load no longer lists it, so the screens fall back to Home's space.
+        ads.remember(listOf(space("mine", owner = true)))
+        assertEquals("mine", ads.bannerSpace(null))
+    }
+
+    @Test
+    fun noSpaceBeforeTheSpacesLoad() {
+        assertNull(CoachAds().bannerSpace(null))
     }
 }

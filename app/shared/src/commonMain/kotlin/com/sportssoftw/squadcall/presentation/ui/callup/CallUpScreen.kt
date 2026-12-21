@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.callup
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -175,7 +176,8 @@ private fun CallUpContent(
                 onNavigateBack = { if (hasChanges) showDiscard = true else onNavigateBack() }
             )
         },
-        bottomBar = { if (ready != null) Footer(ready, onClose) }
+        // The ad above the footer.
+        bottomBar = { AdOverBar(if (ready != null) ({ Footer(ready, onClose) }) else null) }
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (state) {

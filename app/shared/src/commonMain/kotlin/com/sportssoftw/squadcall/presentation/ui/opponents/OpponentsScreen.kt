@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.opponents
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
 import androidx.compose.foundation.layout.PaddingValues
@@ -159,6 +160,8 @@ private fun OpponentsContent(
     Scaffold(
         contentWindowInsets = ScreenWindowInsets,
         containerColor = ScreenBackground,
+        // The ad, fixed under the content.
+        bottomBar = { AdBanner(alone = true) },
         topBar = {
             SquadcallTopBar(
                 title = stringResource(if (selectMode) Res.string.title_choose_opponent else Res.string.title_opponents),

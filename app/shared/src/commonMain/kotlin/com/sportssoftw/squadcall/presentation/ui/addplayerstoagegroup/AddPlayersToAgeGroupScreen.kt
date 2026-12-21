@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.addplayerstoagegroup
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import androidx.compose.foundation.lazy.LazyListScope
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
@@ -134,8 +135,8 @@ private fun AddPlayersToAgeGroupContent(
             )
         },
         bottomBar = {
-            // Pinned, as on every form: the list scrolls under it.
-            if (idle != null && idle.ageGroups.isNotEmpty()) {
+            // Pinned, as on every form: the list scrolls under it. The ad above it.
+            AdOverBar(if (idle == null || idle.ageGroups.isEmpty()) null else ({
                 val selectedCount = idle.selectedPlayerIds.size
                 PinnedBottomBar {
                     idle.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
@@ -147,7 +148,7 @@ private fun AddPlayersToAgeGroupContent(
                         onClick = onAddClick
                     )
                 }
-            }
+            }))
         }
     ) { paddingValues ->
         when (uiState) {

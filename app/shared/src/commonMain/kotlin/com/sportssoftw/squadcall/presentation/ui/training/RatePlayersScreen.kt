@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.training
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.readableListPadding
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -135,7 +136,8 @@ private fun RatePlayersContent(
             )
         },
         bottomBar = {
-            if (ratings != null) {
+            // The ad above the count and Save.
+            AdOverBar(if (ratings == null) null else ({
                 // Lying down on a phone the count and Save share one row, so the list keeps more rows
                 // (TECHNICAL_DECISIONS.md §11.8); upright the count is above a full-width Save.
                 val short = shortWindow()
@@ -173,7 +175,7 @@ private fun RatePlayersContent(
                         save(Modifier.fillMaxWidth())
                     }
                 }
-            }
+            }))
         }
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding).background(ScreenBackground)

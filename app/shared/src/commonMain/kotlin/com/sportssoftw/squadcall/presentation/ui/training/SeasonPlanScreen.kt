@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.training
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import androidx.compose.runtime.getValue
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -124,6 +125,8 @@ private fun SeasonPlanContent(
     Scaffold(
         contentWindowInsets = ScreenWindowInsets,
         containerColor = ScreenBackground,
+        // The ad, fixed under the content.
+        bottomBar = { AdBanner(alone = true) },
         topBar = {
             SquadcallTopBar(
                 title = stringResource(Res.string.title_season_plan),

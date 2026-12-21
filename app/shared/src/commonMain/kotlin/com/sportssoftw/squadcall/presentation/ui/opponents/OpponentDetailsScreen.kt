@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.opponents
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
@@ -200,6 +201,8 @@ private fun OpponentDetailsContent(
     Scaffold(
         contentWindowInsets = ScreenWindowInsets,
         containerColor = ScreenBackground,
+        // The ad, fixed under the content.
+        bottomBar = { AdBanner(alone = true) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             SquadcallTopBar(

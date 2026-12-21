@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.changeemail
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
@@ -114,6 +115,8 @@ private fun ChangeEmailContent(
     Scaffold(
         contentWindowInsets = ScreenWindowInsets,
         containerColor = ScreenBackground,
+        // The ad, fixed under the content.
+        bottomBar = { AdBanner(alone = true) },
         topBar = { SquadcallTopBar(title = stringResource(Res.string.btn_change_email), onNavigateBack = onNavigateBack) }
     ) { padding ->
         Column(

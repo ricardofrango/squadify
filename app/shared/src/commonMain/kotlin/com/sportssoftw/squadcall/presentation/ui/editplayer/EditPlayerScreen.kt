@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.editplayer
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.longDateLabel
 import com.sportssoftw.squadcall.presentation.ui.components.shortWindow
 import com.sportssoftw.squadcall.presentation.ui.components.safeSidesPadding
@@ -318,6 +319,8 @@ private fun EditPlayerForm(
 
         // Lying down on a phone a pinned bar would leave about one field: there it ends the form and
         // scrolls with it (the top bar's tick saves too).
+        // The ad, fixed above Save (lying down it has no room, and Save scrolls with the form).
+        AdBanner()
         if (!short) EditPlayerSaveBar(state, onSaveClick, Modifier.readableWidth().padding(horizontal = ScreenPadding.Horizontal, vertical = 16.dp))
     }
 }

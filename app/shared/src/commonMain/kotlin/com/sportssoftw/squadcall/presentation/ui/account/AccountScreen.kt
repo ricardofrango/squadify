@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.account
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import com.sportssoftw.squadcall.presentation.ui.components.monthYearLabel
@@ -172,6 +173,8 @@ private fun AccountContent(
     Scaffold(
         contentWindowInsets = ScreenWindowInsets,
         containerColor = ScreenBackground,
+        // The ad, fixed under the content.
+        bottomBar = { AdBanner(alone = true) },
         topBar = {
             Column(Modifier.background(ClubChrome).safeSidesPadding()) {
                 SquadcallTopBar(

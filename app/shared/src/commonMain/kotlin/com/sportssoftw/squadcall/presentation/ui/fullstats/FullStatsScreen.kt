@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.fullstats
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.CalendarIcon
 import com.sportssoftw.squadcall.presentation.ui.components.DateRangeSheet
 import com.sportssoftw.squadcall.presentation.ui.components.FilterSheetChip
@@ -178,6 +179,8 @@ private fun FullStatsContent(
     Scaffold(
         contentWindowInsets = ScreenWindowInsets,
         containerColor = ScreenBackground,
+        // The ad, fixed under the content.
+        bottomBar = { AdBanner(alone = true) },
         snackbarHost = { SnackbarHost(snackbarHostState) { data -> ColumnNameToast(data.visuals.message) } },
         topBar = {
             SquadcallTopBar(
