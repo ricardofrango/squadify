@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.coach.presentation.ui.join
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -84,15 +85,18 @@ private fun JoinWithCodeContent(
         containerColor = ScreenBackground,
         topBar = { SquadcallTopBar(title = stringResource(Res.string.join_title), onNavigateBack = onNavigateBack) },
         bottomBar = {
-            PinnedBottomBar {
-                FormErrorLine(error)
-                PrimaryLoadingButton(
-                    text = Res.string.btn_join,
-                    submittingText = Res.string.btn_joining,
-                    isLoading = uiState.isSubmitting,
-                    enabled = uiState.canJoin,
-                    onClick = onJoin
-                )
+            // The ad above Join.
+            AdOverBar {
+                PinnedBottomBar {
+                    FormErrorLine(error)
+                    PrimaryLoadingButton(
+                        text = Res.string.btn_join,
+                        submittingText = Res.string.btn_joining,
+                        isLoading = uiState.isSubmitting,
+                        enabled = uiState.canJoin,
+                        onClick = onJoin
+                    )
+                }
             }
         }
     ) { paddingValues ->

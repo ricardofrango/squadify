@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.matchdetails
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import com.sportssoftw.squadcall.presentation.ui.components.ourSideLogoUrl
 import com.sportssoftw.squadcall.presentation.ui.components.weekdayDateLabel
 import com.sportssoftw.squadcall.presentation.ui.components.longDateLabel
@@ -261,16 +262,25 @@ private fun MatchDetailsContent(
             }
         },
         bottomBar = {
-            if (tabs.isNotEmpty() && !rail) FinishedBottomBar(tabs, selectedTab) { finishedTab = it }
+            val tabBar = tabs.isNotEmpty() && !rail
             // The one main button, by who is looking and how far the game has got (preKickoffView).
             val idle = uiState as? MatchDetailsUiState.Idle
             val button = idle?.details?.preKickoffView()?.button ?: PreKickoffButton.NONE
             // Past its kickoff and never started (no battery, no signal): its result can be entered
             // instead, from the saved call-up.
             val enterResult = idle != null && idle.details.canEnterResult(now)
-            if (idle != null && (button != PreKickoffButton.NONE || enterResult)) {
-                BottomActionBar(button = button, enterResult = enterResult, onOpenCallUp = onOpenCallUp, onEnterLiveMatch = onEnterLiveMatch, onEnterResult = onOpenRecord)
-            }
+            val action = idle != null && (button != PreKickoffButton.NONE || enterResult)
+            // The ad above the tabs and the button.
+            AdOverBar(
+                if (tabBar || action) ({
+                    Column {
+                        if (tabBar) FinishedBottomBar(tabs, selectedTab) { finishedTab = it }
+                        if (action) {
+                            BottomActionBar(button = button, enterResult = enterResult, onOpenCallUp = onOpenCallUp, onEnterLiveMatch = onEnterLiveMatch, onEnterResult = onOpenRecord)
+                        }
+                    }
+                }) else null
+            )
         }
     ) { paddingValues ->
         val boxModifier = Modifier.fillMaxSize().padding(paddingValues).background(ScreenBackground)

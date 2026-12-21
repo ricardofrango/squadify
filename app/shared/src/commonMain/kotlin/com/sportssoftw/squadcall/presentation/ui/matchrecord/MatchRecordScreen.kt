@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.matchrecord
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
@@ -166,17 +167,20 @@ private fun MatchRecordContent(
             )
         },
         bottomBar = {
-            if (idle != null) PinnedBottomBar {
-                val message = idle.saveError ?: idle.problem?.let { stringResource(it.messageRes()) }
-                if (message != null) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                PrimaryLoadingButton(
-                    text = if (firstEntry) Res.string.btn_save_result else Res.string.btn_save_changes,
-                    submittingText = Res.string.btn_saving_changes,
-                    isLoading = idle.saving,
-                    enabled = idle.canSave,
-                    onClick = onSave
-                )
-            }
+            // The ad above Save.
+            AdOverBar(if (idle == null) null else ({
+                PinnedBottomBar {
+                    val message = idle.saveError ?: idle.problem?.let { stringResource(it.messageRes()) }
+                    if (message != null) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    PrimaryLoadingButton(
+                        text = if (firstEntry) Res.string.btn_save_result else Res.string.btn_save_changes,
+                        submittingText = Res.string.btn_saving_changes,
+                        isLoading = idle.saving,
+                        enabled = idle.canSave,
+                        onClick = onSave
+                    )
+                }
+            }))
         }
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding).background(ScreenBackground)

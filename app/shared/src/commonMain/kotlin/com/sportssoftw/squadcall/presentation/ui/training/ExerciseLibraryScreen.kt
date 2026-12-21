@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.training
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import com.sportssoftw.squadcall.presentation.ui.components.keyboardOnShortWindow
 import com.sportssoftw.squadcall.presentation.ui.components.shortWindow
@@ -219,6 +220,8 @@ private fun ExerciseLibraryContent(
                 LibraryList(state, onQueryChange, onToggle, onEdit, Modifier.weight(1f).safeSidesPadding(), searchInList = short, isRefreshing = isRefreshing, onRefresh = onRefresh)
             }
             if (!(short && form != null)) FormErrorLine(state.error)
+            // The ad, fixed above the bar.
+            AdBanner()
             // The list's bar still hides while typing in the search lying down.
             if (!(short && form != null) && !keyboardOnShortWindow()) Surface(color = Color.White, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.safeSidesPadding().padding(horizontal = ScreenPadding.Horizontal, vertical = if (short) 8.dp else 14.dp), horizontalAlignment = Alignment.End) {

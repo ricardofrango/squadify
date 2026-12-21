@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.training
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 
 import androidx.compose.foundation.layout.only
@@ -129,6 +130,8 @@ private fun WeekPlanContent(
         // the camera cutout itself), and the content below keeps clear with safeSidesPadding.
         contentWindowInsets = ScreenWindowInsets.only(WindowInsetsSides.Vertical),
         containerColor = ScreenBackground,
+        // The ad, fixed under the content.
+        bottomBar = { AdBanner(alone = true) },
         topBar = {
             SquadcallTopBar(
                 title = stringResource(Res.string.label_week_of, shortDateLabel(monday)),

@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.training
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.keyboardOnShortWindow
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -173,6 +174,8 @@ private fun SessionEditContent(
                     FormErrorLine(state.error)
                 }
             }
+            // The ad, fixed above Save.
+            AdBanner()
             if (!keyboardOnShortWindow()) Surface(color = Color.White, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.safeSidesPadding().padding(horizontal = ScreenPadding.Horizontal, vertical = 14.dp)) {
                     PrimaryLoadingButton(

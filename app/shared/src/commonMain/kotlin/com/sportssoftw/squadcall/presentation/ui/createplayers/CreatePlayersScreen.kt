@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.createplayers
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.longDateLabel
 import com.sportssoftw.squadcall.presentation.ui.components.keyboardOnShortWindow
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
@@ -266,6 +267,8 @@ private fun CreatePlayersContent(
                 Spacer(modifier = Modifier.height(4.dp))
             }
 
+            // The ad, fixed above the footer.
+            AdBanner()
             // Fixed footer: validation summary + submit -- always reachable without scrolling, but
             // while typing lying down.
             if (!keyboardOnShortWindow()) Column(

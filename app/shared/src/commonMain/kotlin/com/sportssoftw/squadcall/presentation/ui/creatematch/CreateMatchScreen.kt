@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.creatematch
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.longDateLabel
 import com.sportssoftw.squadcall.presentation.ui.components.keyboardOnShortWindow
 import com.sportssoftw.squadcall.presentation.ui.components.safeSidesPadding
@@ -386,6 +387,8 @@ private fun CreateMatchForm(
             }
         }
 
+        // The ad, fixed above the action bar.
+        AdBanner()
         // Pinned action bar, hidden while typing lying down
         if (!keyboardOnShortWindow()) Surface(
             color = Color.White,

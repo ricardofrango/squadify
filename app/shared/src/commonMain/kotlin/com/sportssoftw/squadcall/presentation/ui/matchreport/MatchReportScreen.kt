@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.matchreport
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import com.sportssoftw.squadcall.presentation.ui.components.DialogSecondaryButton
 import com.sportssoftw.squadcall.presentation.ui.components.DialogPrimaryButton
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallDialog
@@ -248,9 +249,12 @@ private fun MatchReportContent(
                 }
             },
             bottomBar = {
-                if (idle != null && idle.editing && !wide) {
-                    EditorActions(idle, wide = false, onSaveDraft = { onSave(SaveAction.DRAFT) }, onComplete = { showCompleteDialog = true })
-                }
+                // The ad above the editor's buttons; reading, or wide (the buttons in the side rail), alone.
+                AdOverBar(
+                    if (idle != null && idle.editing && !wide) ({
+                        EditorActions(idle, wide = false, onSaveDraft = { onSave(SaveAction.DRAFT) }, onComplete = { showCompleteDialog = true })
+                    }) else null
+                )
             }
         ) { padding ->
             val modifier = Modifier.fillMaxSize().padding(padding)

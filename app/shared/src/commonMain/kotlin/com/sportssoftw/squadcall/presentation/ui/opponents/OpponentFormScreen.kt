@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.opponents
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import squadcall.app.shared.generated.resources.msg_cannot_be_undone
 import squadcall.app.shared.generated.resources.msg_delete_opponent_no_matches
 import squadcall.app.shared.generated.resources.msg_delete_opponent_matches
@@ -272,6 +273,8 @@ private fun OpponentFormContent(
                         }
                     }
                 }
+                // The ad, fixed above Save.
+                AdBanner()
                 if (!keyboardOnShortWindow()) Surface(color = Color.White, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
                     Box(Modifier.safeSidesPadding().padding(horizontal = ScreenPadding.Horizontal, vertical = 16.dp), contentAlignment = Alignment.CenterEnd) {
                         PrimaryLoadingButton(

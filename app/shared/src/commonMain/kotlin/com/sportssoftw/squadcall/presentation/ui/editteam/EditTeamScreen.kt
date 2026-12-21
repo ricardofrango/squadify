@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.editteam
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.DestructiveButton
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
@@ -142,12 +143,14 @@ private fun EditTeamContent(
             )
         },
         bottomBar = {
-            // Pinned, as every form's main action; it only asks first (the dialog below).
-            if (idle?.canDelete == true) {
-                PinnedBottomBar {
-                    DestructiveButton(stringResource(Res.string.btn_delete_team), onClick = { confirmDelete = true }, enabled = !idle.busy)
-                }
-            }
+            // Pinned, as every form's main action; it only asks first (the dialog below). The ad above it.
+            AdOverBar(
+                if (idle?.canDelete == true) ({
+                    PinnedBottomBar {
+                        DestructiveButton(stringResource(Res.string.btn_delete_team), onClick = { confirmDelete = true }, enabled = !idle.busy)
+                    }
+                }) else null
+            )
         }
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding).background(ScreenBackground)

@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.createteams
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import androidx.compose.foundation.text.KeyboardActions
@@ -198,9 +199,9 @@ private fun CreateTeamsContent(
             )
         },
         bottomBar = {
-            // Pinned, as on every form: the team rows scroll under it.
+            // Pinned, as on every form: the team rows scroll under it. The ad above it.
             val idle = uiState as? CreateTeamsUiState.Idle
-            if (idle != null && (idle.seasons.isNotEmpty() || !idle.pickSeason)) {
+            AdOverBar(if (idle == null || (idle.seasons.isEmpty() && idle.pickSeason)) null else ({
                 PinnedBottomBar {
                     idle.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     PrimaryLoadingButton(
@@ -210,7 +211,7 @@ private fun CreateTeamsContent(
                         onClick = onCreateClick
                     )
                 }
-            }
+            }))
         }
     ) { paddingValues ->
         when (uiState) {

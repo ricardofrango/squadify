@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.coach.presentation.ui.deleteaccount
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
@@ -111,7 +112,8 @@ private fun DeleteAccountContent(
         containerColor = ScreenBackground,
         topBar = { SquadcallTopBar(title = stringResource(Res.string.delete_account_title), onNavigateBack = onNavigateBack) },
         bottomBar = {
-            if (idle != null) {
+            // The ad above Delete.
+            AdOverBar(if (idle == null) null else ({
                 PinnedBottomBar {
                     FormErrorLine(
                         when (idle.error) {
@@ -133,7 +135,7 @@ private fun DeleteAccountContent(
                         )
                     }
                 }
-            }
+            }))
         }
     ) { paddingValues ->
         when (uiState) {

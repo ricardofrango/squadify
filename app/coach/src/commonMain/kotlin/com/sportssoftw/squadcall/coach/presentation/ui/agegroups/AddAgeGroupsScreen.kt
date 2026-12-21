@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.coach.presentation.ui.agegroups
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import squadcall.app.shared.generated.resources.ic_add
 import squadcall.app.coach.generated.resources.wizard_add_age_group
 import squadcall.app.coach.generated.resources.wizard_size_missing
@@ -218,7 +219,8 @@ private fun AddAgeGroupsContent(
             )
         },
         bottomBar = {
-            if (!state.loading && !state.failedToLoad) WizardButtons(state, onBack, onNext, onCreate)
+            // The ad above the wizard's buttons.
+            AdOverBar(if (state.loading || state.failedToLoad) null else ({ WizardButtons(state, onBack, onNext, onCreate) }))
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).imePadding()) {

@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.coach.presentation.ui.invite
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
@@ -189,7 +190,8 @@ private fun InviteStaffContent(
         },
         bottomBar = {
             val loaded = uiState as? InviteStaffUiState.Loaded
-            if (loaded != null && loaded.fullOnPlan == null) {
+            // The ad above the invite's button.
+            AdOverBar(if (loaded == null || loaded.fullOnPlan != null) null else ({
                 PinnedBottomBar {
                     PrimaryLoadingButton(
                         text = Res.string.btn_invite_create,
@@ -199,7 +201,7 @@ private fun InviteStaffContent(
                         enabled = !loaded.isSending && loaded.fullOnPlan == null
                     )
                 }
-            }
+            }))
         }
     ) { paddingValues ->
         when (uiState) {

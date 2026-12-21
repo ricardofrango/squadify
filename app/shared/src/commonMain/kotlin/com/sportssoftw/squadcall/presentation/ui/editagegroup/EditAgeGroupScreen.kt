@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.editagegroup
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import squadcall.app.shared.generated.resources.msg_cannot_be_undone
 import squadcall.app.shared.generated.resources.msg_delete_age_group_players
 import squadcall.app.shared.generated.resources.msg_delete_age_group
@@ -175,12 +176,14 @@ private fun EditAgeGroupContent(
             )
         },
         bottomBar = {
-            // Pinned, as Edit team's Delete; it only asks first (the dialog below).
-            if (idle?.canDelete == true) {
-                PinnedBottomBar {
-                    DestructiveButton(stringResource(Res.string.btn_delete_age_group), onClick = { confirmDelete = true }, enabled = !idle.isDeleting && !idle.isSubmitting)
-                }
-            }
+            // Pinned, as Edit team's Delete; it only asks first (the dialog below). The ad above it.
+            AdOverBar(
+                if (idle?.canDelete == true) ({
+                    PinnedBottomBar {
+                        DestructiveButton(stringResource(Res.string.btn_delete_age_group), onClick = { confirmDelete = true }, enabled = !idle.isDeleting && !idle.isSubmitting)
+                    }
+                }) else null
+            )
         }
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding).background(ScreenBackground)

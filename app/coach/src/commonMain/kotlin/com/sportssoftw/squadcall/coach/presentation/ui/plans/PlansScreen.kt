@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.coach.presentation.ui.plans
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
 import androidx.compose.foundation.BorderStroke
@@ -136,7 +137,8 @@ fun PlansScreen(
         containerColor = ScreenBackground,
         topBar = { SquadcallTopBar(title = stringResource(Res.string.plans_title), onNavigateBack = onNavigateBack) },
         bottomBar = {
-            if (onRequestPlan != null && plans.isNotEmpty()) {
+            // The ad above the plan's button.
+            AdOverBar(if (onRequestPlan == null || plans.isEmpty()) null else ({
                 PinnedBottomBar {
                     val pending = plans.firstOrNull { it.plan == pendingPlan }
                     val note = when {
@@ -170,7 +172,7 @@ fun PlansScreen(
                         }
                     )
                 }
-            }
+            }))
         }
     ) { paddingValues ->
         when {

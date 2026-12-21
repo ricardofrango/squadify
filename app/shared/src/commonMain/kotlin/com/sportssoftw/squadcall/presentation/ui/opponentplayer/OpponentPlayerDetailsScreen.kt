@@ -1,5 +1,6 @@
 package com.sportssoftw.squadcall.presentation.ui.opponentplayer
 
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -121,6 +122,8 @@ fun OpponentPlayerDetailsScreen(
                 }
             )
         },
+        // The ad, fixed under the content.
+        bottomBar = { AdBanner(alone = true) },
         containerColor = ScreenBackground
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
