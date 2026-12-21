@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.model.CreatePlayer
@@ -307,14 +306,6 @@ private fun CreatePlayersContent(
                     submittingText = stringResource(Res.string.btn_adding_players),
                     isLoading = uiState.isSubmitting,
                     onClick = onCreateClick
-                )
-
-                Text(
-                    text = stringResource(Res.string.msg_players_footer_helper),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = DeepCarbon.copy(alpha = 0.5f),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
                 )
             }
             }

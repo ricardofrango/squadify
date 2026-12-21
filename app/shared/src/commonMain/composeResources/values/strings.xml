@@ -243,7 +243,6 @@
     <string name="label_add_another_player">Add another player</string>
     <string name="msg_player_name_required">Give every player a first and last name.</string>
     <string name="msg_player_dob_required">Pick a date of birth for every player.</string>
-    <string name="msg_players_footer_helper">All players are added together — if one fails, none are saved.</string>
     <string name="msg_create_players_failed">Something went wrong adding the players. Please try again.</string>
     <string name="label_select_birth_date">Select date of birth</string>
 

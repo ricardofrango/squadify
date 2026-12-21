@@ -240,7 +240,6 @@
     <string name="label_add_another_player">Adicionar outro jogador</string>
     <string name="msg_player_name_required">Dê um primeiro e último nome a todos os jogadores.</string>
     <string name="msg_player_dob_required">Escolha uma data de nascimento para todos os jogadores.</string>
-    <string name="msg_players_footer_helper">Todos os jogadores são adicionados em conjunto — se um falhar, nenhum é guardado.</string>
     <string name="msg_create_players_failed">Ocorreu um erro ao adicionar os jogadores. Por favor, tente novamente.</string>
     <string name="label_select_birth_date">Selecione a data de nascimento</string>
 
