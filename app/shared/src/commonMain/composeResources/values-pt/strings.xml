@@ -1558,6 +1558,17 @@
         <item quantity="one">%1$d etiqueta escolhida</item>
         <item quantity="other">%1$d etiquetas escolhidas</item>
     </plurals>
+    <!-- Exercise details -->
+    <string name="ex_title">Exercício</string>
+    <string name="ex_step_of">Passo %1$d de %2$d</string>
+    <string name="ex_minutes">%1$d min</string>
+    <string name="ex_area">%1$d×%2$d m</string>
+    <string name="ex_name_only">Este exercício só tem nome. Toque em Editar para juntar desenho, descrição ou classificação.</string>
+    <string name="cd_ex_view">Ver %1$s</string>
+    <plurals name="ex_players">
+        <item quantity="one">%1$d jogador</item>
+        <item quantity="other">%1$d jogadores</item>
+    </plurals>
     <!-- Training ratings (design 39g/i) -->
     <string name="title_rate_players">Avaliar jogadores</string>
     <string name="label_absent">Não participou</string>

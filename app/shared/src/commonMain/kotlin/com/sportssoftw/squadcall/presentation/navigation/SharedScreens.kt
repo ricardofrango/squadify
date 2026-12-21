@@ -32,6 +32,7 @@ import com.sportssoftw.squadcall.presentation.ui.opponents.OpponentsScreen
 import com.sportssoftw.squadcall.presentation.ui.playerdetails.PlayerDetailsScreen
 import com.sportssoftw.squadcall.presentation.ui.teamdetails.TeamDetailsScreen
 import com.sportssoftw.squadcall.presentation.ui.training.CreateSessionsScreen
+import com.sportssoftw.squadcall.presentation.ui.training.ExerciseDetailsScreen
 import com.sportssoftw.squadcall.presentation.ui.training.ExerciseLibraryScreen
 import com.sportssoftw.squadcall.presentation.ui.training.designer.ExerciseDesignerScreen
 import com.sportssoftw.squadcall.presentation.ui.training.MonthPlanScreen
@@ -567,6 +568,7 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
                 navigator.navigate(if (edit) Screen.EditWeekPlan(ageGroupId, monday.toString()) else Screen.WeekPlan(ageGroupId, monday.toString()))
             },
             onAddExercises = { navigator.navigate(Screen.ExerciseLibrary(screen.sessionId)) },
+            onOpenExercise = { exerciseId -> navigator.navigate(Screen.ExerciseDetails(screen.sessionId, exerciseId)) },
             onRatePlayers = { navigator.navigate(Screen.RateTraining(screen.sessionId)) },
             onChanged = { deleted ->
                 navigator.setIfAlive(navigator.previousBackStackEntry, KEY_CLUB_STRUCTURE_CHANGED, true)
@@ -602,6 +604,22 @@ fun ScreenRegistry.sharedScreens(navigator: AppNavigator, createPlayersInAgeGrou
                 navigator.popBackStack()
             },
             onDesign = { exerciseId -> navigator.navigate(Screen.ExerciseDesigner(screen.sessionId, exerciseId)) },
+            onOpen = { exerciseId -> navigator.navigate(Screen.ExerciseDetails(screen.sessionId, exerciseId)) },
+            refresh = exerciseSaved
+        )
+    }
+
+    screen<Screen.ExerciseDetails> { backStackEntry ->
+        val screen: Screen.ExerciseDetails = backStackEntry.toRoute()
+        val exerciseSaved by backStackEntry.savedStateHandle
+            .getStateFlow(KEY_CLUB_STRUCTURE_CHANGED, false)
+            .collectAsStateWithLifecycle()
+        if (exerciseSaved) navigator.consumeAndCascadeStructureChanged(backStackEntry)
+        ExerciseDetailsScreen(
+            sessionId = screen.sessionId,
+            exerciseId = screen.exerciseId,
+            onNavigateBack = { navigator.popBackStack() },
+            onEdit = { navigator.navigate(Screen.ExerciseDesigner(screen.sessionId, screen.exerciseId)) },
             refresh = exerciseSaved
         )
     }

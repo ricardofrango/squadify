@@ -11,6 +11,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -74,6 +78,7 @@ import squadcall.app.shared.generated.resources.btn_new
 import squadcall.app.shared.generated.resources.btn_saving_changes
 import squadcall.app.shared.generated.resources.cd_clear_search
 import squadcall.app.shared.generated.resources.cd_edit_exercise
+import squadcall.app.shared.generated.resources.cd_ex_view
 import squadcall.app.shared.generated.resources.ic_add
 import squadcall.app.shared.generated.resources.ic_close
 import squadcall.app.shared.generated.resources.ic_edit
@@ -90,7 +95,8 @@ import squadcall.app.shared.generated.resources.title_add_exercises
  * Add exercises (design 39h): the age group's library, most used first, searchable by name and
  * description, multi-select added in the order picked. "New" draws an exercise
  * in the designer and adds it straight away; the pencil on a row edits it there, which changes it everywhere
- * it's used. Both are [onDesign], a new one with null; [refresh] when the designer saved one.
+ * it's used. Both are [onDesign], a new one with null; [refresh] when the designer saved one. A drawing's
+ * thumbnail opens the exercise's details ([onOpen]).
  */
 @Composable
 fun ExerciseLibraryScreen(
@@ -98,6 +104,7 @@ fun ExerciseLibraryScreen(
     onNavigateBack: () -> Unit,
     onAdded: () -> Unit,
     onDesign: (exerciseId: String?) -> Unit,
+    onOpen: (exerciseId: String) -> Unit,
     refresh: Boolean = false,
     viewModel: ExerciseLibraryViewModel = koinViewModel()
 ) {
@@ -117,6 +124,7 @@ fun ExerciseLibraryScreen(
             onToggle = viewModel::toggle,
             onNew = { onDesign(null) },
             onEdit = { onDesign(it.id) },
+            onOpen = onOpen,
             onAddSelected = viewModel::addSelected
         )
     }
@@ -132,6 +140,7 @@ private fun ExerciseLibraryContent(
     onNew: () -> Unit,
     onEdit: (TrainingExercise) -> Unit,
     onAddSelected: () -> Unit,
+    onOpen: (String) -> Unit = {},
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {}
 ) {
@@ -166,7 +175,7 @@ private fun ExerciseLibraryContent(
         // Lying down on a phone (TECHNICAL_DECISIONS.md §11.8): the search scrolls away with the list, under a slimmer bar.
         val short = shortWindow()
         Column(modifier) {
-            LibraryList(state, onQueryChange, onToggle, onEdit, Modifier.weight(1f).safeSidesPadding(), searchInList = short, isRefreshing = isRefreshing, onRefresh = onRefresh)
+            LibraryList(state, onQueryChange, onToggle, onEdit, onOpen, Modifier.weight(1f).safeSidesPadding(), searchInList = short, isRefreshing = isRefreshing, onRefresh = onRefresh)
             FormErrorLine(state.error)
             // The ad, fixed above the bar.
             AdBanner()
@@ -193,6 +202,7 @@ private fun LibraryList(
     onQueryChange: (String) -> Unit,
     onToggle: (String) -> Unit,
     onEdit: (TrainingExercise) -> Unit,
+    onOpen: (String) -> Unit,
     modifier: Modifier,
     // Lying down on a phone: the search is the list's first row and scrolls away with it.
     searchInList: Boolean = false,
@@ -245,13 +255,21 @@ private fun LibraryList(
                 }
                 items(shown, key = { it.id }) { exercise ->
                     val selected = exercise.id in state.selected
-                    // Each exercise is a white section; tapping it ticks it.
+                    // Each exercise is a white section; tapping it ticks it, and its thumbnail opens its details.
                     SectionCard(onClick = { onToggle(exercise.id) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp, horizontal = 4.dp)) {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(checked = selected, onCheckedChange = { onToggle(exercise.id) }, colors = CheckboxDefaults.colors(checkedColor = PitchGreen))
+                            exercise.diagram?.let {
+                                val view = stringResource(Res.string.cd_ex_view, exercise.name)
+                                ExerciseThumbnail(
+                                    it, session.sport,
+                                    Modifier.clickable(role = Role.Button) { onOpen(exercise.id) }.semantics { contentDescription = view }
+                                )
+                                Spacer(Modifier.width(10.dp))
+                            }
                             Column(Modifier.weight(1f)) {
                                 Text(exercise.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = DeepCarbon)
                                 exercise.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText, maxLines = 2) }
@@ -283,7 +301,7 @@ private val previewLibraryState = ExerciseLibraryUiState(
         clubName = "CD Ribamar", season = previewSeason, poolSize = 18, canEdit = true, canRate = true
     ),
     library = listOf(
-        TrainingExercise("e1", "ag1", "Rondo 4v1", "Possession in a 10×10 square, two-touch", 15, usedCount = 14),
+        TrainingExercise("e1", "ag1", "Rondo 4v1", "Possession in a 10×10 square, two-touch", 15, usedCount = 14, diagram = previewDrawing()),
         TrainingExercise("e2", "ag1", "Possession 6v3", "Three zones, switch the play", 15, usedCount = 11),
         TrainingExercise("e3", "ag1", "Box to box sprints", "Recovery runs, 6 reps", 8, usedCount = 3)
     ),

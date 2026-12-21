@@ -1561,6 +1561,17 @@
         <item quantity="one">%1$d tag chosen</item>
         <item quantity="other">%1$d tags chosen</item>
     </plurals>
+    <!-- Exercise details -->
+    <string name="ex_title">Exercise</string>
+    <string name="ex_step_of">Step %1$d of %2$d</string>
+    <string name="ex_minutes">%1$d min</string>
+    <string name="ex_area">%1$d×%2$d m</string>
+    <string name="ex_name_only">This exercise only has a name. Tap Edit to add a drawing, a description or a classification.</string>
+    <string name="cd_ex_view">View %1$s</string>
+    <plurals name="ex_players">
+        <item quantity="one">%1$d player</item>
+        <item quantity="other">%1$d players</item>
+    </plurals>
     <!-- Training ratings (design 39g/i) -->
     <string name="title_rate_players">Rate players</string>
     <string name="label_absent">Did not take part</string>

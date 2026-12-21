@@ -62,7 +62,7 @@ import kotlin.math.max
 import kotlin.math.sin
 
 // The grass stays green whatever the club's colour.
-private val GrassColor = Color(0xFF2E7D32)
+internal val GrassColor = Color(0xFF2E7D32)
 private val FootballLook = Color.White.copy(alpha = 0.85f).let { PitchLook(line = it, ours = it, theirs = it, inset = 2f / 68f) }
 private val FutsalLook = PitchLook(
     line = Color.White.copy(alpha = 0.55f), ours = Color.White.copy(alpha = 0.5f), theirs = Color.White.copy(alpha = 0.3f), inset = 0.5f / 20f
