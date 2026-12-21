@@ -41,6 +41,7 @@ class GetTrainingSessionUseCase(
         val ageGroup = ageGroupRepository.getAgeGroupById(stored.session.ageGroupId) ?: throw NotFoundException("Age group not found")
         accessPolicy.requireViewTraining(userId, ageGroup.scope)
         accessPolicy.requireTrainingInPlan(ageGroup.clubId)
+        val club = clubRepository.getClubById(ageGroup.clubId) ?: throw NotFoundException("Club not found")
         val canEdit = allowed { accessPolicy.requireManageTraining(userId, ageGroup.scope) }
         val canRate = allowed { accessPolicy.requireRateTraining(userId, ageGroup.scope) }
         val plans = if (canRate) trainingPlanRepository.getByAgeGroup(ageGroup.id) else emptyList()
@@ -53,14 +54,15 @@ class GetTrainingSessionUseCase(
                 exerciseCount = counts?.exercises ?: 0
             ).withRatings(canRate, if (canRate) trainingRatingRepository.getForSession(sessionId) else emptyList()),
             ageGroup = ageGroup,
-            clubName = clubRepository.getClubById(ageGroup.clubId)?.name ?: throw NotFoundException("Club not found"),
+            clubName = club.name,
             season = seasonRepository.getSeasonById(ageGroup.seasonId) ?: throw NotFoundException("Season not found"),
             poolSize = playerRepository.getPlayersByAgeGroup(ageGroup.id).size,
             weekPlan = plans.planFor(TrainingPlanLevel.WEEK, mondayOf(date)),
             monthPlan = plans.planFor(TrainingPlanLevel.MONTH, monthStartOf(date)),
             exercises = trainingExerciseRepository.getForSession(sessionId),
             canEdit = canEdit,
-            canRate = canRate
+            canRate = canRate,
+            sport = club.sport
         )
     }
 }

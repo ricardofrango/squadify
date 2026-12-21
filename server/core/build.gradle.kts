@@ -13,6 +13,8 @@ dependencies {
     api(project(":common"))
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.datetime)
+    // TrainingExercisesUseCase measures an exercise's drawing as the JSON it is stored as.
+    implementation(libs.kotlinx.serialization.json)
     // Sign-in: CurrentPasswordGuard and LoginUseCase check passwords against their bcrypt hash, and
     // JwtTokens signs the access tokens (the same library Ktor's JWT auth verifies them with).
     implementation(libs.java.jwt)
