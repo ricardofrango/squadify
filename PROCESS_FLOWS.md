@@ -2582,11 +2582,43 @@ graph TD
 ### 9b.6 Exercises (`TrainingExercisesUseCase`)
 
 `GET /age-groups/{id}/exercises` is the age group's library for its staff and coordinators, most used first.
-Creating (`POST`) and editing (`PATCH /exercises/{id}`) need `MANAGE_TRAINING`: a name, and a duration that's a
-positive number of minutes when given. `PUT /training-sessions/{id}/exercises` sets a session's exercises in
+
+**Create and edit** (`POST /age-groups/{id}/exercises`, `PATCH /exercises/{id}`), the exercise designer's save (`TECHNICAL_DECISIONS.md` §104):
+
+```mermaid
+graph TD
+    A["Start: userId, ageGroupId or exerciseId, SaveExerciseRequest"] --> B["Fetch the exercise (edit only) and its AgeGroup"]
+    B -- not found --> N(["Throw NotFoundException"])
+    B -- found --> C["requireManageTraining — MANAGE_TRAINING"]
+    C -- denied --> F(["Throw ForbiddenException"])
+    C -- allowed --> P{"Training in the plan? (the coach server: Pro)"}
+    P -- No --> PL(["Throw PlanLimitException"])
+    P -- Yes --> V{"A name, and a duration over 0 when given?"}
+    V -- No --> VE(["Throw ValidationException"])
+    V -- Yes --> X{"extras sent?"}
+    X -- "No (an app from before the designer)" --> K["Edit: keep the stored extras. Create: none"]
+    X -- Yes --> R{"Players 1–99? Space: both sides or neither, each 1–200? Format at most 20 characters, trimmed? Ages 3–99, from not above to?"}
+    R -- No --> VE
+    R -- Yes --> T{"exerciseTagsProblem: every code known, none repeated, at most one difficulty?"}
+    T -- No --> VE
+    T -- Yes --> D{"A drawing sent?"}
+    D -- No --> E["The extras sent replace all the stored ones"]
+    D -- Yes --> DP{"diagram.problem(): 1–40 items with unique ids, 1–10 steps, colours and labels only where allowed, every step placing every item and no other, inside the pitch, version 1?"}
+    DP -- No --> VE
+    DP -- Yes --> S{"Labels trimmed: at most 64 KB as JSON?"}
+    S -- No --> VE
+    S -- Yes --> E
+    K --> Z(["Save and return the exercise"])
+    E --> Z
+```
+
+A tag of another sport is accepted: an exercise keeps its tags when its club or space changes sport.
+
+**A session's exercises.** `PUT /training-sessions/{id}/exercises` sets them in
 order (adding, removing and reordering in one go), behind `MANAGE_TRAINING`: only the age group's own exercises,
 each once, and not while the session is cancelled. Deleting or replacing a session deletes its exercise links;
-the library keeps the exercises.
+the library keeps the exercises. `GET /training-sessions/{id}` returns them in full, drawings included, with the
+club's or space's `sport`, which the app draws the pitch from.
 
 ### 9b.7 Player Ratings (`TrainingRatingsUseCase`)
 
@@ -3022,6 +3054,14 @@ erDiagram
         integer duration_minutes "nullable, > 0"
         text objectives "nullable"
         timestamp created_at
+        integer players_needed "nullable, 1-99 (CHECK) -- this and the columns below: V44 clubs, V20 coach"
+        integer area_length_m "nullable, 1-200 (CHECK), set only together with area_width_m"
+        integer area_width_m "nullable, 1-200 (CHECK), set only together with area_length_m"
+        text diagram "nullable -- the drawing, the JSON of ExerciseDiagram"
+        text tags "JSON list of ExerciseTag codes, default []"
+        varchar format "20 chars, nullable"
+        integer age_from "nullable, 3-99 (CHECK)"
+        integer age_to "nullable, 3-99 (CHECK), not below age_from"
     }
     TRAINING_SESSION_EXERCISES {
         uuid session_id PK, FK
@@ -3067,6 +3107,7 @@ erDiagram
 - **Lookup indexes** (§94, `coach/V17__lookup_indexes.sql`, `clubs/V41__lookup_indexes.sql`): non-unique indexes on the foreign keys every request reads, such as `match_events(match_id)`, `matches(team_id)`, `matches(club_id, date_time)`, `age_group_staff(user_id, age_group_id)` and `club_members(user_id)`. They don't change any rule, only the speed of the lookups.
 - **Unique indexes**: `users.email`; `refresh_tokens.token`; `password_reset_codes.user_id` (the primary key, so a new Forgot-password request replaces the pending code, `V11__password_reset_codes.sql`); `email_change_codes.user_id` (likewise for Change email, `V12__email_change_codes.sql`); `club_members(club_id, user_id)` — one membership per user per club (`V3__unique_club_members.sql`); both add-member repository methods insert with `ON CONFLICT DO NOTHING`, so re-adding an existing member keeps their current row and role rather than duplicating or downgrading it; `fcm_tokens.token` — deliberately on the token alone rather than `(user_id, token)`, since a token identifies one app install, not one user; a registration endpoint that gets the same token again (shared device, or a re-login without reinstalling) should reassign the existing row's `user_id` rather than insert a duplicate; `seasons(club_id, type, start_date, end_date)` — a club can't have two identical seasons; `age_groups(club_id, season_id, start_year, end_year)` — one age group per birth-year span per club per season (an overlapping-but-not-identical span isn't blocked, e.g. two ranges sharing a birth year); `age_group_players(age_group_id, player_id)` — a player is in an age group at most once (makes "same player on two teams in one age group" impossible); `match_call_ups(match_id, player_id)` — a player can only appear once in a given match's call-up list; `match_call_ups(match_id, pitch_slot) WHERE pitch_slot IS NOT NULL` — one player per position on the pitch (`unique_match_pitch_slot`, `V25__match_lineup.sql`; `setLineup` clears every position before setting them, so a swap never collides); `match_player_stats(match_id, player_id)` — one stats line per player per match; `match_reports.match_id` — one report per match; `training_plans(age_group_id, level, period_start)` — one plan per period (`V15__training_plans.sql`); `training_sessions(age_group_id, date, start_time)` — one session per age group, date and start time, so creating another replaces it (`V17__training_sessions.sql`). A `CHECK` keeps `match_player_stats.rating` NULL or between 0 and 10.
 - **Club colours** (`V23__club_theme.sql`): `chk_clubs_theme_pair` keeps `clubs.theme_primary_color` and `theme_secondary_color` both set or both NULL, and `chk_clubs_theme_format` keeps each one an upper-case `#RRGGBB`. The contrast rules are checked in `UpdateClubUseCase`, not the database.
+- **Exercises** (clubs `V44__exercise_designer.sql`, coach `V20__exercise_designer.sql`, the same SQL): `training_exercises_players_check` keeps `players_needed` from 1 to 99; `training_exercises_area_check` keeps `area_length_m` and `area_width_m` both set or both NULL, each from 1 to 200; `training_exercises_ages_check` keeps `age_from` and `age_to` from 3 to 99, with `age_from` not above `age_to` when both are set. The drawing's and the tags' rules are checked in `TrainingExercisesUseCase` (§9b.6), not the database.
 - **Nullable foreign keys**: `invites.player_id` (only set for `PARENT_PLAYER` invites) and `match_events.player_id` (null when `is_opponent = true`, since the event belongs to a player on the opposing team who isn't in the `players` table). `match_events.goalkeeper_player_id` is also nullable: only an opponent's `GOAL` has one (§86).
 - **`ON DELETE CASCADE` on the team → match chain** (`V21__cascade_team_and_match_deletes.sql`): `matches.team_id` → `teams`, and `match_id` on `match_call_ups`, `match_events`, `match_player_stats`, `match_lineup_changes` (`V26__match_lineup_changes.sql`) and `match_reports` → `matches`. Deleting a team takes its matches and everything under them (§4.6a); deleting a match takes its children (§7.2b). `matches` is the only table with a `team_id`: players and staff hang off the age group, not the team. `match_events.related_event_id` (an assist pointing at its goal) stays `NO ACTION`; a match's events are deleted in one cascaded statement, where that check passes.
 - **Every other foreign key has no `onDelete` behavior** — the Exposed default (`NO ACTION`). Deleting a row that still has children (e.g. a `Club` with existing `Teams`) fails at the database level rather than cascading, nulling out, or being blocked at the application layer with a friendlier error.
@@ -3097,7 +3138,7 @@ erDiagram
 ### 12.4 Current persistence setup
 
 - **Engine**: PostgreSQL, both dev and production. H2 has been removed entirely. The connection is built from `ServerConfig.kt`'s `DATABASE_HOST`/`DATABASE_PORT`/`DATABASE_USER`/`DATABASE_PASSWORD`/`DATABASE_NAME` env vars — host and password are required explicitly when `APP_ENV=production` (no silent fallback), while the database name defaults per environment (`squadcall_dev` / `squadcall_production`), so dev and production stay isolated even against the same Postgres server. `docker-compose.yml` at the repo root provides a local Postgres matching the dev defaults.
-- **Schema creation / migrations**: Flyway, run from `DatabaseFactory.init()` on every boot (`baselineOnMigrate(true)`, `baselineVersion("1")`) against `server/clubs/src/main/resources/db/migration/` — currently `V1__baseline.sql` (the 17 original tables), `V2__club_permission_overrides.sql`, `V3__unique_club_members.sql`, `V4__match_player_stats.sql`, `V5__match_reports.sql`, `V6__match_event_period.sql`, `V7__match_report_opponent_tactic.sql`, `V8__match_event_assist_link.sql`, and so on up to `V39__match_player_stats_goals_conceded.sql` (see the folder for the full list). An existing untracked database is baselined at V1 without re-running it; an empty one runs V1 in full. This replaced `SchemaUtils.createMissingTablesAndColumns` — see `TECHNICAL_DECISIONS.md` §34. Every schema change now needs a new `V<n>__description.sql` alongside the `Tables.kt` edit.
+- **Schema creation / migrations**: Flyway, run from `DatabaseFactory.init()` on every boot (`baselineOnMigrate(true)`, `baselineVersion("1")`) against `server/clubs/src/main/resources/db/migration/` — currently `V1__baseline.sql` (the 17 original tables), `V2__club_permission_overrides.sql`, `V3__unique_club_members.sql`, `V4__match_player_stats.sql`, `V5__match_reports.sql`, `V6__match_event_period.sql`, `V7__match_report_opponent_tactic.sql`, `V8__match_event_assist_link.sql`, and so on up to `V44__exercise_designer.sql` (see the folder for the full list). An existing untracked database is baselined at V1 without re-running it; an empty one runs V1 in full. This replaced `SchemaUtils.createMissingTablesAndColumns` — see `TECHNICAL_DECISIONS.md` §34. Every schema change now needs a new `V<n>__description.sql` alongside the `Tables.kt` edit.
 - **Legacy backfill**: right after Flyway, `DatabaseFactory.init()` still runs a raw, idempotent SQL block that backfills `age_groups.start_year`/`end_year` from the old single `birth_year` column (if it still exists) and then drops that column (§4.3/§5.3). It's a no-op once `birth_year` is gone. It was deliberately left outside the migration chain because there's no way to confirm every environment has already run it.
 - **Connection pool**: HikariCP, `maximumPoolSize = 3` in dev / `10` in production, `autoCommit = false`, isolation level `TRANSACTION_REPEATABLE_READ`.
 
@@ -3111,7 +3152,7 @@ erDiagram
 
 ### 12.6 The coach database (Squadcall for Coaches)
 
-The coach server has its own Postgres database (`squadcall_coach_dev` locally, its own service on Railway), created by its own migrations, `server/coach/src/main/resources/db/migration/` (`V1__shared_tables.sql` to `V15__…`). It reuses the clubs' tables for accounts, structure, games and training (`sharedTables` in `Tables.kt`, `TECHNICAL_DECISIONS.md` §72) and adds four of its own. As checked against both local databases on 2026-11-09:
+The coach server has its own Postgres database (`squadcall_coach_dev` locally, its own service on Railway), created by its own migrations, `server/coach/src/main/resources/db/migration/` (`V1__shared_tables.sql` to `V20__exercise_designer.sql`). It reuses the clubs' tables for accounts, structure, games and training (`sharedTables` in `Tables.kt`, `TECHNICAL_DECISIONS.md` §72) and adds four of its own. As checked against both local databases on 2026-11-09:
 
 | Tables | Clubs database | Coach database |
 |---|---|---|
@@ -3578,7 +3619,7 @@ graph TD
     E --> G["Its matches that aren't LIVE or HALF_TIME: call-ups, line-up changes, events, ratings, each player's stored minutes, report"]
     G --> H["Add the players its matches use (call-ups, scorers, assisters, goalkeepers) and the opponents they play"]
     H --> I["Images as files, base64: players' photos, opponents' logos, the crest"]
-    I --> J["Training: exercises, sessions with their ratings (in hundredths), plans"]
+    I --> J["Training: exercises (with their drawing, players, space, tags, format and ages), sessions with their ratings (in hundredths), plans"]
     J --> Z(["Return AgeGroupBundle: the source's ids throughout"])
 ```
 
@@ -3631,7 +3672,7 @@ graph TD
     ST -- Yes --> LN["Player lines worked out again from the events; the source's stored minutes and started override the worked-out ones; ratings put back"]
     ST -- No --> TR
     LN --> TR{"Training allowed on the plan?"}
-    TR -- Yes --> TX["Exercises, sessions (cancelled ones by the importer) with their ratings, plans"]
+    TR -- Yes --> TX["Exercises (the drawing, players, space, tags, format and ages stored as sent; a broken drawing or tag is only logged), sessions (cancelled ones by the importer) with their ratings, plans"]
     TR -- "No, and the source has training" --> SK["Skipped: trainingSkipped = true"]
     TX --> Z(["Return ImportAgeGroupResult: age group id, counts, trainingSkipped"])
     SK --> Z
