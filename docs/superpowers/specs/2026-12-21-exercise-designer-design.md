@@ -14,6 +14,9 @@ It's for both apps: the screens and the server code are shared. The coach app sh
 - **Animation:** wanted. It is played **inside the app**.
 - **No sharing:** exercises can't be shared out of the app, so there is no Share button and **no GIF**. The developer first thought of making a GIF on save; with no sharing it has no use.
 - **Two steps:** the board first, then the details: name, description, time, number of players needed and space required.
+- **Tags:** exercises are classified with football's own concepts: moments of the game, principles of play, phases and pressing, technical actions, physical qualities, type of exercise and difficulty, plus the format (4v4, 3v2) and the recommended ages.
+- **Tags belong to a sport.** A sport shows only its own tags, so a sport added later brings its own list.
+- **Nothing here is mandatory.** An exercise only needs a name.
 - **Phase 2 (not in this spec, but it must not be blocked):** exercises made by the Squadcall team, open to every club and coach in both apps, with the same data. Maybe paid later; the business model is still open.
 
 ## Approaches considered
@@ -50,20 +53,47 @@ The exercise library of an age group (`ExerciseLibraryScreen`): **New** and the 
 - **Name** (required), **description**, **minutes**, **objectives**. These are today's fields and rules.
 - **Players needed:** a whole number from 1 to 99, optional.
 - **Space required:** length × width in metres, each from 1 to 200, optional. Both or neither.
+- **Classification** (all optional), in one section that starts closed when creating, with a row for each group. A row shows what is chosen, or "Add"; tapping it opens a sheet with that group's tags as chips. Several can be chosen in each group, except difficulty (one).
+  - The section also has the **format**, a short text of up to 20 characters ("4v4", "GR+3v2", "4v4+2"), and the **recommended ages**, from and to, each 3 to 99. Either can be left empty.
 - **Save** saves the exercise with its drawing. Editing an exercise that sessions use still says "Used in n sessions", as today.
 
+### Finding exercises
+- The library gets a **Filters** button, opening a sheet with the sport's groups. Only the tags some exercise in the library uses are listed.
+- Within a group, an exercise matches **any** of the tags picked. Across groups, it must match **every** group: "Defensive transition" + "Delay" or "Balance".
+- The filters on are shown as chips under the search, with "Clear".
+- The search also looks at the format, so "4v4" finds it.
+- The ages are shown but have no filter yet: a library belongs to one age group. The filter comes with Phase 2.
+
 ### Exercise details (view)
-- The drawing, with **Play/Pause** and the step dots, then the name, minutes, players needed, space, description and objectives.
+- The drawing, with **Play/Pause** and the step dots, then the name, minutes, players needed, space, format, ages, description, objectives and the tags by group. Empty fields and groups aren't shown.
 - In the library and on a session, each exercise with a drawing shows a small picture of **step 1**, drawn from the data.
+
+## Tags
+
+A code constant in `common`, like `SportType.teamSizes`: each tag has its group and the sports it belongs to, always written out. A new sport starts with no tags until its own are added, and the classification section leaves out groups with none.
+
+| Group | Tags (Portuguese / English) |
+|---|---|
+| **Momento do jogo** / Moment of the game | Organização ofensiva / Attacking organisation · Transição defensiva / Defensive transition · Organização defensiva / Defensive organisation · Transição ofensiva / Attacking transition · Bolas paradas / Set pieces · Guarda-redes avançado (5x4) / Flying goalkeeper (5v4) *(futsal only)* |
+| **Fase e pressão** / Phase and pressing | Construção / Build-up · Criação / Chance creation · Finalização / Finishing · Pressão alta / High press · Bloco médio / Mid block · Bloco baixo / Low block |
+| **Princípio de jogo** / Principle of play | *With the ball:* Penetração / Penetration · Cobertura ofensiva / Attacking support · Mobilidade / Mobility · Espaço / Width and depth · Unidade ofensiva / Attacking unity. *Without it:* Contenção / Delay · Cobertura defensiva / Defensive cover · Equilíbrio / Balance · Concentração / Concentration · Unidade defensiva / Defensive unity |
+| **Ação técnica** / Technical action | Passe / Passing · Receção / Receiving · Condução / Running with the ball · Drible / Dribbling · Remate / Shooting · Cruzamento / Crossing *(football only)* · Cabeceamento / Heading *(football only)* · Desarme / Tackling · Interceção / Interception |
+| **Qualidade física** / Physical quality | Resistência / Endurance · Velocidade / Speed · Força / Strength · Coordenação / Coordination |
+| **Tipo de exercício** / Type of exercise | Aquecimento / Warm-up · Técnico / Technical drill · Posse de bola / Possession · Jogo reduzido / Small-sided game · Jogo formal / Full game · Físico / Fitness · Guarda-redes / Goalkeeping |
+| **Dificuldade** / Difficulty *(one only)* | Fácil / Easy · Média / Medium · Difícil / Hard |
+
+- **A space or club that changes sport** keeps the tags its exercises had. The ones of the other sport are hidden, not deleted, and saving the exercise keeps them.
+- **A tag added later** needs an app update to be seen. An older app doesn't show a tag it doesn't know, and sends it back untouched when the exercise is saved.
+- **The plans' focus** stays free text.
 
 ## Data
 
 ### API (in `common`, `TrainingSessions.kt`)
 
-- `TrainingExercise` gains `playersNeeded: Int?`, `areaLengthM: Int?`, `areaWidthM: Int?` and `diagram: ExerciseDiagram?`.
-- `SaveExerciseRequest` gains `extras: ExerciseExtras? = null`, where `ExerciseExtras(playersNeeded, areaLengthM, areaWidthM, diagram)`.
-  - **`extras` absent (an app from before this change): the stored players, space and drawing are kept.** Without this, editing an exercise's name in an old app would wipe its drawing.
-  - `extras` present: it replaces all four.
+- `TrainingExercise` gains `playersNeeded: Int?`, `areaLengthM: Int?`, `areaWidthM: Int?`, `diagram: ExerciseDiagram?`, `tags: List<String>` (tag codes), `format: String?`, `ageFrom: Int?` and `ageTo: Int?`.
+- `SaveExerciseRequest` gains `extras: ExerciseExtras? = null`, where `ExerciseExtras(playersNeeded, areaLengthM, areaWidthM, diagram, tags, format, ageFrom, ageTo)`.
+  - **`extras` absent (an app from before this change): all the stored extras are kept.** Without this, editing an exercise's name in an old app would wipe its drawing and its tags.
+  - `extras` present: it replaces them all.
 - `ExerciseDiagram`:
   - `version: Int = 1`
   - `pitch: FULL | HALF`
@@ -80,7 +110,7 @@ The exercise library of an age group (`ExerciseLibraryScreen`): **New** and the 
   - **Every step gives a position for every item.**
 
 ### Database
-A migration in **both** servers, since the table is shared (clubs `V44`, coach `V20`): `training_exercises` gains four nullable columns.
+A migration in **both** servers, since the table is shared (clubs `V44`, coach `V20`): `training_exercises` gains eight columns. All are nullable except `tags`, which is an empty list by default.
 
 | Column | Type | Rule |
 |---|---|---|
@@ -88,6 +118,10 @@ A migration in **both** servers, since the table is shared (clubs `V44`, coach `
 | `area_length_m` | integer | 1–200, set only together with `area_width_m` |
 | `area_width_m` | integer | 1–200, set only together with `area_length_m` |
 | `diagram` | text | the JSON of `ExerciseDiagram` |
+| `tags` | text, not null, default `[]` | a JSON list of tag codes, as `training_plans.objectives` |
+| `format` | varchar(20) | |
+| `age_from` | integer | 3–99 |
+| `age_to` | integer | 3–99, not below `age_from` when both are set |
 
 ### Server rules (`TrainingExercisesUseCase.validated`)
 - The current rules stay.
@@ -100,20 +134,26 @@ A migration in **both** servers, since the table is shared (clubs `V44`, coach `
   - Every step gives a position for every item and for no other id.
   - `x` and `y` are from 0 to 1, and the rotation from 0 to 359.
   - Version 1 only.
+- Tags: every code is known, none is repeated, and there is at most one difficulty. The server doesn't check the tag's sport: the app offers only the sport's own, and an exercise may carry another sport's after a change.
+- The format is trimmed, empty means none, and it has at most 20 characters.
+- Ages are 3–99, and "from" isn't above "to".
 - A broken drawing is refused with a `ValidationException` (400), never stored.
 - Who may do what is unchanged: `MANAGE_TRAINING` to create and edit, and the training plan rule (Pro in the coach app).
 
 ### Age group copy between the apps (§81)
-`BundleExercise` gains the same four fields, with defaults. The export writes them and the import stores them.
+`BundleExercise` gains the same eight fields, with defaults. The export writes them and the import stores them.
 
 ## Phase 2 (later, only what this spec keeps open for it)
 - A drawing refers to nothing outside itself: no player ids, no age group. A Squadcall exercise can be copied into any library as it is.
+- A Squadcall exercise will need its **sport**, so each club or space sees only its own sport's exercises, with that sport's tags. The recommended ages and the difficulty matter most there, where a coach looks through exercises for every age.
 - The clubs and coach servers have separate databases. Where the Squadcall library is kept, and how both servers read it, is decided in Phase 2. So are payments.
 
 ## Out of scope
 - Sharing, exporting or printing an exercise. This includes GIFs.
 - Free drawing: arrows, lines and zones drawn by hand. The steps show movement instead.
 - Real players from the age group on the board.
+- Tags written by the coach. Fixed lists keep the filters working, translate, and will be the same in Squadcall's own exercises.
+- Reports on how much of a month went to each moment or principle. The tags make them possible later.
 
 ## Docs to update in the same PR
 - **REQUIREMENTS.md:** the TrainingExercise entity, §5b Exercises and the Phase 8/9 roadmap.
