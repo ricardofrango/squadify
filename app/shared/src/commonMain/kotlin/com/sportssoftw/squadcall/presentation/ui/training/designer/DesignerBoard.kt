@@ -39,11 +39,13 @@ data class DesignerBoard(
     fun add(kind: DiagramItemKind, at: DiagramPosition, id: String = Uuid.random().toString()): DesignerBoard {
         if (diagram.items.size >= DIAGRAM_MAX_ITEMS || diagram.items.any { it.id == id }) return this
         val position = at.clamped()
+        // Back to the first step: the piece goes where it's put there, not as a movement from the spot it was added at.
         return changed(
             diagram.copy(
                 items = diagram.items + DiagramItem(id, kind, kind.defaultColor()),
                 steps = diagram.steps.map { DiagramStep(it.positions + (id to position)) }
-            )
+            ),
+            step = 0
         )
     }
 
@@ -57,6 +59,13 @@ data class DesignerBoard(
     /** Trimmed and cut to what fits; a blank label removes it. */
     fun setLabel(id: String, label: String): DesignerBoard =
         changeItem(id) { if (it.kind.takesLabel) it.copy(label = label.toDiagramLabel()) else it }
+
+    /** Takes back a movement into the current step: the item stays where it was the step before. */
+    fun removeMovement(id: String): DesignerBoard {
+        if (step == 0) return this
+        val before = diagram.steps[step - 1].positions[id] ?: return this
+        return reposition(id) { before }
+    }
 
     /** Turns an item by [degrees] more, clockwise, in the current step. */
     fun rotate(id: String, degrees: Int): DesignerBoard {

@@ -97,7 +97,9 @@ fun ExerciseDiagramView(
     selectedId: String? = null,
     onItemDrag: ((id: String, to: DiagramPosition) -> Unit)? = null,
     onItemTap: ((id: String) -> Unit)? = null,
-    onEmptyTap: (() -> Unit)? = null
+    onEmptyTap: (() -> Unit)? = null,
+    // A dashed movement tapped (its item's id): takes it back.
+    onMovementTap: ((id: String) -> Unit)? = null
 ) {
     val shownStep = step.coerceIn(diagram.steps.indices)
     val plays = playing && diagram.steps.size > 1
@@ -112,7 +114,8 @@ fun ExerciseDiagramView(
     val latestDrag by rememberUpdatedState(onItemDrag)
     val latestTap by rememberUpdatedState(onItemTap)
     val latestEmptyTap by rememberUpdatedState(onEmptyTap)
-    val touchable = !playing && (onItemDrag != null || onItemTap != null || onEmptyTap != null)
+    val latestMovementTap by rememberUpdatedState(onMovementTap)
+    val touchable = !playing && (onItemDrag != null || onItemTap != null || onEmptyTap != null || onMovementTap != null)
     val gestures = if (!touchable) Modifier else Modifier.pointerInput(sport) {
         awaitEachGesture {
             val down = awaitFirstDown()
@@ -122,7 +125,12 @@ fun ExerciseDiagramView(
             if (id == null || latestDrag == null) {
                 val up = waitForUpOrCancellation() ?: return@awaitEachGesture
                 up.consume()
-                if (id != null) latestTap?.invoke(id) else latestEmptyTap?.invoke()
+                val movement = if (id == null) latestDiagram.movementAt(latestStep, down.position, pitch, TouchRadius.toPx()) else null
+                when {
+                    id != null -> latestTap?.invoke(id)
+                    movement != null && latestMovementTap != null -> latestMovementTap?.invoke(movement)
+                    else -> latestEmptyTap?.invoke()
+                }
                 return@awaitEachGesture
             }
             val moved = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
@@ -156,7 +164,7 @@ fun ExerciseDiagramView(
             Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(if (thumbnail) 4.dp else 10.dp))
                 .background(if (futsal) CourtColor else GrassColor)
-        ) { drawExercisePitch(futsal, half = diagram.pitch == DiagramPitch.HALF) }
+        ) { drawExercisePitch(futsal, diagram.pitch) }
         // Not clipped: a goal on the line and the selected item's ring go a little over the edge.
         Canvas(Modifier.fillMaxSize().then(gestures)) {
             val shown = held?.let { (id, at) -> diagram.withItemAt(id, shownStep, at) } ?: diagram
@@ -227,9 +235,12 @@ private fun itemScale(width: Dp, sport: SportType): Float =
 private fun ExerciseDiagram.withItemAt(id: String, step: Int, at: DiagramPosition): ExerciseDiagram =
     copy(steps = steps.mapIndexed { i, it -> if (i == step) DiagramStep(it.positions + (id to at)) else it })
 
-private fun DrawScope.drawExercisePitch(futsal: Boolean, half: Boolean) {
+private fun DrawScope.drawExercisePitch(futsal: Boolean, pitch: DiagramPitch) {
+    // NONE: the grass or the court with no lines on it.
+    val lines = pitch != DiagramPitch.NONE
+    val half = pitch == DiagramPitch.HALF
     if (futsal) {
-        drawFutsalCourt(horizontal = false, ourGoalAtStart = true, half = half, look = if (half) FutsalHalfLook else FutsalLook)
+        if (lines) drawFutsalCourt(horizontal = false, ourGoalAtStart = true, half = half, look = if (half) FutsalHalfLook else FutsalLook)
         return
     }
     // Mown stripes, each as deep on a half as on the whole pitch.
@@ -238,7 +249,21 @@ private fun DrawScope.drawExercisePitch(futsal: Boolean, half: Boolean) {
     for (i in 0 until stripes step 2) {
         drawRect(Color.White.copy(alpha = 0.06f), topLeft = Offset(0f, i * depth), size = Size(size.width, depth))
     }
-    drawPitchLines(horizontal = false, ourGoalAtStart = true, half = half, look = FootballLook)
+    if (lines) drawPitchLines(horizontal = false, ourGoalAtStart = true, half = half, look = FootballLook)
+}
+
+/** The item whose movement into [step] passes within [slop] of [at], the nearest one. */
+private fun ExerciseDiagram.movementAt(step: Int, at: Offset, pitch: Size, slop: Float): String? {
+    val nearest = movementsInto(step).minByOrNull { distanceToSegment(at, it.from.toOffset(pitch), it.to.toOffset(pitch)) } ?: return null
+    return nearest.id.takeIf { distanceToSegment(at, nearest.from.toOffset(pitch), nearest.to.toOffset(pitch)) <= slop }
+}
+
+private fun distanceToSegment(point: Offset, a: Offset, b: Offset): Float {
+    val dx = b.x - a.x
+    val dy = b.y - a.y
+    val lengthSquared = dx * dx + dy * dy
+    val t = if (lengthSquared == 0f) 0f else (((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared).coerceIn(0f, 1f)
+    return hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy))
 }
 
 /** For each item that moved to get here, a dashed line and a dashed ring where it was. */

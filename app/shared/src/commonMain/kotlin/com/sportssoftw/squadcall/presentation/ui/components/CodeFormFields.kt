@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
@@ -23,7 +24,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
-import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
+import com.sportssoftw.squadcall.presentation.ui.theme.LocalClubPalette
 
 // The pieces of the two-step "code by email" forms (Forgot password, Change email): an intro line,
 // a reserved error line, and a white outlined text field (also used by the opponent form).
@@ -69,7 +70,9 @@ fun FormTextField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = label?.let { { Text(it) } },
+        // A white background behind the label: the field's own white reaches the border's gap, so a floated label doesn't show the grey screen.
+        // A white background behind the label: the floated label sits on white, not on the grey screen.
+        label = label?.let { { Text(it, modifier = Modifier.background(Color.White)) } },
         supportingText = supporting?.let { { Text(it) } },
         placeholder = placeholder?.let { { Text(it, color = Color.Gray.copy(alpha = 0.7f), textAlign = textAlign, modifier = Modifier.fillMaxWidth()) } },
         textStyle = LocalTextStyle.current.copy(textAlign = textAlign),
@@ -95,9 +98,9 @@ fun FormTextField(
             disabledLabelColor = Color.Gray.copy(alpha = 0.8f),
             disabledSupportingTextColor = Color.Gray.copy(alpha = 0.8f),
             disabledTrailingIconColor = Color.Gray.copy(alpha = 0.6f),
-            focusedBorderColor = PitchGreen,
+            focusedBorderColor = LocalClubPalette.current.accent,
             unfocusedBorderColor = Color.Gray.copy(alpha = 0.3f),
-            focusedLabelColor = PitchGreen,
+            focusedLabelColor = LocalClubPalette.current.accent,
             unfocusedLabelColor = Color.Gray
         )
     )

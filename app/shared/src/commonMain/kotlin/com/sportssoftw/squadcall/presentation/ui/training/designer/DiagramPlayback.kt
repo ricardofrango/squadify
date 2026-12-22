@@ -17,14 +17,20 @@ fun ExerciseDiagram.positionsAt(seconds: Float): Map<String, DiagramPosition> {
     }
 }
 
-/** From where to where each item moved to get to [step] from the one before; none for the first. */
-fun ExerciseDiagram.pathsInto(step: Int): List<Pair<DiagramPosition, DiagramPosition>> {
+/** An item's movement into a step: from where it was the step before, to where it is now. */
+data class Movement(val id: String, val from: DiagramPosition, val to: DiagramPosition)
+
+/** The movements into [step] from the one before; none for the first. */
+fun ExerciseDiagram.movementsInto(step: Int): List<Movement> {
     if (step !in 1..steps.lastIndex) return emptyList()
     val before = steps[step - 1].positions
     return steps[step].positions.mapNotNull { (id, to) ->
-        before[id]?.takeIf { it.x != to.x || it.y != to.y }?.let { it to to }
+        before[id]?.takeIf { it.x != to.x || it.y != to.y }?.let { Movement(id, it, to) }
     }
 }
+
+fun ExerciseDiagram.pathsInto(step: Int): List<Pair<DiagramPosition, DiagramPosition>> =
+    movementsInto(step).map { it.from to it.to }
 
 /** [fraction] of the way to [other], in a straight line and turning the short way round. */
 private fun DiagramPosition.towards(other: DiagramPosition, fraction: Float): DiagramPosition {

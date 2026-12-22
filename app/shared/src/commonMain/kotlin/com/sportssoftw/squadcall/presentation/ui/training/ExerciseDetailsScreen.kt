@@ -64,9 +64,9 @@ import com.sportssoftw.squadcall.presentation.ui.components.StatsSecondaryText
 import com.sportssoftw.squadcall.presentation.ui.components.StepDots
 import com.sportssoftw.squadcall.presentation.ui.components.isWide
 import com.sportssoftw.squadcall.presentation.ui.components.readableWidth
+import com.sportssoftw.squadcall.presentation.ui.theme.LocalClubPalette
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepGreen
-import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallClubTheme
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
@@ -88,7 +88,6 @@ import squadcall.app.shared.generated.resources.ed_classification
 import squadcall.app.shared.generated.resources.ex_area
 import squadcall.app.shared.generated.resources.ex_minutes
 import squadcall.app.shared.generated.resources.ex_name_only
-import squadcall.app.shared.generated.resources.ex_players
 import squadcall.app.shared.generated.resources.ex_step_of
 import squadcall.app.shared.generated.resources.ex_title
 import squadcall.app.shared.generated.resources.ic_area
@@ -102,7 +101,6 @@ import squadcall.app.shared.generated.resources.label_library_subtitle
 import squadcall.app.shared.generated.resources.label_objectives
 import squadcall.app.shared.generated.resources.msg_library_load_failed
 
-private val TagTint = Color(0xFFE8F5E9)
 
 /** What the drawing's card needs besides the pitch: its padding and the play row, with the screen's own padding. */
 private val AroundPitch = 112.dp
@@ -170,7 +168,7 @@ private fun ExerciseDetailsContent(
         val modifier = Modifier.fillMaxSize().padding(padding)
         if (exercise == null) {
             if (state.loadFailed) ErrorScreen(title = stringResource(Res.string.msg_library_load_failed), onRetry = onRetry, modifier = modifier)
-            else Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PitchGreen) }
+            else Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = LocalClubPalette.current.accent) }
             return@Scaffold
         }
         BoxWithConstraints(modifier) {
@@ -270,7 +268,7 @@ private fun facts(exercise: TrainingExercise): List<Pair<DrawableResource, Strin
     val to = exercise.ageTo
     return listOfNotNull(
         exercise.durationMinutes?.let { Res.drawable.ic_stat_minutes to stringResource(Res.string.ex_minutes, it) },
-        exercise.playersNeeded?.let { Res.drawable.ic_teams to pluralStringResource(Res.plurals.ex_players, it, it) },
+        exercise.playersNeeded?.let { Res.drawable.ic_teams to it },
         if (length != null && width != null) Res.drawable.ic_area to stringResource(Res.string.ex_area, length, width) else null,
         exercise.format?.let { Res.drawable.ic_formation to it },
         when {
@@ -290,7 +288,7 @@ private fun FactChip(icon: DrawableResource, text: String) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(painterResource(icon), null, tint = PitchGreen, modifier = Modifier.size(16.dp))
+            Icon(painterResource(icon), null, tint = LocalClubPalette.current.accent, modifier = Modifier.size(16.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = DeepCarbon)
         }
     }
@@ -316,7 +314,7 @@ private fun TagsSection(groups: Map<ExerciseTagGroup, List<ExerciseTag>>) {
                         Text(
                             tag.label(),
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = DeepGreen,
-                            modifier = Modifier.background(TagTint, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp)
+                            modifier = Modifier.background(LocalClubPalette.current.accent.copy(alpha = 0.12f), CircleShape).padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
                 }
@@ -331,7 +329,7 @@ private val previewExercise = TrainingExercise(
     "e1", "ag1", "Saída a três com pressão",
     description = "O GR sai a jogar com os centrais e o médio. Dois avançados pressionam.",
     durationMinutes = 20, objectives = "Sair a jogar sob pressão; apoios ao portador.",
-    playersNeeded = 12, areaLengthM = 40, areaWidthM = 30, diagram = previewDrawing(), format = "GR+3v2", ageFrom = 10, ageTo = 12,
+    playersNeeded = "1x1 + GK", areaLengthM = 40, areaWidthM = 30, diagram = previewDrawing(), format = "GR+3v2", ageFrom = 10, ageTo = 12,
     tags = listOf("ATTACKING_ORGANISATION", "BUILD_UP", "HIGH_PRESS", "PASSING", "MEDIUM")
 )
 

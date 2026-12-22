@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import com.sportssoftw.squadcall.presentation.ui.components.safeSidesPadding
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
+import com.sportssoftw.squadcall.presentation.ui.theme.LocalClubPalette
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,7 +87,6 @@ import com.sportssoftw.squadcall.presentation.ui.components.StatsHeading
 import com.sportssoftw.squadcall.presentation.ui.components.StatsSecondaryText
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
-import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 import com.sportssoftw.squadcall.presentation.ui.theme.SectionBorderColor
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallClubTheme
@@ -361,7 +361,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
         }),
         singleLine = true,
         shape = RoundedCornerShape(18.dp),
-        colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, disabledContainerColor = Color.White, focusedBorderColor = PitchGreen, unfocusedBorderColor = CarbonGray.copy(alpha = 0.3f), focusedTextColor = DeepCarbon, unfocusedTextColor = DeepCarbon),
+        colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, disabledContainerColor = Color.White, focusedBorderColor = LocalClubPalette.current.accent, unfocusedBorderColor = CarbonGray.copy(alpha = 0.3f), focusedTextColor = DeepCarbon, unfocusedTextColor = DeepCarbon),
         modifier = modifier
     )
 }
@@ -376,7 +376,7 @@ private fun ActiveFilters(filters: Set<ExerciseTag>, shown: Int, total: Int, wid
         )
     }
     val clear: @Composable () -> Unit = {
-        TextButton(onClick = actions.onClearFilters) { Text(stringResource(Res.string.filter_clear), color = PitchGreen, fontWeight = FontWeight.Bold) }
+        TextButton(onClick = actions.onClearFilters) { Text(stringResource(Res.string.filter_clear), color = LocalClubPalette.current.accent, fontWeight = FontWeight.Bold) }
     }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -426,10 +426,10 @@ private fun LibraryRow(exercise: TrainingExercise, session: TrainingSessionDetai
         onClick = { actions.onToggle(exercise.id) },
         contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         spacing = 6.dp,
-        border = if (selected) BorderStroke(1.dp, PitchGreen.copy(alpha = 0.6f)) else SectionBorder
+        border = if (selected) BorderStroke(1.dp, LocalClubPalette.current.accent.copy(alpha = 0.6f)) else SectionBorder
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = selected, onCheckedChange = { actions.onToggle(exercise.id) }, colors = CheckboxDefaults.colors(checkedColor = PitchGreen))
+            Checkbox(checked = selected, onCheckedChange = { actions.onToggle(exercise.id) }, colors = CheckboxDefaults.colors(checkedColor = LocalClubPalette.current.accent))
             val diagram = exercise.diagram
             if (diagram != null) {
                 val view = stringResource(Res.string.cd_ex_view, exercise.name)

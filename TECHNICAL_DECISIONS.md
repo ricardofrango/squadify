@@ -4221,7 +4221,7 @@ Everything else is shared with the clubs web app (fetch, localStorage tokens, hi
 
 **Decision** (the developer, 2026-12-21). A coach draws a training exercise on a pitch, animates it in steps, and fills in its details and tags. The spec is `docs/superpowers/specs/2026-12-21-exercise-designer-design.md`; what the coach sees is in `REQUIREMENTS.md` §5b, and the server flow in `PROCESS_FLOWS.md` §9b.6.
 
-**Data, not an image.** A drawing is an `ExerciseDiagram`: the pitch (full or half), the items, and where each one is at every step. It's stored as JSON in `training_exercises.diagram`, and the app draws and plays it. Why:
+**Data, not an image.** A drawing is an `ExerciseDiagram`: the pitch (full, half, or none: a plain green or court), the items, and where each one is at every step. It's stored as JSON in `training_exercises.diagram`, and the app draws and plays it. Why:
 - It can be opened again and changed. An image or a GIF can't.
 - It's small and sharp at any size, and needs no file in the image storage and no GIF encoder on each platform.
 - An exercise isn't shared outside the app, which was the only thing a GIF was good for.
@@ -4252,7 +4252,7 @@ Everything else is shared with the clubs web app (fetch, localStorage tokens, hi
 
 **Filters** (`filterLibrary`, `tagsInUse`, in the app over the loaded library). Within a group an exercise needs **any** of the tags picked, and it must match **every** group that has one picked. Only the sport's tags that some exercise in the library has are offered. The search also looks at the format. Exercises already ticked stay ticked when a filter hides them. They're a sheet, or a panel beside the list on a wide window.
 
-**Database.** Eight columns on `training_exercises` with their checks (`PROCESS_FLOWS.md` §12.1, §12.2), the same SQL on both servers: clubs `V44__exercise_designer.sql`, coach `V20__exercise_designer.sql`.
+**Database.** Eight columns on `training_exercises` with their checks (`PROCESS_FLOWS.md` §12.1, §12.2), the same SQL on both servers: clubs `V44__exercise_designer.sql` (then `V45__exercise_players_text.sql`), coach `V20__exercise_designer.sql` (then `V21__exercise_players_text.sql`).
 
 **Clubs impact.** The screens, the use case and the table are shared, so the clubs app and database get all of it.
 

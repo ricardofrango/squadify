@@ -239,7 +239,7 @@ class CoachAgeGroupImportTest {
                 DiagramStep(mapOf("a" to DiagramPosition(0.4f, 0.5f), "b" to DiagramPosition(0.6f, 0.7f, rotation = 180)))
             )
         )
-        val extras = ExerciseExtras(10, 25, 15, diagram, listOf("DEFENSIVE_TRANSITION", "DELAY"), "3v2", 8, 10)
+        val extras = ExerciseExtras("10", 25, 15, diagram, listOf("DEFENSIVE_TRANSITION", "DELAY"), "3v2", 8, 10)
         val exercise = api.post("/v1/age-groups/${setup.ageGroup.id}/exercises") {
             json(ana, SaveExerciseRequest("Rondo", extras = extras))
         }.body<TrainingExercise>()
@@ -259,7 +259,7 @@ class CoachAgeGroupImportTest {
             val copied = api.get("/v1/age-groups/${result.ageGroupId}/exercises") { bearerAuth(ben) }.body<List<TrainingExercise>>().single()
             val expected = TrainingExercise(
                 copied.id, result.ageGroupId, "Rondo",
-                playersNeeded = 10, areaLengthM = 25, areaWidthM = 15, diagram = diagram,
+                playersNeeded = "10", areaLengthM = 25, areaWidthM = 15, diagram = diagram,
                 tags = listOf("DEFENSIVE_TRANSITION", "DELAY"), format = "3v2", ageFrom = 8, ageTo = 10
             )
             assertEquals(expected, copied)

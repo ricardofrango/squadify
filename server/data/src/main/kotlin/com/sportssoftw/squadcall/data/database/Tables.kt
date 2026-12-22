@@ -491,7 +491,7 @@ object TrainingExercisesTable : Table("training_exercises") {
     val objectives = text("objectives").nullable()
     val createdAt = timestamp("created_at")
     // The exercise designer: V44 (clubs), V20 (coach). The drawing and the tags are JSON.
-    val playersNeeded = integer("players_needed").nullable()
+    val playersNeeded = varchar("players_needed", PLAYERS_NEEDED_MAX).nullable()
     val areaLengthM = integer("area_length_m").nullable()
     val areaWidthM = integer("area_width_m").nullable()
     val diagram = text("diagram").nullable()

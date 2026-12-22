@@ -1,6 +1,7 @@
 package com.sportssoftw.squadcall.presentation.ui.training.designer
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -9,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -33,7 +37,7 @@ import com.sportssoftw.squadcall.model.DiagramItemKind
 import com.sportssoftw.squadcall.model.DiagramPitch
 import com.sportssoftw.squadcall.model.DiagramPosition
 import com.sportssoftw.squadcall.model.SportType
-import com.sportssoftw.squadcall.presentation.ui.components.AdOverBar
+import com.sportssoftw.squadcall.presentation.ui.components.AdBanner
 import com.sportssoftw.squadcall.presentation.ui.components.ConfirmDialog
 import com.sportssoftw.squadcall.presentation.ui.components.ErrorScreen
 import com.sportssoftw.squadcall.presentation.ui.components.ExpandedWidth
@@ -45,7 +49,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
 import com.sportssoftw.squadcall.presentation.ui.components.safeBottomPadding
 import com.sportssoftw.squadcall.presentation.ui.components.shortWindow
-import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
+import com.sportssoftw.squadcall.presentation.ui.theme.LocalClubPalette
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallClubTheme
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
@@ -167,27 +171,33 @@ private fun ExerciseDesignerContent(
                                 Icon(painterResource(Res.drawable.ic_undo), stringResource(Res.string.cd_undo), tint = Color.White.copy(alpha = if (canUndo) 1f else 0.4f))
                             }
                         }
+                        // Save (or Continue) in the bar, so the bottom keeps its height for the ad.
+                        if (loaded && !buttonInContent) {
+                            TextButton(
+                                onClick = if (onDetails) onSave else onNext,
+                                enabled = !state.saving && (!onDetails || state.canSave)
+                            ) {
+                                if (state.saving) {
+                                    CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                                } else {
+                                    Text(stringResource(if (onDetails) Res.string.btn_save else Res.string.ed_continue), color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 )
             },
             bottomBar = {
-                if (loaded && !buttonInContent && !typingOnBoard) {
-                    AdOverBar {
-                        PinnedBottomBar {
-                            if (state.error != null) FormErrorLine(state.error)
-                            button()
-                        }
-                    }
-                }
+                if (loaded && !typingOnBoard) AdBanner(alone = true)
             }
         ) { padding ->
             val modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).safeBottomPadding()
             when {
-                state.loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PitchGreen) }
+                state.loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = LocalClubPalette.current.accent) }
                 state.loadFailed -> ErrorScreen(title = stringResource(Res.string.msg_library_load_failed), onRetry = onRetry, modifier = modifier)
                 onDetails -> DesignerDetailsPage(
                     state, onFormChange, onEditDrawing = onBackToBoard, modifier = modifier,
-                    footer = if (buttonInContent) ({ Column { FormErrorLine(state.error); button() } }) else null
+                    footer = if (buttonInContent) ({ Column { FormErrorLine(state.error); button() } }) else if (state.error != null) ({ FormErrorLine(state.error) }) else null
                 )
                 else -> DesignerBoardPage(state, panes, onBoard, onTogglePlay, modifier, action = if (buttonInContent) button else null)
             }

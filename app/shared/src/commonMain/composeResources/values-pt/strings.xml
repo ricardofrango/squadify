@@ -1398,7 +1398,6 @@
     <string name="cd_undo">Desfazer</string>
     <string name="ed_pitch_full">Campo inteiro</string>
     <string name="ed_pitch_half">Meio-campo</string>
-    <string name="ed_items_at_limit">%1$d/%2$d itens</string>
     <string name="ed_empty_title">Arraste um item para o campo</string>
     <string name="ed_empty_body">Toque num item para mudar a cor ou o número. Para animar, junte passos e mova os itens.</string>
     <string name="ed_empty_optional">O desenho é opcional: pode continuar sem ele.</string>
@@ -1454,7 +1453,6 @@
     <string name="ed_name_missing">Indique o nome do exercício.</string>
     <string name="ed_duration">Duração (min)</string>
     <string name="ed_players_needed">Jogadores necessários</string>
-    <string name="ed_from_to_number">De %1$d a %2$d.</string>
     <string name="ed_area">Espaço em metros (opcional)</string>
     <string name="ed_length">Comprimento</string>
     <string name="ed_width">Largura</string>
@@ -1549,10 +1547,6 @@
     <string name="tag_balance_help">fechar linhas de passe e espaços livres</string>
     <string name="tag_concentration_help">fechar o espaço perto da baliza</string>
     <string name="tag_defensive_unity_help">a equipa defende junta e compacta</string>
-    <plurals name="ed_n_items">
-        <item quantity="one">%1$d item</item>
-        <item quantity="other">%1$d itens</item>
-    </plurals>
     <plurals name="ed_drawing_steps">
         <item quantity="one">Desenho · %1$d passo</item>
         <item quantity="other">Desenho · %1$d passos</item>
@@ -1568,10 +1562,6 @@
     <string name="ex_area">%1$d×%2$d m</string>
     <string name="ex_name_only">Este exercício só tem nome. Toque em Editar para juntar desenho, descrição ou classificação.</string>
     <string name="cd_ex_view">Ver %1$s</string>
-    <plurals name="ex_players">
-        <item quantity="one">%1$d jogador</item>
-        <item quantity="other">%1$d jogadores</item>
-    </plurals>
     <!-- The exercise library's filter by tags -->
     <string name="lib_filters">Filtros</string>
     <string name="lib_filters_help">Só aparecem as etiquetas usadas nesta biblioteca. Mostra os exercícios com pelo menos uma das escolhidas em cada grupo.</string>
@@ -2106,4 +2096,7 @@
     <string name="player_menu_remove">Retirar deste jogo</string>
     <string name="player_sheet_back">Voltar</string>
     <string name="player_field_optional">Opcional</string>
+    <string name="ed_pitch_none">Sem campo</string>
+    <string name="cd_ed_none">Sem campo: relvado simples</string>
+    <string name="ed_players_example">Ex.: 1x1 + GK</string>
 </resources>

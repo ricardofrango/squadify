@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,11 +96,11 @@ import com.sportssoftw.squadcall.presentation.ui.components.SecondaryButton
 import com.sportssoftw.squadcall.presentation.ui.components.SegmentedFilter
 import com.sportssoftw.squadcall.presentation.ui.components.StatsHeading
 import com.sportssoftw.squadcall.presentation.ui.components.StatsSecondaryText
+import com.sportssoftw.squadcall.presentation.ui.theme.LocalClubPalette
 import com.sportssoftw.squadcall.presentation.ui.theme.AlertRed
 import com.sportssoftw.squadcall.presentation.ui.theme.AmberText
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
-import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
@@ -118,7 +119,6 @@ private const val ROTATE_STEP = 45
 private const val LIMIT_NOTE_MILLIS = 5_000L
 
 private val TrayGrass = Color(0xFF2E7D32)
-private val SelectedTint = Color(0xFFE8F5E9)
 
 /**
  * The first step: the pitch with its size switch, the tray of items (dragged onto the pitch, or tapped to
@@ -192,36 +192,31 @@ internal fun DesignerBoardPage(
 
 // ---- The pitch ----
 
-/** Full or half pitch, and how many items it has. */
+/** The pitch: full, half, or none (a plain green or court). */
 @Composable
 private fun PitchSizeRow(board: DesignerBoard, onBoard: ((DesignerBoard) -> DesignerBoard) -> Unit, stacked: Boolean = false) {
     val size: @Composable (Modifier) -> Unit = { sizeModifier ->
         SegmentedFilter(
             options = DiagramPitch.entries,
             selected = board.diagram.pitch,
-            label = { stringResource(if (it == DiagramPitch.FULL) Res.string.ed_pitch_full else Res.string.ed_pitch_half) },
+            label = {
+                stringResource(
+                    when (it) {
+                        DiagramPitch.FULL -> Res.string.ed_pitch_full
+                        DiagramPitch.HALF -> Res.string.ed_pitch_half
+                        DiagramPitch.NONE -> Res.string.ed_pitch_none
+                    }
+                )
+            },
             onSelect = { pitch -> onBoard { it.setPitch(pitch) } },
             modifier = sizeModifier
         )
     }
-    val count = board.diagram.items.size
-    val full = count >= DIAGRAM_MAX_ITEMS
-    val items: @Composable () -> Unit = {
-        Text(
-            if (full) stringResource(Res.string.ed_items_at_limit, count, DIAGRAM_MAX_ITEMS) else pluralStringResource(Res.plurals.ed_n_items, count, count),
-            style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (full) FontWeight.Bold else FontWeight.Normal),
-            color = if (full) AmberText else StatsSecondaryText
-        )
-    }
     if (stacked) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            size(Modifier)
-            items()
-        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { size(Modifier) }
     } else {
-        Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding.Horizontal, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f)) { size(Modifier.widthIn(max = 260.dp)) }
-            items()
+        Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding.Horizontal, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { size(Modifier.widthIn(max = 360.dp)) }
         }
     }
 }
@@ -253,7 +248,8 @@ private fun BoardPitch(
             selectedId = board.selectedId.takeUnless { state.playing },
             onItemDrag = { id, to -> onBoard { it.move(id, to) } },
             onItemTap = { id -> onBoard { it.select(id.takeIf { tapped -> tapped != it.selectedId }) } },
-            onEmptyTap = { onBoard { it.select(null) } }
+            onEmptyTap = { onBoard { it.select(null) } },
+            onMovementTap = { id -> onBoard { it.removeMovement(id) } }
         )
         if (board.isEmpty) EmptyBoardNote()
 
@@ -291,7 +287,13 @@ internal fun boardDescription(sport: SportType, diagram: ExerciseDiagram, step: 
             SportType.FUTSAL -> Res.string.cd_ed_futsal_court
         }
     ),
-    stringResource(if (diagram.pitch == DiagramPitch.FULL) Res.string.cd_ed_full else Res.string.cd_ed_half),
+    stringResource(
+        when (diagram.pitch) {
+            DiagramPitch.FULL -> Res.string.cd_ed_full
+            DiagramPitch.HALF -> Res.string.cd_ed_half
+            DiagramPitch.NONE -> Res.string.cd_ed_none
+        }
+    ),
     step + 1,
     diagram.steps.size
 )
@@ -347,9 +349,10 @@ private fun FloatingTools(anchor: Offset, content: @Composable () -> Unit) {
 @Composable
 private fun ItemToolbar(item: DiagramItem, onBoard: ((DesignerBoard) -> DesignerBoard) -> Unit) {
     Surface(shape = RoundedCornerShape(14.dp), color = Color.White, shadowElevation = 8.dp) {
-        Column(Modifier.width(if (item.kind.takesColor) 268.dp else 168.dp).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Wraps its tools: a piece with only Delete gets a small box.
+        Column(Modifier.wrapContentWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (item.kind.takesColor) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                     DiagramColor.entries.forEach { color ->
                         val name = color.label()
                         Box(
@@ -373,7 +376,7 @@ private fun ItemToolbar(item: DiagramItem, onBoard: ((DesignerBoard) -> Designer
                         Text(stringResource(Res.string.ed_rotate), color = DeepCarbon)
                     }
                 }
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(4.dp))
                 IconButton(onClick = { onBoard { it.delete(item.id) } }) {
                     Icon(painterResource(Res.drawable.ic_delete), stringResource(Res.string.ed_delete_item), tint = AlertRed, modifier = Modifier.size(20.dp))
                 }
@@ -412,7 +415,7 @@ private fun SelectedItemPane(state: ExerciseDesignerUiState, onBoard: ((Designer
                             val on = color == item.color
                             Row(
                                 Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp))
-                                    .background(if (on) SelectedTint else Color.Transparent)
+                                    .background(if (on) LocalClubPalette.current.accent.copy(alpha = 0.12f) else Color.Transparent)
                                     .clickable(role = Role.RadioButton) { onBoard { it.setColor(item.id, color) } }
                                     .semantics { selected = on }
                                     .padding(horizontal = 8.dp),
@@ -611,7 +614,7 @@ private fun StepsRow(
             LaunchedEffect(board.step, steps) { scroll.animateScrollTo((board.step - 1).coerceAtLeast(0) * chip) }
             Row(Modifier.weight(1f).horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(steps) { index -> StepChip(index, index == board.step) { onBoard { it.goToStep(index) } } }
-                val addColor = if (full) DeepCarbon.copy(alpha = 0.3f) else PitchGreen
+                val addColor = if (full) DeepCarbon.copy(alpha = 0.3f) else LocalClubPalette.current.accent
                 Surface(onClick = { onBoard { it.addStep() } }, enabled = !full, shape = CircleShape, color = Color.White, border = BorderStroke(1.5.dp, addColor), modifier = Modifier.size(40.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(painterResource(Res.drawable.ic_add), stringResource(Res.string.cd_ed_add_step), tint = addColor, modifier = Modifier.size(20.dp))

@@ -9,6 +9,7 @@ import com.sportssoftw.squadcall.model.ExerciseExtras
 import com.sportssoftw.squadcall.model.ExerciseTag
 import com.sportssoftw.squadcall.model.ExerciseTagGroup
 import com.sportssoftw.squadcall.model.SaveExerciseRequest
+import com.sportssoftw.squadcall.model.PLAYERS_NEEDED_MAX
 import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.model.TrainingExercise
 import com.sportssoftw.squadcall.model.TrainingSessionDetails
@@ -46,7 +47,7 @@ data class ExerciseForm(
     val tags: List<String> = emptyList()
 ) {
     val durationValid: Boolean get() = duration.isBlankOr { it > 0 }
-    val playersValid: Boolean get() = playersNeeded.isBlankOr { it in 1..99 }
+    val playersValid: Boolean get() = playersNeeded.trim().length <= PLAYERS_NEEDED_MAX
 
     /** Both sides or neither. */
     val areaValid: Boolean
@@ -78,7 +79,7 @@ data class ExerciseForm(
         durationMinutes = duration.number(),
         objectives = objectives.trim().ifEmpty { null },
         extras = ExerciseExtras(
-            playersNeeded = playersNeeded.number(),
+            playersNeeded = playersNeeded.trim().ifEmpty { null },
             areaLengthM = areaLength.number(),
             areaWidthM = areaWidth.number(),
             diagram = diagram,
@@ -102,7 +103,7 @@ internal fun TrainingExercise.toForm() = ExerciseForm(
     description = description.orEmpty(),
     duration = durationMinutes?.toString().orEmpty(),
     objectives = objectives.orEmpty(),
-    playersNeeded = playersNeeded?.toString().orEmpty(),
+    playersNeeded = playersNeeded.orEmpty(),
     areaLength = areaLengthM?.toString().orEmpty(),
     areaWidth = areaWidthM?.toString().orEmpty(),
     format = format.orEmpty(),

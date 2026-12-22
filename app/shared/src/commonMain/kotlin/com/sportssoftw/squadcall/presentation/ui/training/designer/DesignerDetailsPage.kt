@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.sportssoftw.squadcall.model.PLAYERS_NEEDED_MAX
 import com.sportssoftw.squadcall.model.ExerciseTag
 import com.sportssoftw.squadcall.model.ExerciseTagGroup
 import com.sportssoftw.squadcall.model.SportType
@@ -57,10 +58,10 @@ import com.sportssoftw.squadcall.presentation.ui.components.StatsHeading
 import com.sportssoftw.squadcall.presentation.ui.components.StatsSecondaryText
 import com.sportssoftw.squadcall.presentation.ui.components.isWide
 import com.sportssoftw.squadcall.presentation.ui.components.readableWidth
+import com.sportssoftw.squadcall.presentation.ui.theme.LocalClubPalette
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepGreen
-import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.screenContentPadding
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -180,12 +181,11 @@ private fun DetailsFields(form: ExerciseForm, enabled: Boolean, onChange: (Exerc
     val players: @Composable (Modifier) -> Unit = { fieldModifier ->
         FormTextField(
             value = form.playersNeeded,
-            onValueChange = { onChange(form.copy(playersNeeded = digits(it, 2))) },
+            onValueChange = { onChange(form.copy(playersNeeded = it.take(PLAYERS_NEEDED_MAX))) },
             label = stringResource(Res.string.ed_players_needed),
+            placeholder = stringResource(Res.string.ed_players_example),
             enabled = enabled,
-            keyboardType = KeyboardType.Number,
-            isError = !form.playersValid,
-            supporting = if (form.playersValid) null else stringResource(Res.string.ed_from_to_number, 1, 99),
+            keyboardType = KeyboardType.Text,
             modifier = fieldModifier
         )
     }
@@ -340,8 +340,8 @@ private fun GroupRow(group: ExerciseTagGroup, chosen: List<ExerciseTag>, enabled
         if (chosen.isEmpty()) {
             Text(group.label(), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = DeepCarbon, modifier = Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(painterResource(Res.drawable.ic_add), null, tint = PitchGreen, modifier = Modifier.size(18.dp))
-                Text(stringResource(Res.string.ed_add_tags), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = PitchGreen)
+                Icon(painterResource(Res.drawable.ic_add), null, tint = LocalClubPalette.current.accent, modifier = Modifier.size(18.dp))
+                Text(stringResource(Res.string.ed_add_tags), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = LocalClubPalette.current.accent)
             }
         } else {
             Column(Modifier.weight(1f)) {
@@ -460,7 +460,7 @@ private fun PrincipleRow(tag: ExerciseTag, chosen: Boolean, onToggle: () -> Unit
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(chosen, role = Role.Checkbox) { onToggle() }.padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked = chosen, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = PitchGreen), modifier = Modifier.padding(horizontal = 4.dp))
+        Checkbox(checked = chosen, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = LocalClubPalette.current.accent), modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.width(8.dp))
         Column {
             Text(tag.label(), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = DeepCarbon)

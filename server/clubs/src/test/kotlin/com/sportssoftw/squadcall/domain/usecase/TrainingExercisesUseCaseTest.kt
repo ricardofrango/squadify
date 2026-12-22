@@ -50,7 +50,7 @@ class TrainingExercisesUseCaseTest {
     )
     private val stored = TrainingExercise(
         "e-1", ageGroup.id, "Rondo", usedCount = 3,
-        playersNeeded = 12, areaLengthM = 30, areaWidthM = 20, diagram = diagram,
+        playersNeeded = "12", areaLengthM = 30, areaWidthM = 20, diagram = diagram,
         tags = listOf("DEFENSIVE_TRANSITION", "DELAY"), format = "4v4", ageFrom = 10, ageTo = 12
     )
 
@@ -71,7 +71,7 @@ class TrainingExercisesUseCaseTest {
 
     @Test
     fun createStoresTheExtras() = runBlocking<Unit> {
-        val created = create(ExerciseExtras(12, 30, 20, diagram, listOf("DEFENSIVE_TRANSITION", "DELAY"), "4v4", 10, 12))
+        val created = create(ExerciseExtras("12", 30, 20, diagram, listOf("DEFENSIVE_TRANSITION", "DELAY"), "4v4", 10, 12))
         assertEquals(stored.copy(id = created.id, usedCount = 0), created)
         coVerify(exactly = 1) { exerciseRepository.create(created) }
     }
@@ -84,16 +84,18 @@ class TrainingExercisesUseCaseTest {
 
     @Test
     fun editWithExtrasReplacesThemAll() = runBlocking<Unit> {
-        update(ExerciseExtras(playersNeeded = 8))
+        update(ExerciseExtras(playersNeeded = "8"))
         coVerify(exactly = 1) {
-            exerciseRepository.update(TrainingExercise(stored.id, ageGroup.id, "Rondo 2", usedCount = 3, playersNeeded = 8))
+            exerciseRepository.update(TrainingExercise(stored.id, ageGroup.id, "Rondo 2", usedCount = 3, playersNeeded = "8"))
         }
     }
 
     @Test
-    fun refusesPlayersOutsideOneToNinetyNine() = runBlocking<Unit> {
-        listOf(0, 100).forEach { assertRefused(ExerciseExtras(playersNeeded = it)) }
-        listOf(1, 99).forEach { assertEquals(it, create(ExerciseExtras(playersNeeded = it)).playersNeeded) }
+    fun keepsPlayersNeededAsTypedUpToThirtyCharacters() = runBlocking<Unit> {
+        assertEquals("1x1 + GK", create(ExerciseExtras(playersNeeded = "  1x1 + GK ")).playersNeeded)
+        assertEquals(null, create(ExerciseExtras(playersNeeded = "   ")).playersNeeded)
+        assertRefused(ExerciseExtras(playersNeeded = "x".repeat(31)))
+        assertEquals("x".repeat(30), create(ExerciseExtras(playersNeeded = "x".repeat(30))).playersNeeded)
     }
 
     @Test

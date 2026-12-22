@@ -10,6 +10,7 @@ import com.sportssoftw.squadcall.exception.ValidationException
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.ExerciseDiagram
 import com.sportssoftw.squadcall.model.ExerciseExtras
+import com.sportssoftw.squadcall.model.PLAYERS_NEEDED_MAX
 import com.sportssoftw.squadcall.model.SaveExerciseRequest
 import com.sportssoftw.squadcall.model.TrainingExercise
 import com.sportssoftw.squadcall.model.exerciseTagsProblem
@@ -96,7 +97,10 @@ class TrainingExercisesUseCase(
     }
 
     private fun validated(extras: ExerciseExtras): ExerciseExtras {
-        if (extras.playersNeeded.isOutside(1..99)) throw ValidationException("The players needed must be from 1 to 99")
+        val players = extras.playersNeeded.cleaned()
+        if (players != null && players.length > PLAYERS_NEEDED_MAX) {
+            throw ValidationException("The players needed can have at most $PLAYERS_NEEDED_MAX characters")
+        }
         if ((extras.areaLengthM == null) != (extras.areaWidthM == null)) throw ValidationException("The space needs both its length and its width")
         if (extras.areaLengthM.isOutside(1..200) || extras.areaWidthM.isOutside(1..200)) {
             throw ValidationException("Each side of the space must be from 1 to 200 metres")
@@ -108,7 +112,7 @@ class TrainingExercisesUseCase(
         if (ageFrom.isOutside(3..99) || ageTo.isOutside(3..99)) throw ValidationException("The ages must be from 3 to 99")
         if (ageFrom != null && ageTo != null && ageFrom > ageTo) throw ValidationException("The youngest age can't be above the oldest")
         exerciseTagsProblem(extras.tags)?.let { throw ValidationException(it) }
-        return extras.copy(format = format, diagram = extras.diagram?.let(::validated))
+        return extras.copy(playersNeeded = players, format = format, diagram = extras.diagram?.let(::validated))
     }
 
     private fun validated(diagram: ExerciseDiagram): ExerciseDiagram {

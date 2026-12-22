@@ -31,10 +31,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sportssoftw.squadcall.presentation.ui.theme.LocalClubPalette
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepGreen
-import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -45,7 +45,6 @@ import squadcall.app.shared.generated.resources.ic_close
 import squadcall.app.shared.generated.resources.ic_filter
 import squadcall.app.shared.generated.resources.lib_filters
 
-private val ActiveTint = Color(0xFFE8F5E9)
 
 /** Opens a list's filters, beside its search field and as tall as it; green, with how many are on, while [count] isn't zero. */
 @Composable
@@ -57,8 +56,8 @@ fun FiltersButton(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier
         onClick = onClick,
         modifier = modifier.semantics { role = Role.Button; contentDescription = description },
         shape = RoundedCornerShape(18.dp),
-        color = if (active) ActiveTint else Color.White,
-        border = BorderStroke(1.dp, if (active) PitchGreen else CarbonGray.copy(alpha = 0.3f))
+        color = if (active) LocalClubPalette.current.accent.copy(alpha = 0.12f) else Color.White,
+        border = BorderStroke(1.dp, if (active) LocalClubPalette.current.accent else CarbonGray.copy(alpha = 0.3f))
     ) {
         Row(
             Modifier.heightIn(min = 56.dp).padding(horizontal = 14.dp).clearAndSetSemantics {},
@@ -68,7 +67,7 @@ fun FiltersButton(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier
             Icon(painterResource(Res.drawable.ic_filter), null, tint = content, modifier = Modifier.size(18.dp))
             Text(stringResource(Res.string.lib_filters), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = content, maxLines = 1)
             if (active) {
-                Box(Modifier.sizeIn(minWidth = 20.dp, minHeight = 20.dp).background(PitchGreen, CircleShape).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.sizeIn(minWidth = 20.dp, minHeight = 20.dp).background(LocalClubPalette.current.accent, CircleShape).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
                     Text(count.toString(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Color.White)
                 }
             }
@@ -84,8 +83,8 @@ fun ActiveFilterChip(label: String, onRemove: () -> Unit) = CompositionLocalProv
         onClick = onRemove,
         modifier = Modifier.semantics { role = Role.Button; contentDescription = description },
         shape = CircleShape,
-        color = ActiveTint,
-        border = BorderStroke(1.dp, PitchGreen)
+        color = LocalClubPalette.current.accent.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, LocalClubPalette.current.accent)
     ) {
         Row(
             Modifier.heightIn(min = 36.dp).padding(start = 12.dp, end = 8.dp).clearAndSetSemantics {},

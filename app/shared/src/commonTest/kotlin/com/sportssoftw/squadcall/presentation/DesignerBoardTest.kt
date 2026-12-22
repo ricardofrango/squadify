@@ -243,4 +243,20 @@ class DesignerBoardTest {
         assertEquals(emptyList(), diagram.pathsInto(0))
         assertEquals(listOf(centre to to), diagram.pathsInto(1))
     }
+
+    @Test
+    fun addingGoesBackToTheFirstStep() {
+        val board = boardWithPlayer().addStep().addStep()
+        assertEquals(2, board.step)
+        assertEquals(0, board.add(DiagramItemKind.CONE, DiagramPosition(0.2f, 0.2f), id = "c").step)
+    }
+
+    @Test
+    fun removingAMovementPutsTheItemBackWhereItWas() {
+        val board = boardWithPlayer().addStep().move("p", DiagramPosition(0.8f, 0.8f))
+        assertEquals(1, board.diagram.pathsInto(1).size)
+        val removed = board.removeMovement("p")
+        assertTrue(removed.diagram.pathsInto(1).isEmpty())
+        assertEquals(removed.diagram.steps[0].positions["p"]?.x, removed.diagram.steps[1].positions["p"]?.x)
+    }
 }

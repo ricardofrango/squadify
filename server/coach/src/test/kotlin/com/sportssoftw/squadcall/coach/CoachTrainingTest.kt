@@ -145,7 +145,7 @@ class CoachTrainingTest {
                 DiagramStep(mapOf("a" to DiagramPosition(0.4f, 0.5f), "b" to DiagramPosition(0.6f, 0.7f, rotation = 180)))
             )
         )
-        val extras = ExerciseExtras(12, 30, 20, diagram, listOf("DEFENSIVE_TRANSITION", "DELAY"), "4v4", 10, 12)
+        val extras = ExerciseExtras("12", 30, 20, diagram, listOf("DEFENSIVE_TRANSITION", "DELAY"), "4v4", 10, 12)
         suspend fun library() = api.get("/v1/age-groups/$ageGroupId/exercises") { bearerAuth(ana) }.body<List<TrainingExercise>>()
 
         // The library gives back everything that was saved.
@@ -154,7 +154,7 @@ class CoachTrainingTest {
         val exercise = created.body<TrainingExercise>()
         val expected = TrainingExercise(
             exercise.id, ageGroupId, "Rondo",
-            playersNeeded = 12, areaLengthM = 30, areaWidthM = 20, diagram = diagram,
+            playersNeeded = "12", areaLengthM = 30, areaWidthM = 20, diagram = diagram,
             tags = listOf("DEFENSIVE_TRANSITION", "DELAY"), format = "4v4", ageFrom = 10, ageTo = 12
         )
         assertEquals(listOf(expected), library())

@@ -124,7 +124,7 @@ data class TrainingExercise(
     val durationMinutes: Int? = null,
     val objectives: String? = null,
     val usedCount: Int = 0,
-    val playersNeeded: Int? = null,
+    val playersNeeded: String? = null,
     val areaLengthM: Int? = null,
     val areaWidthM: Int? = null,
     val diagram: ExerciseDiagram? = null,
@@ -134,10 +134,13 @@ data class TrainingExercise(
     val ageTo: Int? = null
 )
 
+/** The most characters the players needed can have, free text such as "1x1 + GK". */
+const val PLAYERS_NEEDED_MAX = 30
+
 /** What the exercise designer adds to an exercise, all optional. See [TrainingExercise]. */
 @Serializable
 data class ExerciseExtras(
-    val playersNeeded: Int? = null,
+    val playersNeeded: String? = null,
     val areaLengthM: Int? = null,
     val areaWidthM: Int? = null,
     val diagram: ExerciseDiagram? = null,

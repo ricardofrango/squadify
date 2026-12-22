@@ -35,7 +35,7 @@ data class BundleExercise(
     val description: String?,
     val durationMinutes: Int?,
     val objectives: String?,
-    val playersNeeded: Int? = null,
+    val playersNeeded: String? = null,
     val areaLengthM: Int? = null,
     val areaWidthM: Int? = null,
     val diagram: ExerciseDiagram? = null,

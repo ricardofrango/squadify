@@ -21,8 +21,8 @@ data class ExerciseDiagram(
     val steps: List<DiagramStep>
 )
 
-/** The area shown: the whole pitch, or a half with its goal at the top. */
-enum class DiagramPitch { FULL, HALF }
+/** The area shown: the whole pitch, a half with its goal at the top, or [NONE]: a plain green (or court) with no lines. */
+enum class DiagramPitch { FULL, HALF, NONE }
 
 /** What can be put on the pitch. [turns]: the app lets the coach rotate it. */
 enum class DiagramItemKind(
