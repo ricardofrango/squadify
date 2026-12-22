@@ -71,8 +71,7 @@ fun FormTextField(
         value = value,
         onValueChange = onValueChange,
         // A white background behind the label: the field's own white reaches the border's gap, so a floated label doesn't show the grey screen.
-        // A white background behind the label: the floated label sits on white, not on the grey screen.
-        label = label?.let { { Text(it, modifier = Modifier.background(Color.White)) } },
+        label = label?.let { { Text(it) } },
         supportingText = supporting?.let { { Text(it) } },
         placeholder = placeholder?.let { { Text(it, color = Color.Gray.copy(alpha = 0.7f), textAlign = textAlign, modifier = Modifier.fillMaxWidth()) } },
         textStyle = LocalTextStyle.current.copy(textAlign = textAlign),

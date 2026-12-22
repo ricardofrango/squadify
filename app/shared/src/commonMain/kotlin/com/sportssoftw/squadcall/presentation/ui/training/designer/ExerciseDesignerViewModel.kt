@@ -120,6 +120,8 @@ data class ExerciseDesignerUiState(
     val loadFailed: Boolean = false,
     val sport: SportType = SportType.FOOTBALL,
     val ageGroupName: String = "",
+    // The club the age group belongs to: its ad is the club's.
+    val clubId: String? = null,
     // The exercise being edited; null for a new one.
     val editing: TrainingExercise? = null,
     val board: DesignerBoard = DesignerBoard.empty(),
@@ -173,6 +175,7 @@ class ExerciseDesignerViewModel(
                     loading = false,
                     sport = session.sport,
                     ageGroupName = session.ageGroup.name,
+                    clubId = session.ageGroup.clubId,
                     editing = editing,
                     board = DesignerBoard.from(editing?.diagram),
                     form = editing?.toForm() ?: ExerciseForm()

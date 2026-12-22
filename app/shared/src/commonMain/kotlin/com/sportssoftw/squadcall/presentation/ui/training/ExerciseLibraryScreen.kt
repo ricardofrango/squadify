@@ -210,8 +210,8 @@ private fun ExerciseLibraryContent(
         Column(modifier) {
             LibraryBody(state, actions, Modifier.weight(1f).safeSidesPadding(), short, isRefreshing, onRefresh)
             FormErrorLine(state.error)
-            // The ad, fixed above the bar.
-            AdBanner()
+            // The ad, fixed above the bar, for the age group's club.
+            AdBanner(spaceId = session.ageGroup.clubId)
             // Hidden while typing in the search lying down.
             if (!keyboardOnShortWindow()) Surface(color = Color.White, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.safeSidesPadding().padding(horizontal = ScreenPadding.Horizontal, vertical = if (short) 8.dp else 14.dp), horizontalAlignment = Alignment.End) {

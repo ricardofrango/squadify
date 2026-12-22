@@ -188,7 +188,7 @@ private fun ExerciseDesignerContent(
                 )
             },
             bottomBar = {
-                if (loaded && !typingOnBoard) AdBanner(alone = true)
+                if (loaded && !typingOnBoard) AdBanner(spaceId = state.clubId, alone = true)
             }
         ) { padding ->
             val modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).safeBottomPadding()

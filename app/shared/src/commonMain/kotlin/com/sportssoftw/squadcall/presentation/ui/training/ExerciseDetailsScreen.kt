@@ -66,7 +66,6 @@ import com.sportssoftw.squadcall.presentation.ui.components.isWide
 import com.sportssoftw.squadcall.presentation.ui.components.readableWidth
 import com.sportssoftw.squadcall.presentation.ui.theme.LocalClubPalette
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
-import com.sportssoftw.squadcall.presentation.ui.theme.DeepGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallClubTheme
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
@@ -313,7 +312,7 @@ private fun TagsSection(groups: Map<ExerciseTagGroup, List<ExerciseTag>>) {
                     tags.forEach { tag ->
                         Text(
                             tag.label(),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = DeepGreen,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = LocalClubPalette.current.accent,
                             modifier = Modifier.background(LocalClubPalette.current.accent.copy(alpha = 0.12f), CircleShape).padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }

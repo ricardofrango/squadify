@@ -62,7 +62,6 @@ import com.sportssoftw.squadcall.presentation.ui.components.readableWidth
 import com.sportssoftw.squadcall.presentation.ui.theme.LocalClubPalette
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
-import com.sportssoftw.squadcall.presentation.ui.theme.DeepGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.screenContentPadding
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -326,7 +325,7 @@ private fun ClassificationSummary(form: ExerciseForm, chosen: List<ExerciseTag>,
     if (chosen.isNotEmpty()) {
         val names = chosen.take(SUMMARY_TAGS).map { it.label() }.joinToString(" · ")
         val more = chosen.size - SUMMARY_TAGS
-        Text(if (more > 0) "$names +$more" else names, style = style, color = DeepGreen)
+        Text(if (more > 0) "$names +$more" else names, style = style, color = LocalClubPalette.current.accent)
     }
     if (rest.isNotEmpty()) Text(rest, style = style, color = StatsSecondaryText)
 }
@@ -347,7 +346,7 @@ private fun GroupRow(group: ExerciseTagGroup, chosen: List<ExerciseTag>, enabled
         } else {
             Column(Modifier.weight(1f)) {
                 Text(group.label(), style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText)
-                Text(chosen.map { it.label() }.joinToString(", "), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = DeepGreen)
+                Text(chosen.map { it.label() }.joinToString(", "), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = LocalClubPalette.current.accent)
             }
             Icon(painterResource(Res.drawable.ic_chevron_right), null, tint = DeepCarbon.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
         }
