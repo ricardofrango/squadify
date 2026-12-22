@@ -299,6 +299,7 @@ private fun LibraryList(
     isRefreshing: Boolean,
     onRefresh: () -> Unit
 ) {
+    val filtering = state.filters.isNotEmpty()
     val search: @Composable () -> Unit = {
         Column(Modifier.padding(horizontal = if (searchInList) 0.dp else 16.dp)) {
             Row(
