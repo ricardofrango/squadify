@@ -7,6 +7,7 @@ import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.isWide
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,11 +40,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sportssoftw.squadcall.model.AgeGroup
+import com.sportssoftw.squadcall.model.TrainingExercise
 import com.sportssoftw.squadcall.model.TrainingIntensity
 import com.sportssoftw.squadcall.model.TrainingPlan
 import com.sportssoftw.squadcall.model.TrainingPlanLevel
@@ -133,6 +136,7 @@ fun SessionDetailsScreen(
     onEdit: (ageGroupId: String) -> Unit,
     onOpenWeekPlan: (ageGroupId: String, monday: LocalDate, edit: Boolean) -> Unit,
     onAddExercises: () -> Unit,
+    onOpenExercise: (exerciseId: String) -> Unit,
     onRatePlayers: () -> Unit,
     // A cancel, restore or delete happened: the screens underneath should reload.
     onChanged: (deleted: Boolean) -> Unit,
@@ -154,6 +158,7 @@ fun SessionDetailsScreen(
             onRestore = viewModel::restore,
             onDelete = viewModel::delete,
             onAddExercises = onAddExercises,
+            onOpenExercise = onOpenExercise,
             onSetExercises = viewModel::setExercises,
             onRatePlayers = onRatePlayers
         )
@@ -187,6 +192,7 @@ private fun SessionDetailsContent(
     onRestore: () -> Unit,
     onDelete: () -> Unit,
     onAddExercises: () -> Unit = {},
+    onOpenExercise: (String) -> Unit = {},
     onSetExercises: (List<String>) -> Unit = {},
     onRatePlayers: () -> Unit = {}
 ) {
@@ -240,7 +246,7 @@ private fun SessionDetailsContent(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { HeaderCard(details, now); WeekStrip(details, onOpenWeekPlan) }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ExercisesCard(details, !state.busy, onAddExercises, onSetExercises)
+                            ExercisesCard(details, !state.busy, onAddExercises, onOpenExercise, onSetExercises)
                             if (!ended) RatingsCard(details, now, onRatePlayers)
                             NotesCard(details.session)
                         }
@@ -248,7 +254,7 @@ private fun SessionDetailsContent(
                 } else {
                     HeaderCard(details, now)
                     WeekStrip(details, onOpenWeekPlan)
-                    ExercisesCard(details, !state.busy, onAddExercises, onSetExercises)
+                    ExercisesCard(details, !state.busy, onAddExercises, onOpenExercise, onSetExercises)
                     if (!ended) RatingsCard(details, now, onRatePlayers)
                     NotesCard(details.session)
                 }
@@ -334,12 +340,13 @@ private fun WeekStrip(details: TrainingSessionDetails, onOpenWeekPlan: (edit: Bo
 }
 
 /**
- * The session's exercises, in order (design 39f): name, description and minutes, with the total.
+ * The session's exercises, in order (design 39f): the drawing's first step, name, description and minutes,
+ * with the total; tapping one opens its details.
  * With `MANAGE_TRAINING` and while not cancelled: "Add exercise", a handle to drag each into its place
  * and × to remove from this session (never from the library).
  */
 @Composable
-private fun ExercisesCard(details: TrainingSessionDetails, enabled: Boolean, onAdd: () -> Unit, onSet: (List<String>) -> Unit) {
+private fun ExercisesCard(details: TrainingSessionDetails, enabled: Boolean, onAdd: () -> Unit, onOpen: (String) -> Unit, onSet: (List<String>) -> Unit) {
     val exercises = details.exercises
     val canChange = details.canEdit && !details.session.cancelled
     val ids = exercises.map { it.id }
@@ -355,12 +362,15 @@ private fun ExercisesCard(details: TrainingSessionDetails, enabled: Boolean, onA
         DragReorderColumn(exercises, enabled = canChange && enabled, onMove = { from, to -> onSet(ids.moved(from, to)) }) { i, exercise, handle ->
             Row(Modifier.fillMaxWidth().background(Color.White).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (canChange) DragHandle(handle, enabled)
-                Text("${i + 1}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = PitchGreen, modifier = Modifier.padding(end = 10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(exercise.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = DeepCarbon)
-                    exercise.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText, maxLines = 2) }
+                Row(Modifier.weight(1f).clickable(role = Role.Button) { onOpen(exercise.id) }, verticalAlignment = Alignment.CenterVertically) {
+                    Text("${i + 1}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = PitchGreen, modifier = Modifier.padding(end = 10.dp))
+                    exercise.diagram?.let { ExerciseThumbnail(it, details.sport, Modifier.padding(end = 10.dp)) }
+                    Column(Modifier.weight(1f)) {
+                        Text(exercise.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = DeepCarbon)
+                        exercise.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText, maxLines = 2) }
+                    }
+                    exercise.durationMinutes?.let { Text("$it'", style = MaterialTheme.typography.labelLarge, color = DeepCarbon) }
                 }
-                exercise.durationMinutes?.let { Text("$it'", style = MaterialTheme.typography.labelLarge, color = DeepCarbon) }
                 if (canChange) {
                     IconButton(onClick = { onSet(ids.filterIndexed { j, _ -> j != i }) }, enabled = enabled) {
                         Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.cd_remove), tint = DeepCarbon.copy(alpha = 0.5f))
@@ -436,6 +446,7 @@ private val previewDetails = TrainingSessionDetails(
     poolSize = 18,
     weekPlan = TrainingPlan("w", "ag1", TrainingPlanLevel.WEEK, LocalDate(2026, 10, 12), focus = "Playing out against a high press", intensity = TrainingIntensity.MEDIUM),
     monthPlan = TrainingPlan("m", "ag1", TrainingPlanLevel.MONTH, LocalDate(2026, 10, 1), focus = "Building from the back"),
+    exercises = listOf(TrainingExercise("e1", "ag1", "Rondo 4v1", "Two-touch", 15, diagram = previewDrawing()), TrainingExercise("e2", "ag1", "Stretching", durationMinutes = 10)),
     canEdit = true,
     canRate = true
 )

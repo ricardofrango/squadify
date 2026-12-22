@@ -35,7 +35,7 @@ The domain follows a multi-tenant structure isolated by `clubId`:
 - **AgeGroupStaff**: Links a User (coach/staff) to an Age Group with a role.
 - **UserPlayer**: Links Parents to Players (supports multiple guardians).
 - **TrainingSession** *(built, Phase 8)*: One training of an age group on a given date: time, location, duration, status (scheduled or cancelled) and its exercises.
-- **TrainingExercise** *(built, Phase 8)*: An exercise in the age group's library: name and description (optionally duration and objectives). Reusable across sessions.
+- **TrainingExercise** *(built, Phase 8)*: An exercise in the age group's library: only a name is required. Optional: description, duration, objectives, a drawing (played as an animation), the players and space it needs, tags, format and recommended ages (the exercise designer, 2026-12-21, §5b). Reusable across sessions.
 - **TrainingEvaluation** *(built, Phase 8)*: A player's rating for one session, 0–10 with decimals; 0 means the player didn't take part.
 - **Macrocycle / Mesocycle / Microcycle** *(built, Phase 8)*: The age group's training plan at three levels: the year (macrocycle), each month (mesocycle) and each week (microcycle).
 
@@ -76,8 +76,17 @@ The domain follows a multi-tenant structure isolated by `clubId`:
   - **One-off sessions:** a single extra session can be added outside the weekly days. It follows the same permission as creating sessions.
   - **Cancelling:** a single session can be cancelled (rain, a holiday, etc.). It stays visible as cancelled and asks for no evaluations.
 - **Exercises:**
-  - **Contents:** a session is made of exercises, each with a name and a description of what's done.
+  - **Contents:** a session is made of exercises, each with a name and, optionally, a description of what's done, minutes and objectives.
   - **Library:** exercises are reusable across sessions. Each one is written once and picked again in later sessions.
+  - **The exercise designer** (the developer, 2026-12-21; `TECHNICAL_DECISIONS.md` §104), both apps: creating or editing an exercise has two steps, the drawing and then the details. Everything but the name is optional, and the drawing can be skipped.
+    - **Drawing:** a full, half or no pitch (plain green, or court for futsal) of the space's or club's sport (a futsal court for futsal), with players, goalkeepers and material (ball, cone, disc marker, pole, mini goal, goal, mannequin, hurdle, ladder) placed on it. Players, cones, discs and poles take one of 8 colours; players and goalkeepers a label of up to 3 characters; goals, mannequins, hurdles and ladders can be turned. Up to 40 items.
+    - **Steps:** up to 10. In each step the coach moves the items, and the app plays the steps as an animation, one second each, in a loop.
+    - **Inside the app only:** a drawing can't be shared or exported, and no image or GIF is made of it.
+    - **Details:** the players needed (1 to 99), the space (length × width, 1 to 200 metres each, both or neither), the format (up to 20 characters, e.g. "GR+3v2") and the recommended ages (from and to, 3 to 99, either can be left empty).
+    - **Tags:** by group: moment of the game, phase and pressing, principle of play, technical action, physical quality, type of exercise and difficulty (only one difficulty; several in the others). Each tag belongs to its sports, and a sport shows only its own: Flying goalkeeper is futsal only, Crossing and Heading football only. If the space or club changes sport, the tags already chosen are kept, but not shown.
+    - **Fixed lists, by design:** a coach can't write their own tags. Fixed lists keep the filters working, can be translated, and will be the same in Squadcall's own exercises (§8). Free text goes in the description, objectives and format.
+  - **Finding an exercise:** the library's search looks at the name, description and format, and its filters at the tags: any of the tags picked within a group, and every group with one picked. Only tags that some exercise in the library has are offered. Ages and players needed have no filter.
+  - **Exercise details:** the drawing, which can be played, and whatever is filled in. Whoever sees a session can open its exercises, players and parents included (clubs app); editing needs the training permission.
 - **Player evaluations:**
   - **Rating:** after a session, each player in the age group's pool gets a rating from **0 to 10, with up to two decimals** (e.g. 7.5 or 7.55; the developer, 2026-10-27).
   - **Input:** a plain text box per player, where the rating is typed (two decimals at most). Empty means not rated yet. The list is sorted by name (the default) or position.
@@ -361,6 +370,11 @@ The developer, 2026-10-27: a lighter, separate product for a coach on their own,
     - [x] Seeing the plan in the app (2026-11-02): O meu espaço's Plan card, the Plans screen, See plans on the stats locks, and the plan's box on the Members tab, Invite staff and Create age group when there's no room (`TECHNICAL_DECISIONS.md` §72).
     - [x] Following live on Pro (2026-11-03): live scores in the match lists, the live sockets and the live moments' notifications, refused by the coach server below Pro (`TECHNICAL_DECISIONS.md` §72).
     - [x] Plan rules only on the server (2026-11-03): the app decides no plan rule. The coach server sends the plans, what each has in the app's language and the coach's own plan (`GET /v1/plans`), room for staff on an age group and the age groups left this season; a plan is an id, not a fixed list in the app (`TECHNICAL_DECISIONS.md` §72).
+    - [x] **Exercise designer** (the developer, 2026-12-21), both apps (§5b, `TECHNICAL_DECISIONS.md` §104): an exercise's drawing played in steps, players needed, space, tags by sport, format and ages; the exercise details screen; and the library's filters by tag.
+    - [ ] **Exercise designer, Phase 2: Squadcall's own exercises** (the developer, 2026-12-21): a library made by the Squadcall team, for every club and coach, in both apps, with the same drawing and details. Open questions:
+        - Where they're stored, and how both servers read them: the clubs and coach servers have separate databases.
+        - The sport of each exercise, which an exercise doesn't store today (it's drawn with its club's or space's), so that each one sees only its own sport's.
+        - Whether they're paid, and how: the payment model is still undecided.
     - [x] Training on Pro (2026-11-03): the clubs app's training (sessions, exercises, evaluations, training stats, plans) on the coach server, with its use cases moved to `:server:core` behind the `AccessPolicy` and refused below Pro by the server (`TECHNICAL_DECISIONS.md` §72).
     - [x] **More in the live game** (the developer, 2026-11-03; built 2026-11-04), both apps (`TECHNICAL_DECISIONS.md` §77):
         - **Shots, shots on goal and fouls**, recorded per player, like goals and cards. A shot and a shot on goal are two separate options to record.

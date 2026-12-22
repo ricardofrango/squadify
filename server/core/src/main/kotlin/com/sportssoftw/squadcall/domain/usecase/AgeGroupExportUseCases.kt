@@ -233,7 +233,19 @@ class ExportAgeGroupUseCase(
                 ageGroupPlayers = inGroup.map { BundleAgeGroupPlayer(it.id) },
                 opponents = opponents.map { opponentBundle(it) },
                 matches = bundleMatches,
-                exercises = exercises.map { BundleExercise(it.id, it.name, it.description, it.durationMinutes, it.objectives) },
+                exercises = exercises.map {
+                    BundleExercise(
+                        it.id, it.name, it.description, it.durationMinutes, it.objectives,
+                        playersNeeded = it.playersNeeded,
+                        areaLengthM = it.areaLengthM,
+                        areaWidthM = it.areaWidthM,
+                        diagram = it.diagram,
+                        tags = it.tags,
+                        format = it.format,
+                        ageFrom = it.ageFrom,
+                        ageTo = it.ageTo
+                    )
+                },
                 sessions = sessions,
                 plans = plans
             )

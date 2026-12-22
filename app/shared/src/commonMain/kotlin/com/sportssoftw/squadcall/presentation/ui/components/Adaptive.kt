@@ -30,6 +30,9 @@ import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
 /** Material's medium width: from here there's room for two panes side by side, or a rail. */
 val MediumWidth: Dp = WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND.dp
 
+/** Material's expanded width (a tablet, an unfolded foldable, desktop): from here there's room for three panes. */
+val ExpandedWidth: Dp = WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND.dp
+
 /** Material's large width (a tablet on its side, desktop): from here a capped content can be wider. */
 val LargeWidth: Dp = WindowSizeClass.WIDTH_DP_LARGE_LOWER_BOUND.dp
 

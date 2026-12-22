@@ -7,7 +7,15 @@ import com.sportssoftw.squadcall.model.AgeGroupTrainingStats
 import com.sportssoftw.squadcall.model.CreatePlayer
 import com.sportssoftw.squadcall.model.CreatePlayersRequest
 import com.sportssoftw.squadcall.model.DeleteAccountRequest
+import com.sportssoftw.squadcall.model.DiagramColor
+import com.sportssoftw.squadcall.model.DiagramItem
+import com.sportssoftw.squadcall.model.DiagramItemKind
+import com.sportssoftw.squadcall.model.DiagramPitch
+import com.sportssoftw.squadcall.model.DiagramPosition
+import com.sportssoftw.squadcall.model.DiagramStep
 import com.sportssoftw.squadcall.model.ErrorResponse
+import com.sportssoftw.squadcall.model.ExerciseDiagram
+import com.sportssoftw.squadcall.model.ExerciseExtras
 import com.sportssoftw.squadcall.model.Player
 import com.sportssoftw.squadcall.model.SaveExerciseRequest
 import com.sportssoftw.squadcall.model.SaveTrainingPlanRequest
@@ -24,10 +32,12 @@ import com.sportssoftw.squadcall.model.TrainingPlans
 import com.sportssoftw.squadcall.model.TrainingRatingChange
 import com.sportssoftw.squadcall.model.TrainingRatings
 import com.sportssoftw.squadcall.model.TrainingSession
+import com.sportssoftw.squadcall.model.TrainingSessionDetails
 import com.sportssoftw.squadcall.model.TrainingSessions
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.statement.HttpResponse
@@ -115,5 +125,60 @@ class CoachTrainingTest {
 
         // Ana's account goes with her space and its training.
         assertEquals(HttpStatusCode.NoContent, api.post("/v1/users/me/delete") { json(ana, DeleteAccountRequest("password1")) }.status)
+    }
+
+    @Test
+    fun anExerciseKeepsItsDrawing() = testApplication {
+        application { module() }
+        val api = jsonClient()
+        val ana = api.signUp()
+        val setup = api.post("/v1/space") {
+            json(ana, SetUpSpaceRequest("Ana's team", SportType.FUTSAL, AgeGroupItemRequest("Sub-12", 2015, 2015), "Sub-12 A"))
+        }.body<SpaceSetup>()
+        val ageGroupId = setup.ageGroup.id
+        api.setPlan(setup.space.id, PlanLimits.PRO)
+        val diagram = ExerciseDiagram(
+            pitch = DiagramPitch.HALF,
+            items = listOf(DiagramItem("a", DiagramItemKind.PLAYER, DiagramColor.RED, "7"), DiagramItem("b", DiagramItemKind.MINI_GOAL)),
+            steps = listOf(
+                DiagramStep(mapOf("a" to DiagramPosition(0.25f, 0.3f), "b" to DiagramPosition(0.6f, 0.7f, rotation = 90))),
+                DiagramStep(mapOf("a" to DiagramPosition(0.4f, 0.5f), "b" to DiagramPosition(0.6f, 0.7f, rotation = 180)))
+            )
+        )
+        val extras = ExerciseExtras("12", 30, 20, diagram, listOf("DEFENSIVE_TRANSITION", "DELAY"), "4v4", 10, 12)
+        suspend fun library() = api.get("/v1/age-groups/$ageGroupId/exercises") { bearerAuth(ana) }.body<List<TrainingExercise>>()
+
+        // The library gives back everything that was saved.
+        val created = api.post("/v1/age-groups/$ageGroupId/exercises") { json(ana, SaveExerciseRequest("Rondo", extras = extras)) }
+        assertEquals(HttpStatusCode.Created, created.status)
+        val exercise = created.body<TrainingExercise>()
+        val expected = TrainingExercise(
+            exercise.id, ageGroupId, "Rondo",
+            playersNeeded = "12", areaLengthM = 30, areaWidthM = 20, diagram = diagram,
+            tags = listOf("DEFENSIVE_TRANSITION", "DELAY"), format = "4v4", ageFrom = 10, ageTo = 12
+        )
+        assertEquals(listOf(expected), library())
+
+        // An app from before the designer edits the name: the rest stays.
+        assertEquals(HttpStatusCode.OK, api.patch("/v1/exercises/${exercise.id}") { json(ana, SaveExerciseRequest("Rondo 2")) }.status)
+        assertEquals(listOf(expected.copy(name = "Rondo 2")), library())
+
+        // A broken drawing is refused and nothing is stored.
+        val tooLong = diagram.copy(steps = List(11) { diagram.steps.first() })
+        assertEquals(
+            HttpStatusCode.BadRequest,
+            api.post("/v1/age-groups/$ageGroupId/exercises") { json(ana, SaveExerciseRequest("Long", extras = ExerciseExtras(diagram = tooLong))) }.status
+        )
+        assertEquals(1, library().size)
+
+        // A session says the space's sport and brings the exercise with its drawing.
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val session = api.post("/v1/age-groups/$ageGroupId/training-sessions") {
+            json(ana, SaveTrainingSessionRequest(today, LocalTime(18, 0), LocalTime(19, 30)))
+        }.body<TrainingSession>()
+        api.put("/v1/training-sessions/${session.id}/exercises") { json(ana, SetSessionExercisesRequest(listOf(exercise.id))) }
+        val details = api.get("/v1/training-sessions/${session.id}") { bearerAuth(ana) }.body<TrainingSessionDetails>()
+        assertEquals(SportType.FUTSAL, details.sport)
+        assertEquals(diagram, details.exercises.single().diagram)
     }
 }

@@ -42,6 +42,9 @@ import com.sportssoftw.squadcall.model.Team
 import com.sportssoftw.squadcall.model.TrainingExercise
 import com.sportssoftw.squadcall.model.TrainingSession
 import com.sportssoftw.squadcall.model.birthYearsOverlap
+import com.sportssoftw.squadcall.model.exerciseTagsProblem
+import com.sportssoftw.squadcall.model.problem
+import org.slf4j.LoggerFactory
 import java.text.Normalizer
 import java.util.Base64
 import kotlin.time.Clock
@@ -82,6 +85,8 @@ class ImportAgeGroupUseCase(
     private val imageStorage: ImageStorage,
     private val now: () -> Instant = { Clock.System.now() }
 ) {
+    private val logger = LoggerFactory.getLogger(javaClass)
+
     suspend operator fun invoke(userId: String, targetClubId: String, sourceServer: String, bundle: AgeGroupBundle): ImportAgeGroupResult =
         transactionManager.runInTransaction {
             accessPolicy.requireEditClub(userId, targetClubId, "Only club admins or coordinators can import an age group")
@@ -205,7 +210,21 @@ class ImportAgeGroupUseCase(
             val plans = if (trainingAllowed) bundle.plans else emptyList()
             val exerciseIds = HashMap<String, String>()
             for (e in exercises) {
-                val exercise = TrainingExercise(Uuid.random().toString(), ageGroupId, e.name, e.description, e.durationMinutes, e.objectives)
+                val exercise = TrainingExercise(
+                    Uuid.random().toString(), ageGroupId, e.name, e.description, e.durationMinutes, e.objectives,
+                    playersNeeded = e.playersNeeded,
+                    areaLengthM = e.areaLengthM,
+                    areaWidthM = e.areaWidthM,
+                    diagram = e.diagram,
+                    tags = e.tags,
+                    format = e.format,
+                    ageFrom = e.ageFrom,
+                    ageTo = e.ageTo
+                )
+                // The source checked these when they were saved, so they're stored as they came; a broken one is only logged.
+                (e.diagram?.problem() ?: exerciseTagsProblem(e.tags))?.let {
+                    logger.warn("Exercise {} imported from {} breaks a rule: {}", e.id, sourceServer, it)
+                }
                 trainingExercises.create(exercise)
                 importRepository.saveRecord(targetClubId, sourceServer, group.id, KIND_EXERCISE, e.id, exercise.id)
                 exerciseIds[e.id] = exercise.id

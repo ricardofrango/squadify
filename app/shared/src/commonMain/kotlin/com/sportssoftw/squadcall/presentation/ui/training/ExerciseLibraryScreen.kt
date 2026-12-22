@@ -9,12 +9,18 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import com.sportssoftw.squadcall.presentation.ui.components.safeSidesPadding
 import com.sportssoftw.squadcall.presentation.ui.components.ScreenWindowInsets
 import com.sportssoftw.squadcall.presentation.ui.components.SectionCard
+import com.sportssoftw.squadcall.presentation.ui.theme.LocalClubPalette
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,9 +32,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -40,101 +45,122 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sportssoftw.squadcall.model.AgeGroup
+import com.sportssoftw.squadcall.model.ExerciseTag
+import com.sportssoftw.squadcall.model.ExerciseTagGroup
 import com.sportssoftw.squadcall.model.TrainingExercise
 import com.sportssoftw.squadcall.model.TrainingSession
 import com.sportssoftw.squadcall.model.TrainingSessionDetails
+import com.sportssoftw.squadcall.presentation.ui.components.ExpandedWidth
+import com.sportssoftw.squadcall.presentation.ui.components.FiltersButton
+import com.sportssoftw.squadcall.presentation.ui.components.MediumWidth
+import com.sportssoftw.squadcall.presentation.ui.components.SecondaryButton
+import com.sportssoftw.squadcall.presentation.ui.components.SectionBorder
 import com.sportssoftw.squadcall.presentation.ui.components.SquadcallTopBar
 import com.sportssoftw.squadcall.presentation.ui.components.FormErrorLine
-import com.sportssoftw.squadcall.presentation.ui.components.FormTextField
 import com.sportssoftw.squadcall.presentation.ui.components.PrimaryLoadingButton
 import com.sportssoftw.squadcall.presentation.ui.components.StatsHeading
 import com.sportssoftw.squadcall.presentation.ui.components.StatsSecondaryText
 import com.sportssoftw.squadcall.presentation.ui.theme.CarbonGray
 import com.sportssoftw.squadcall.presentation.ui.theme.DeepCarbon
-import com.sportssoftw.squadcall.presentation.ui.theme.PitchGreen
 import com.sportssoftw.squadcall.presentation.ui.theme.ScreenPadding
+import com.sportssoftw.squadcall.presentation.ui.theme.SectionBorderColor
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallClubTheme
 import com.sportssoftw.squadcall.presentation.ui.theme.SquadcallTheme
-import com.sportssoftw.squadcall.presentation.ui.theme.screenContentPadding
+import com.sportssoftw.squadcall.presentation.ui.training.designer.label
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import squadcall.app.shared.generated.resources.Res
-import squadcall.app.shared.generated.resources.btn_add_n_exercises
 import squadcall.app.shared.generated.resources.btn_new
-import squadcall.app.shared.generated.resources.btn_save_and_add
-import squadcall.app.shared.generated.resources.btn_save_changes
 import squadcall.app.shared.generated.resources.btn_saving_changes
 import squadcall.app.shared.generated.resources.cd_clear_search
 import squadcall.app.shared.generated.resources.cd_edit_exercise
+import squadcall.app.shared.generated.resources.cd_ex_view
+import squadcall.app.shared.generated.resources.cd_exercise_tags
+import squadcall.app.shared.generated.resources.ef_clear_all
+import squadcall.app.shared.generated.resources.ex_minutes
+import squadcall.app.shared.generated.resources.filter_clear
 import squadcall.app.shared.generated.resources.ic_add
 import squadcall.app.shared.generated.resources.ic_close
 import squadcall.app.shared.generated.resources.ic_edit
+import squadcall.app.shared.generated.resources.ic_filter
 import squadcall.app.shared.generated.resources.ic_search
-import squadcall.app.shared.generated.resources.label_duration
-import squadcall.app.shared.generated.resources.label_exercise_description
-import squadcall.app.shared.generated.resources.label_exercise_description_placeholder
-import squadcall.app.shared.generated.resources.label_exercise_name
 import squadcall.app.shared.generated.resources.label_library
-import squadcall.app.shared.generated.resources.label_library_subtitle
-import squadcall.app.shared.generated.resources.label_minutes
-import squadcall.app.shared.generated.resources.label_objectives
-import squadcall.app.shared.generated.resources.label_objectives_placeholder
 import squadcall.app.shared.generated.resources.label_search_exercises
 import squadcall.app.shared.generated.resources.label_section_count
 import squadcall.app.shared.generated.resources.label_used_n
+import squadcall.app.shared.generated.resources.lib_no_results
+import squadcall.app.shared.generated.resources.lib_no_results_help
 import squadcall.app.shared.generated.resources.msg_library_empty
 import squadcall.app.shared.generated.resources.msg_library_no_match
-import squadcall.app.shared.generated.resources.msg_used_in_sessions
+import squadcall.app.shared.generated.resources.btn_add_n_exercises
 import squadcall.app.shared.generated.resources.title_add_exercises
-import squadcall.app.shared.generated.resources.title_edit_exercise
-import squadcall.app.shared.generated.resources.title_new_exercise
 
 /**
- * Add exercises (design 39h): the age group's library, most used first, searchable by name and
- * description, multi-select added in the order picked. "New" creates an exercise and adds it straight
- * away; the pencil on a row edits it in the library, which changes it everywhere it's used.
+ * Add exercises (design 39h): the age group's library, most used first, searchable by name,
+ * description and format and filtered by tags, multi-select added in the order picked. "New" draws an exercise
+ * in the designer and adds it straight away; the pencil on a row edits it there, which changes it everywhere
+ * it's used. Both are [onDesign], a new one with null; [refresh] when the designer saved one. A drawing's
+ * thumbnail opens the exercise's details ([onOpen]).
  */
 @Composable
 fun ExerciseLibraryScreen(
     sessionId: String,
     onNavigateBack: () -> Unit,
     onAdded: () -> Unit,
+    onDesign: (exerciseId: String?) -> Unit,
+    onOpen: (exerciseId: String) -> Unit,
+    refresh: Boolean = false,
     viewModel: ExerciseLibraryViewModel = koinViewModel()
 ) {
     SquadcallClubTheme {
         val state by viewModel.state.collectAsStateWithLifecycle()
         val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
         LaunchedEffect(sessionId) { viewModel.start(sessionId) }
+        LaunchedEffect(refresh) { if (refresh) viewModel.reload() }
         LaunchedEffect(viewModel) { viewModel.done.collect { onAdded() } }
         ExerciseLibraryContent(
             state = state,
-            onNavigateBack = { if (state.form != null) viewModel.closeForm() else onNavigateBack() },
+            onNavigateBack = onNavigateBack,
             onRetry = { viewModel.start(sessionId, force = true) },
             isRefreshing = isRefreshing,
             onRefresh = viewModel::refreshContent,
-            onQueryChange = viewModel::onQueryChange,
-            onToggle = viewModel::toggle,
-            onNew = viewModel::newExercise,
-            onEdit = viewModel::edit,
-            onFormChange = viewModel::onFormChange,
-            onSaveForm = viewModel::saveForm,
+            onNew = { onDesign(null) },
+            actions = LibraryActions(
+                onQueryChange = viewModel::onQueryChange,
+                onToggleFilter = viewModel::toggleFilter,
+                onClearFilters = viewModel::clearFilters,
+                onToggle = viewModel::toggle,
+                onEdit = { onDesign(it.id) },
+                onOpen = onOpen
+            ),
             onAddSelected = viewModel::addSelected
         )
     }
@@ -145,19 +171,13 @@ private fun ExerciseLibraryContent(
     state: ExerciseLibraryUiState,
     onNavigateBack: () -> Unit,
     onRetry: () -> Unit,
-    onQueryChange: (String) -> Unit,
-    onToggle: (String) -> Unit,
     onNew: () -> Unit,
-    onEdit: (TrainingExercise) -> Unit,
-    onFormChange: (ExerciseForm) -> Unit,
-    onSaveForm: () -> Unit,
+    actions: LibraryActions,
     onAddSelected: () -> Unit,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {}
 ) {
     val session = state.session
-    val form = state.form
-    val ageGroupName = session?.ageGroup?.name.orEmpty()
     Scaffold(
         // Top and bottom only: the action bar is in the content, so its white must reach the sides; the
         // content and the bar keep clear of the camera cutout themselves (safeSidesPadding).
@@ -165,17 +185,11 @@ private fun ExerciseLibraryContent(
         containerColor = ScreenBackground,
         topBar = {
             SquadcallTopBar(
-                title = stringResource(
-                    when {
-                        form == null -> Res.string.title_add_exercises
-                        state.editing != null -> Res.string.title_edit_exercise
-                        else -> Res.string.title_new_exercise
-                    }
-                ),
-                subtitle = if (state.editing != null) stringResource(Res.string.label_library_subtitle, ageGroupName) else session?.let { "${it.ageGroup.name} · ${it.clubName}" },
+                title = stringResource(Res.string.title_add_exercises),
+                subtitle = session?.let { "${it.ageGroup.name} · ${it.clubName}" },
                 onNavigateBack = onNavigateBack,
                 actions = {
-                    if (form == null && session != null) {
+                    if (session != null) {
                         TextButton(onClick = onNew) {
                             Icon(painterResource(Res.drawable.ic_add), null, tint = Color.White, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
@@ -191,96 +205,119 @@ private fun ExerciseLibraryContent(
             PlanLoadingOrError(state.loading, modifier, onRetry)
             return@Scaffold
         }
-        // Lying down on a phone (TECHNICAL_DECISIONS.md §11.8): the form's button ends the form and scrolls
-        // with it, and the list's search scrolls away with the list, under a slimmer bar.
+        // Lying down on a phone (TECHNICAL_DECISIONS.md §11.8): the search scrolls away with the list, under a slimmer bar.
         val short = shortWindow()
-        val saveForm: @Composable (Modifier) -> Unit = { buttonModifier ->
-            if (form != null) {
-                PrimaryLoadingButton(
-                    text = stringResource(if (state.editing != null) Res.string.btn_save_changes else Res.string.btn_save_and_add),
-                    submittingText = stringResource(Res.string.btn_saving_changes),
-                    isLoading = state.saving,
-                    enabled = form.valid && !state.saving && (state.editing == null || form != state.editing.toForm()),
-                    onClick = onSaveForm,
-                    modifier = buttonModifier
-                )
-            }
-        }
         Column(modifier) {
-            if (form != null) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).safeSidesPadding().screenContentPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    state.editing?.let { Text(stringResource(Res.string.msg_used_in_sessions, it.usedCount), style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText) }
-                    ExerciseFormFields(form, !state.saving, onFormChange)
-                    if (short) {
-                        FormErrorLine(state.error)
-                        saveForm(Modifier.fillMaxWidth().padding(top = 4.dp))
-                    }
-                }
-            } else {
-                LibraryList(state, onQueryChange, onToggle, onEdit, Modifier.weight(1f).safeSidesPadding(), searchInList = short, isRefreshing = isRefreshing, onRefresh = onRefresh)
-            }
-            if (!(short && form != null)) FormErrorLine(state.error)
-            // The ad, fixed above the bar.
-            AdBanner()
-            // The list's bar still hides while typing in the search lying down.
-            if (!(short && form != null) && !keyboardOnShortWindow()) Surface(color = Color.White, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
+            LibraryBody(state, actions, Modifier.weight(1f).safeSidesPadding(), short, isRefreshing, onRefresh)
+            FormErrorLine(state.error)
+            // The ad, fixed above the bar, for the age group's club.
+            AdBanner(spaceId = session.ageGroup.clubId)
+            // Hidden while typing in the search lying down.
+            if (!keyboardOnShortWindow()) Surface(color = Color.White, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.safeSidesPadding().padding(horizontal = ScreenPadding.Horizontal, vertical = if (short) 8.dp else 14.dp), horizontalAlignment = Alignment.End) {
-                    if (form != null) {
-                        saveForm(Modifier.widthIn(max = 420.dp))
-                    } else {
-                        PrimaryLoadingButton(
-                            text = stringResource(Res.string.btn_add_n_exercises, state.selected.size),
-                            submittingText = stringResource(Res.string.btn_saving_changes),
-                            isLoading = state.saving,
-                            enabled = state.selected.isNotEmpty() && !state.saving,
-                            onClick = onAddSelected,
-                            modifier = Modifier.widthIn(max = 420.dp)
-                        )
-                    }
+                    PrimaryLoadingButton(
+                        text = if (state.selected.isEmpty()) stringResource(Res.string.title_add_exercises)
+                            else pluralStringResource(Res.plurals.btn_add_n_exercises, state.selected.size, state.selected.size),
+                        submittingText = stringResource(Res.string.btn_saving_changes),
+                        isLoading = state.saving,
+                        enabled = state.selected.isNotEmpty() && !state.loading && !state.saving,
+                        onClick = onAddSelected,
+                        modifier = Modifier.widthIn(max = 420.dp)
+                    )
                 }
             }
         }
     }
 }
 
+/** The search with its filters, and the exercises under it; the filters are a panel beside them on a wide window. */
+@Composable
+private fun LibraryBody(
+    state: ExerciseLibraryUiState,
+    actions: LibraryActions,
+    modifier: Modifier,
+    short: Boolean,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit
+) {
+    val session = state.session ?: return
+    val library = remember(state.library, session) {
+        val inSession = session.exercises.map { it.id }.toSet()
+        val groups = tagsInUse(state.library, session.sport)
+        // What a tag would show: the session's own exercises never do.
+        val available = filterLibrary(state.library, "", inSession)
+        ShownLibrary(inSession, groups, groups.values.flatten().associateWith { tag -> available.count { tag.name in it.tags } })
+    }
+    val shown = filterLibrary(state.library, state.query, library.inSession, state.filters)
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    BoxWithConstraints(modifier) {
+        val panel = library.groups.isNotEmpty() && maxWidth >= ExpandedWidth && !short
+        val wideRows = (if (panel) maxWidth - FilterPanelWidth else maxWidth) >= MediumWidth
+        Row {
+            if (panel) {
+                ExerciseFilterPanel(library.groups, library.counts, state.filters, actions.onToggleFilter, actions.onClearFilters, Modifier.width(FilterPanelWidth))
+                VerticalDivider(color = SectionBorderColor)
+            }
+            LibraryList(
+                state, session, shown, actions, Modifier.weight(1f),
+                // Beside the panel there's no button to open it.
+                onOpenFilters = if (library.groups.isNotEmpty() && !panel) ({ sheetOpen = true }) else null,
+                wideRows = wideRows, searchInList = short, isRefreshing = isRefreshing, onRefresh = onRefresh
+            )
+        }
+        if (sheetOpen && !panel) {
+            ExerciseFilterSheet(library.groups, library.counts, state.filters, shown.size, actions.onToggleFilter, actions.onClearFilters, onDismiss = { sheetOpen = false })
+        }
+    }
+}
+
+private val FilterPanelWidth = 340.dp
+
+/** What the filters need from the library: the session's own exercises, the tags in use and how many exercises each would show. */
+private class ShownLibrary(val inSession: Set<String>, val groups: Map<ExerciseTagGroup, List<ExerciseTag>>, val counts: Map<ExerciseTag, Int>)
+
+private class LibraryActions(
+    val onQueryChange: (String) -> Unit = {},
+    val onToggleFilter: (ExerciseTag) -> Unit = {},
+    val onClearFilters: () -> Unit = {},
+    val onToggle: (String) -> Unit = {},
+    val onEdit: (TrainingExercise) -> Unit = {},
+    val onOpen: (String) -> Unit = {}
+)
+
 @Composable
 private fun LibraryList(
     state: ExerciseLibraryUiState,
-    onQueryChange: (String) -> Unit,
-    onToggle: (String) -> Unit,
-    onEdit: (TrainingExercise) -> Unit,
+    session: TrainingSessionDetails,
+    shown: List<TrainingExercise>,
+    actions: LibraryActions,
     modifier: Modifier,
+    onOpenFilters: (() -> Unit)?,
+    wideRows: Boolean,
     // Lying down on a phone: the search is the list's first row and scrolls away with it.
-    searchInList: Boolean = false,
-    isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {}
+    searchInList: Boolean,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit
 ) {
-    val session = state.session ?: return
-    val inSession = session.exercises.map { it.id }.toSet()
-    val shown = filterLibrary(state.library, state.query, inSession)
+    val filtering = state.filters.isNotEmpty()
     val search: @Composable () -> Unit = {
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = onQueryChange,
-            placeholder = { Text(stringResource(Res.string.label_search_exercises)) },
-            leadingIcon = { Icon(painterResource(Res.drawable.ic_search), null, tint = DeepCarbon.copy(alpha = 0.45f)) },
-            trailingIcon = {
-                if (state.query.isNotEmpty()) IconButton(onClick = { onQueryChange("") }) {
-                    Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.cd_clear_search), tint = DeepCarbon.copy(alpha = 0.55f))
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(18.dp),
-            colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, disabledContainerColor = Color.White, focusedBorderColor = PitchGreen, unfocusedBorderColor = CarbonGray.copy(alpha = 0.3f), focusedTextColor = DeepCarbon, unfocusedTextColor = DeepCarbon),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = if (searchInList) 0.dp else 16.dp, vertical = if (searchInList) 8.dp else 12.dp)
-        )
+        Column(Modifier.padding(horizontal = if (searchInList) 0.dp else 16.dp)) {
+            Row(
+                Modifier.padding(vertical = if (searchInList) 8.dp else 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SearchField(state.query, actions.onQueryChange, Modifier.weight(1f))
+                onOpenFilters?.let { FiltersButton(state.filters.size, it) }
+            }
+        }
     }
     Column(modifier) {
         if (!searchInList) search()
         PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = Modifier.weight(1f)) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = ScreenPadding.Bottom),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = ScreenPadding.Bottom),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Keyed, so the field keeps its focus as the rows under it change with the search.
@@ -292,84 +329,145 @@ private fun LibraryList(
                 }
                 if (shown.isEmpty()) {
                     item {
-                        Text(
+                        if (filtering) NoFilterResults(actions.onClearFilters)
+                        else Text(
                             if (state.query.isBlank()) stringResource(Res.string.msg_library_empty) else stringResource(Res.string.msg_library_no_match, state.query.trim()),
                             style = MaterialTheme.typography.bodyMedium, color = StatsSecondaryText, textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().padding(24.dp)
                         )
                     }
                 }
-                items(shown, key = { it.id }) { exercise ->
-                    val selected = exercise.id in state.selected
-                    // Each exercise is a white section; tapping it ticks it.
-                    SectionCard(onClick = { onToggle(exercise.id) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp, horizontal = 4.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(checked = selected, onCheckedChange = { onToggle(exercise.id) }, colors = CheckboxDefaults.colors(checkedColor = PitchGreen))
-                            Column(Modifier.weight(1f)) {
-                                Text(exercise.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = DeepCarbon)
-                                exercise.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText, maxLines = 2) }
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                exercise.durationMinutes?.let { Text("$it'", style = MaterialTheme.typography.labelLarge, color = DeepCarbon) }
-                                Text(stringResource(Res.string.label_used_n, exercise.usedCount), style = MaterialTheme.typography.labelSmall, color = StatsSecondaryText)
-                            }
-                            if (session.canEdit) {
-                                IconButton(onClick = { onEdit(exercise) }) {
-                                    Icon(painterResource(Res.drawable.ic_edit), stringResource(Res.string.cd_edit_exercise), tint = DeepCarbon.copy(alpha = 0.45f), modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        }
-                    }
-                }
+                items(shown, key = { it.id }) { exercise -> LibraryRow(exercise, session, exercise.id in state.selected, wideRows, actions) }
             }
         }
     }
 }
 
 @Composable
-private fun ExerciseFormFields(form: ExerciseForm, enabled: Boolean, onChange: (ExerciseForm) -> Unit) {
-    FormTextField(
-        value = form.name,
-        onValueChange = { onChange(form.copy(name = it)) },
-        label = stringResource(Res.string.label_exercise_name),
-        enabled = enabled,
-        keyboardType = KeyboardType.Text
-    )
-    FormTextField(
-        value = form.description,
-        onValueChange = { onChange(form.copy(description = it)) },
-        label = stringResource(Res.string.label_exercise_description),
-        placeholder = stringResource(Res.string.label_exercise_description_placeholder),
-        enabled = enabled,
-        keyboardType = KeyboardType.Text,
-        singleLine = false,
-        imeAction = ImeAction.Default
-    )
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        FormTextField(
-            value = form.duration,
-            onValueChange = { v -> onChange(form.copy(duration = v.filter { it.isDigit() }.take(3))) },
-            label = stringResource(Res.string.label_duration),
-            enabled = enabled,
-            keyboardType = KeyboardType.Number,
-            modifier = Modifier.width(140.dp)
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(stringResource(Res.string.label_minutes), style = MaterialTheme.typography.bodyMedium, color = StatsSecondaryText)
-    }
-    FormTextField(
-        value = form.objectives,
-        onValueChange = { onChange(form.copy(objectives = it)) },
-        label = stringResource(Res.string.label_objectives),
-        placeholder = stringResource(Res.string.label_objectives_placeholder),
-        enabled = enabled,
-        keyboardType = KeyboardType.Text,
-        imeAction = ImeAction.Done
+private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(stringResource(Res.string.label_search_exercises), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(painterResource(Res.drawable.ic_search), null, tint = DeepCarbon.copy(alpha = 0.45f)) },
+        trailingIcon = if (query.isEmpty()) null else ({
+            IconButton(onClick = { onQueryChange("") }) {
+                Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.cd_clear_search), tint = DeepCarbon.copy(alpha = 0.55f))
+            }
+        }),
+        singleLine = true,
+        shape = RoundedCornerShape(18.dp),
+        colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, disabledContainerColor = Color.White, focusedBorderColor = LocalClubPalette.current.accent, unfocusedBorderColor = CarbonGray.copy(alpha = 0.3f), focusedTextColor = DeepCarbon, unfocusedTextColor = DeepCarbon),
+        modifier = modifier
     )
 }
+
+@Composable
+private fun NoFilterResults(onClear: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(painterResource(Res.drawable.ic_filter), null, tint = DeepCarbon.copy(alpha = 0.35f), modifier = Modifier.size(44.dp))
+        Text(stringResource(Res.string.lib_no_results), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = DeepCarbon, textAlign = TextAlign.Center)
+        Text(stringResource(Res.string.lib_no_results_help), style = MaterialTheme.typography.bodyMedium, color = StatsSecondaryText, textAlign = TextAlign.Center)
+        SecondaryButton(stringResource(Res.string.ef_clear_all), onClear, Modifier.padding(top = 6.dp).width(220.dp), neutral = true, height = 48.dp)
+    }
+}
+
+/**
+ * Each exercise is a white section; tapping it ticks it, and its thumbnail opens its details. Its minutes, uses
+ * and first tags go under the name, the description only without tags; a [wide] row has room for all of them.
+ */
+@Composable
+private fun LibraryRow(exercise: TrainingExercise, session: TrainingSessionDetails, selected: Boolean, wide: Boolean, actions: LibraryActions) {
+    // Another sport's tags are kept but not shown.
+    val tags = tagsInUse(listOf(exercise), session.sport).values.flatten()
+    val minutes = exercise.durationMinutes?.let { stringResource(Res.string.ex_minutes, it) }
+    val used = stringResource(Res.string.label_used_n, exercise.usedCount)
+    SectionCard(
+        onClick = { actions.onToggle(exercise.id) },
+        contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+        spacing = 6.dp,
+        border = if (selected) BorderStroke(1.dp, LocalClubPalette.current.accent.copy(alpha = 0.6f)) else SectionBorder
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = selected, onCheckedChange = { actions.onToggle(exercise.id) }, colors = CheckboxDefaults.colors(checkedColor = LocalClubPalette.current.accent, checkmarkColor = Color.White))
+            val diagram = exercise.diagram
+            if (diagram != null) {
+                val view = stringResource(Res.string.cd_ex_view, exercise.name)
+                ExerciseThumbnail(
+                    diagram, session.sport,
+                    Modifier.clickable(role = Role.Button) { actions.onOpen(exercise.id) }.semantics { contentDescription = view }
+                )
+            } else {
+                NoDrawingTile()
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(exercise.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = DeepCarbon)
+                if (!wide) Text(listOfNotNull(minutes, used).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText)
+                if (wide || tags.isEmpty()) exercise.description?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText, maxLines = if (wide) 2 else 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (wide && tags.isNotEmpty()) TagLine(tags, wide = true)
+            }
+            if (wide) {
+                Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.End) {
+                    minutes?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = DeepCarbon) }
+                    Text(used, style = MaterialTheme.typography.labelSmall, color = StatsSecondaryText)
+                }
+            }
+            if (session.canEdit) {
+                IconButton(onClick = { actions.onEdit(exercise) }) {
+                    Icon(painterResource(Res.drawable.ic_edit), stringResource(Res.string.cd_edit_exercise), tint = DeepCarbon.copy(alpha = 0.45f), modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        // Across the row's width, from where the thumbnail starts.
+        if (!wide && tags.isNotEmpty()) TagLine(tags, wide = false, Modifier.padding(start = 48.dp, end = 8.dp))
+    }
+}
+
+/** The first tags and "+n" for the rest: two on one line, or four in a [wide] row. */
+@Composable
+private fun TagLine(tags: List<ExerciseTag>, wide: Boolean, modifier: Modifier = Modifier) {
+    val description = stringResource(Res.string.cd_exercise_tags, tags.map { it.label() }.joinToString(", "))
+    val shown = tags.take(if (wide) 4 else 2)
+    val more = tags.size - shown.size
+    val line = modifier.clearAndSetSemantics { contentDescription = description }
+    if (wide) {
+        FlowRow(line, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            shown.forEach { TagLabel(it.label()) }
+            if (more > 0) MoreTags(more)
+        }
+    } else {
+        Row(line, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // The first gives way when they don't both fit.
+            shown.forEachIndexed { index, tag -> TagLabel(tag.label(), if (index == 0) Modifier.weight(1f, fill = false) else Modifier) }
+            if (more > 0) MoreTags(more)
+        }
+    }
+}
+
+@Composable
+private fun TagLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = DeepCarbon.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.widthIn(max = 150.dp).background(TagFill, CircleShape).padding(horizontal = 8.dp, vertical = 4.dp)
+    )
+}
+
+@Composable
+private fun MoreTags(count: Int) {
+    Text(
+        "+$count", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal), color = StatsSecondaryText, maxLines = 1,
+        modifier = Modifier.border(1.dp, CarbonGray.copy(alpha = 0.18f), CircleShape).padding(horizontal = 7.dp, vertical = 4.dp)
+    )
+}
+
+private val TagFill = Color(0xFFF1F4F1)
 
 // ---- Previews ----
 
@@ -381,27 +479,38 @@ private val previewLibraryState = ExerciseLibraryUiState(
         clubName = "CD Ribamar", season = previewSeason, poolSize = 18, canEdit = true, canRate = true
     ),
     library = listOf(
-        TrainingExercise("e1", "ag1", "Rondo 4v1", "Possession in a 10×10 square, two-touch", 15, usedCount = 14),
-        TrainingExercise("e2", "ag1", "Possession 6v3", "Three zones, switch the play", 15, usedCount = 11),
+        TrainingExercise("e1", "ag1", "Rondo 4v1", "Possession in a 10×10 square, two-touch", 15, usedCount = 14, diagram = previewDrawing(), tags = listOf("ATTACKING_ORGANISATION", "BUILD_UP", "PASSING", "RECEIVING", "MEDIUM")),
+        TrainingExercise("e2", "ag1", "Possession 6v3", "Three zones, switch the play", 15, usedCount = 11, tags = listOf("PASSING", "POSSESSION")),
         TrainingExercise("e3", "ag1", "Box to box sprints", "Recovery runs, 6 reps", 8, usedCount = 3)
     ),
     selected = listOf("e2")
 )
 
-@Preview
 @Composable
-private fun ExerciseLibraryPreview() {
-    SquadcallTheme { ExerciseLibraryContent(previewLibraryState, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
+private fun LibraryPreview(state: ExerciseLibraryUiState) {
+    SquadcallTheme { ExerciseLibraryContent(state, {}, {}, {}, LibraryActions(), {}) }
 }
 
-@Preview
+@Preview(widthDp = 360, heightDp = 800)
 @Composable
-private fun NewExercisePreview() {
-    SquadcallTheme { ExerciseLibraryContent(previewLibraryState.copy(form = ExerciseForm(name = "Pressing triggers", duration = "20")), {}, {}, {}, {}, {}, {}, {}, {}, {}) }
-}
+private fun ExerciseLibraryPreview() = LibraryPreview(previewLibraryState)
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ExerciseLibraryFilteredPreview() = LibraryPreview(previewLibraryState.copy(filters = setOf(ExerciseTag.BUILD_UP, ExerciseTag.PASSING)))
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ExerciseLibraryNoResultsPreview() = LibraryPreview(previewLibraryState.copy(filters = setOf(ExerciseTag.BUILD_UP, ExerciseTag.HARD), selected = emptyList()))
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ExerciseLibraryNoTagsPreview() = LibraryPreview(previewLibraryState.copy(library = previewLibraryState.library.map { it.copy(tags = emptyList()) }))
 
 @Preview(widthDp = 900, heightDp = 480)
 @Composable
-private fun ExerciseLibraryLandscapePreview() {
-    SquadcallTheme { ExerciseLibraryContent(previewLibraryState, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
-}
+private fun ExerciseLibraryLandscapePreview() = LibraryPreview(previewLibraryState)
+
+@Preview(widthDp = 1280, heightDp = 800)
+@Composable
+private fun ExerciseLibraryWidePreview() = LibraryPreview(previewLibraryState.copy(filters = setOf(ExerciseTag.PASSING)))

@@ -34,6 +34,8 @@ import com.sportssoftw.squadcall.presentation.ui.training.CreateSessionsViewMode
 import com.sportssoftw.squadcall.presentation.ui.training.SessionDetailsViewModel
 import com.sportssoftw.squadcall.presentation.ui.training.SessionEditViewModel
 import com.sportssoftw.squadcall.presentation.ui.training.ExerciseLibraryViewModel
+import com.sportssoftw.squadcall.presentation.ui.training.ExerciseDetailsViewModel
+import com.sportssoftw.squadcall.presentation.ui.training.designer.ExerciseDesignerViewModel
 import com.sportssoftw.squadcall.presentation.ui.training.RatePlayersViewModel
 import com.sportssoftw.squadcall.presentation.ui.training.PlanEditViewModel
 import com.sportssoftw.squadcall.presentation.ui.training.TrainingPlansViewModel
@@ -312,6 +314,8 @@ val presentationModule = module {
     viewModelOf(::SessionDetailsViewModel)
     viewModelOf(::SessionEditViewModel)
     viewModelOf(::ExerciseLibraryViewModel)
+    viewModelOf(::ExerciseDesignerViewModel)
+    viewModelOf(::ExerciseDetailsViewModel)
     viewModelOf(::RatePlayersViewModel)
     viewModelOf(::CreateAgeGroupsViewModel)
     viewModelOf(::CreateTeamsViewModel)

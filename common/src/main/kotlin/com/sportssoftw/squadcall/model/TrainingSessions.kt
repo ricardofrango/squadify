@@ -110,7 +110,11 @@ data class TrainingSessions(
     val canRate: Boolean
 )
 
-/** An exercise of an age group's library (design 39h). [usedCount] is how many sessions use it. */
+/**
+ * An exercise of an age group's library (design 39h). [usedCount] is how many sessions use it. The space
+ * it needs is [areaLengthM] by [areaWidthM], in metres, both or neither. [tags] are [ExerciseTag] codes,
+ * not the enum, so an app that doesn't know a newer tag can still read the exercise.
+ */
 @Serializable
 data class TrainingExercise(
     val id: String,
@@ -119,16 +123,44 @@ data class TrainingExercise(
     val description: String? = null,
     val durationMinutes: Int? = null,
     val objectives: String? = null,
-    val usedCount: Int = 0
+    val usedCount: Int = 0,
+    val playersNeeded: String? = null,
+    val areaLengthM: Int? = null,
+    val areaWidthM: Int? = null,
+    val diagram: ExerciseDiagram? = null,
+    val tags: List<String> = emptyList(),
+    val format: String? = null,
+    val ageFrom: Int? = null,
+    val ageTo: Int? = null
 )
 
-/** `POST /age-groups/{id}/exercises` and `PATCH /exercises/{id}`. */
+/** The most characters the players needed can have, free text such as "1x1 + GK". */
+const val PLAYERS_NEEDED_MAX = 30
+
+/** What the exercise designer adds to an exercise, all optional. See [TrainingExercise]. */
+@Serializable
+data class ExerciseExtras(
+    val playersNeeded: String? = null,
+    val areaLengthM: Int? = null,
+    val areaWidthM: Int? = null,
+    val diagram: ExerciseDiagram? = null,
+    val tags: List<String> = emptyList(),
+    val format: String? = null,
+    val ageFrom: Int? = null,
+    val ageTo: Int? = null
+)
+
+/**
+ * `POST /age-groups/{id}/exercises` and `PATCH /exercises/{id}`. Without [extras] (an app from before
+ * them) an edit keeps the stored ones; with them, it replaces them all.
+ */
 @Serializable
 data class SaveExerciseRequest(
     val name: String,
     val description: String? = null,
     val durationMinutes: Int? = null,
-    val objectives: String? = null
+    val objectives: String? = null,
+    val extras: ExerciseExtras? = null
 )
 
 /** `PUT /training-sessions/{id}/exercises`: the session's exercises, in order (adds, removes and reorders). */
@@ -151,7 +183,9 @@ data class TrainingSessionDetails(
     // In order.
     val exercises: List<TrainingExercise> = emptyList(),
     val canEdit: Boolean,
-    val canRate: Boolean
+    val canRate: Boolean,
+    // The club's (the space's in the coach app): the exercises' pitch is drawn from it.
+    val sport: SportType = SportType.FOOTBALL
 )
 
 /** One player's rating for a session: 0 is "did not take part", otherwise 0.1–10.0 (design 39g). */
