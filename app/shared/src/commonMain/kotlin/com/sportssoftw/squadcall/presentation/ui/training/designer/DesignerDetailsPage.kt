@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -460,7 +461,7 @@ private fun PrincipleRow(tag: ExerciseTag, chosen: Boolean, onToggle: () -> Unit
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(chosen, role = Role.Checkbox) { onToggle() }.padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked = chosen, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = LocalClubPalette.current.accent), modifier = Modifier.padding(horizontal = 4.dp))
+        Checkbox(checked = chosen, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = LocalClubPalette.current.accent, checkmarkColor = Color.White), modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.width(8.dp))
         Column {
             Text(tag.label(), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = DeepCarbon)

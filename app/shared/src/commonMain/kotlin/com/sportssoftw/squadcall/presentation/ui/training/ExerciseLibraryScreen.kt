@@ -74,7 +74,6 @@ import com.sportssoftw.squadcall.model.ExerciseTagGroup
 import com.sportssoftw.squadcall.model.TrainingExercise
 import com.sportssoftw.squadcall.model.TrainingSession
 import com.sportssoftw.squadcall.model.TrainingSessionDetails
-import com.sportssoftw.squadcall.presentation.ui.components.ActiveFilterChip
 import com.sportssoftw.squadcall.presentation.ui.components.ExpandedWidth
 import com.sportssoftw.squadcall.presentation.ui.components.FiltersButton
 import com.sportssoftw.squadcall.presentation.ui.components.MediumWidth
@@ -312,7 +311,7 @@ private fun LibraryList(
                 SearchField(state.query, actions.onQueryChange, Modifier.weight(1f))
                 onOpenFilters?.let { FiltersButton(state.filters.size, it) }
             }
-            if (filtering) ActiveFilters(state.filters, shown.size, state.library.size, wideRows, actions)
+            if (filtering) ActiveFilters(shown.size, state.library.size, wideRows, actions)
         }
     }
     Column(modifier) {
@@ -366,9 +365,9 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
     )
 }
 
-/** The filters on, each taken off with a tap, then how many exercises are left and Clear: on the same line in a [wide] list. */
+/** How many exercises the filters leave, and Clear: on the same line in a [wide] list. The filters themselves show on the Filters button. */
 @Composable
-private fun ActiveFilters(filters: Set<ExerciseTag>, shown: Int, total: Int, wide: Boolean, actions: LibraryActions) {
+private fun ActiveFilters(shown: Int, total: Int, wide: Boolean, actions: LibraryActions) {
     val count: @Composable (Modifier) -> Unit = { modifier ->
         Text(
             stringResource(Res.string.lib_count_of, shown, total), style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText,
@@ -383,8 +382,6 @@ private fun ActiveFilters(filters: Set<ExerciseTag>, shown: Int, total: Int, wid
         verticalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        // In the order the tags are listed, not the order picked.
-        filters.sorted().forEach { tag -> ActiveFilterChip(tag.label()) { actions.onToggleFilter(tag) } }
         if (wide) {
             count(Modifier.padding(start = 8.dp))
             clear()
@@ -429,7 +426,7 @@ private fun LibraryRow(exercise: TrainingExercise, session: TrainingSessionDetai
         border = if (selected) BorderStroke(1.dp, LocalClubPalette.current.accent.copy(alpha = 0.6f)) else SectionBorder
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = selected, onCheckedChange = { actions.onToggle(exercise.id) }, colors = CheckboxDefaults.colors(checkedColor = LocalClubPalette.current.accent))
+            Checkbox(checked = selected, onCheckedChange = { actions.onToggle(exercise.id) }, colors = CheckboxDefaults.colors(checkedColor = LocalClubPalette.current.accent, checkmarkColor = Color.White))
             val diagram = exercise.diagram
             if (diagram != null) {
                 val view = stringResource(Res.string.cd_ex_view, exercise.name)

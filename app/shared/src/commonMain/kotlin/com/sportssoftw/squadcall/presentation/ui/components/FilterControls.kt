@@ -50,7 +50,7 @@ import squadcall.app.shared.generated.resources.lib_filters
 @Composable
 fun FiltersButton(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val active = count > 0
-    val content = if (active) DeepGreen else DeepCarbon
+    val content = if (active) LocalClubPalette.current.accent else DeepCarbon
     val description = if (active) stringResource(Res.string.ef_filters_on, count) else stringResource(Res.string.lib_filters)
     Surface(
         onClick = onClick,
@@ -92,10 +92,10 @@ fun ActiveFilterChip(label: String, onRemove: () -> Unit) = CompositionLocalProv
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = DeepGreen,
+                label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = LocalClubPalette.current.accent,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
             )
-            Icon(painterResource(Res.drawable.ic_close), null, tint = DeepGreen, modifier = Modifier.size(16.dp))
+            Icon(painterResource(Res.drawable.ic_close), null, tint = LocalClubPalette.current.accent, modifier = Modifier.size(16.dp))
         }
     }
 }
