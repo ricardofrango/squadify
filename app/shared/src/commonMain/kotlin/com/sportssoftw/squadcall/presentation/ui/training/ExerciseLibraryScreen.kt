@@ -116,7 +116,6 @@ import squadcall.app.shared.generated.resources.label_library
 import squadcall.app.shared.generated.resources.label_search_exercises
 import squadcall.app.shared.generated.resources.label_section_count
 import squadcall.app.shared.generated.resources.label_used_n
-import squadcall.app.shared.generated.resources.lib_count_of
 import squadcall.app.shared.generated.resources.lib_no_results
 import squadcall.app.shared.generated.resources.lib_no_results_help
 import squadcall.app.shared.generated.resources.msg_library_empty
@@ -300,7 +299,6 @@ private fun LibraryList(
     isRefreshing: Boolean,
     onRefresh: () -> Unit
 ) {
-    val filtering = state.filters.isNotEmpty()
     val search: @Composable () -> Unit = {
         Column(Modifier.padding(horizontal = if (searchInList) 0.dp else 16.dp)) {
             Row(
@@ -311,7 +309,6 @@ private fun LibraryList(
                 SearchField(state.query, actions.onQueryChange, Modifier.weight(1f))
                 onOpenFilters?.let { FiltersButton(state.filters.size, it) }
             }
-            if (filtering) ActiveFilters(shown.size, state.library.size, wideRows, actions)
         }
     }
     Column(modifier) {
@@ -363,36 +360,6 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
         colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, disabledContainerColor = Color.White, focusedBorderColor = LocalClubPalette.current.accent, unfocusedBorderColor = CarbonGray.copy(alpha = 0.3f), focusedTextColor = DeepCarbon, unfocusedTextColor = DeepCarbon),
         modifier = modifier
     )
-}
-
-/** How many exercises the filters leave, and Clear: on the same line in a [wide] list. The filters themselves show on the Filters button. */
-@Composable
-private fun ActiveFilters(shown: Int, total: Int, wide: Boolean, actions: LibraryActions) {
-    val count: @Composable (Modifier) -> Unit = { modifier ->
-        Text(
-            stringResource(Res.string.lib_count_of, shown, total), style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText,
-            modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }
-        )
-    }
-    val clear: @Composable () -> Unit = {
-        TextButton(onClick = actions.onClearFilters) { Text(stringResource(Res.string.filter_clear), color = LocalClubPalette.current.accent, fontWeight = FontWeight.Bold) }
-    }
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        itemVerticalAlignment = Alignment.CenterVertically
-    ) {
-        if (wide) {
-            count(Modifier.padding(start = 8.dp))
-            clear()
-        }
-    }
-    if (!wide) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            count(Modifier.weight(1f))
-            clear()
-        }
-    }
 }
 
 @Composable
