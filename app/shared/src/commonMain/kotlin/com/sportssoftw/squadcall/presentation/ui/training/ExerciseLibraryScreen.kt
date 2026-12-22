@@ -322,8 +322,7 @@ private fun LibraryList(
             ) {
                 // Keyed, so the field keeps its focus as the rows under it change with the search.
                 if (searchInList) item(key = "search") { search() }
-                // The count over the filtered list takes the heading's place.
-                if (!filtering) item {
+                item {
                     StatsHeading(
                         stringResource(Res.string.label_section_count, stringResource(Res.string.label_library, session.ageGroup.name.uppercase()), state.library.size),
                     )
