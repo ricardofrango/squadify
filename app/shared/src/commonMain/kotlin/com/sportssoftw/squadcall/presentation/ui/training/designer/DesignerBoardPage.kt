@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -141,8 +142,8 @@ internal fun DesignerBoardPage(
     val tray = TrayActions(
         enabled = !full,
         drag = trayDrag,
-        onAdd = { kind -> onBoard { it.add(kind, it.freeSpot()) } },
-        onDrop = { kind, at -> onBoard { it.add(kind, at) } }
+        onAdd = { kind -> onBoard { it.add(kind, it.freeSpot()).select(null) } },
+        onDrop = { kind, at -> onBoard { it.add(kind, at).select(null) } }
     )
     Box(modifier.onGloballyPositioned { trayDrag.page = it }) {
         if (panes) {
@@ -232,7 +233,16 @@ private fun BoardPitch(
 ) {
     val board = state.board
     val diagram = board.diagram
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    val clearSelection by rememberUpdatedState<() -> Unit> { onBoard { it.select(null) } }
+    // A tap on the grey around the pitch deselects. Taps the pitch, its tools or a button take are theirs.
+    val deselectOnTap = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+            if (!down.isConsumed && !up.isConsumed) clearSelection()
+        }
+    }
+    BoxWithConstraints(modifier.then(deselectOnTap), contentAlignment = Alignment.Center) {
         val aspect = pitchAspect(state.sport, diagram.pitch)
         // Room round it for a goal on the line and a selected item's ring.
         val width = minOf(maxWidth - 32.dp, (maxHeight - 16.dp) * aspect).coerceAtLeast(1.dp)
@@ -613,20 +623,20 @@ private fun StepsRow(
             // Keeps the current step in sight, with the one before it.
             LaunchedEffect(board.step, steps) { scroll.animateScrollTo((board.step - 1).coerceAtLeast(0) * chip) }
             Row(Modifier.weight(1f).horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(steps) { index -> StepChip(index, index == board.step) { onBoard { it.goToStep(index) } } }
+                repeat(steps) { index -> StepChip(index, index == board.step) { onBoard { it.goToStep(index).select(null) } } }
                 val addColor = if (full) DeepCarbon.copy(alpha = 0.3f) else LocalClubPalette.current.accent
-                Surface(onClick = { onBoard { it.addStep() } }, enabled = !full, shape = CircleShape, color = Color.White, border = BorderStroke(1.5.dp, addColor), modifier = Modifier.size(40.dp)) {
+                Surface(onClick = { onBoard { it.addStep().select(null) } }, enabled = !full, shape = CircleShape, color = Color.White, border = BorderStroke(1.5.dp, addColor), modifier = Modifier.size(40.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(painterResource(Res.drawable.ic_add), stringResource(Res.string.cd_ed_add_step), tint = addColor, modifier = Modifier.size(20.dp))
                     }
                 }
             }
             if (board.step > 0 && !state.playing) {
-                IconButton(onClick = { onBoard { it.deleteStep(it.step) } }) {
+                IconButton(onClick = { onBoard { it.deleteStep(it.step).select(null) } }) {
                     Icon(painterResource(Res.drawable.ic_delete), stringResource(Res.string.cd_ed_delete_step, board.step + 1), tint = AlertRed, modifier = Modifier.size(20.dp))
                 }
             }
-            PlayPauseButton(playing = state.playing, onClick = onTogglePlay, enabled = steps > 1)
+            PlayPauseButton(playing = state.playing, onClick = { onBoard { it.select(null) }; onTogglePlay() }, enabled = steps > 1)
         }
         if (full) {
             Text(stringResource(Res.string.ed_steps_limit, DIAGRAM_MAX_STEPS), style = MaterialTheme.typography.bodySmall, color = AmberText, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
