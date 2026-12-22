@@ -111,10 +111,16 @@ data class DesignerBoard(
     private fun changeItem(id: String, change: (DiagramItem) -> DiagramItem): DesignerBoard =
         changed(diagram.copy(items = diagram.items.map { if (it.id == id) change(it) else it }))
 
+    /**
+     * Changes the item in the current step. On the first step, the later steps that haven't moved it yet
+     * follow, up to the first one that has, so placing an item there doesn't animate from its old spot.
+     */
     private fun reposition(id: String, change: (DiagramPosition) -> DiagramPosition): DesignerBoard {
         val position = diagram.steps[step].positions[id] ?: return this
+        val moved = change(position)
+        val followers = if (step == 0) diagram.steps.drop(1).takeWhile { it.positions[id] == position }.size else 0
         val steps = diagram.steps.mapIndexed { i, it ->
-            if (i == step) DiagramStep(it.positions + (id to change(position))) else it
+            if (i == step || i in 1..followers) DiagramStep(it.positions + (id to moved)) else it
         }
         return changed(diagram.copy(steps = steps))
     }

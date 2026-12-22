@@ -259,4 +259,24 @@ class DesignerBoardTest {
         assertTrue(removed.diagram.pathsInto(1).isEmpty())
         assertEquals(removed.diagram.steps[0].positions["p"]?.x, removed.diagram.steps[1].positions["p"]?.x)
     }
+
+    @Test
+    fun placingAnItemOnTheFirstStepCarriesItToEveryStepWithoutAMovement() {
+        val placed = DiagramPosition(0.2f, 0.3f)
+        val board = DesignerBoard.empty().addStep().addStep()
+            .add(DiagramItemKind.PLAYER, centre, "p")
+            .move("p", placed)
+        assertEquals(listOf(placed, placed, placed), board.positionsOf("p"))
+        assertTrue(board.diagram.pathsInto(1).isEmpty())
+        assertTrue(board.diagram.pathsInto(2).isEmpty())
+    }
+
+    @Test
+    fun aFirstStepMoveStopsAtTheFirstStepThatMovedTheItemItself() {
+        val placed = DiagramPosition(0.2f, 0.3f)
+        val own = DiagramPosition(0.9f, 0.9f)
+        val board = boardWithPlayer().addStep().addStep().goToStep(2).move("p", own)
+            .goToStep(0).move("p", placed)
+        assertEquals(listOf(placed, placed, own), board.positionsOf("p"))
+    }
 }
