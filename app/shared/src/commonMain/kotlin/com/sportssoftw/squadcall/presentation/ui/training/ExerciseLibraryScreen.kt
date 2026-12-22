@@ -55,6 +55,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -311,7 +312,8 @@ private fun LibraryList(
                 SearchField(state.query, actions.onQueryChange, Modifier.weight(1f))
                 onOpenFilters?.let { FiltersButton(state.filters.size, it) }
             }
-            if (filtering) ActiveFilters(shown.size, state.library.size, wideRows, actions)
+            // Always there, so the list doesn't move when a filter goes on or off.
+            ActiveFilters(filtering, shown.size, state.library.size, wideRows, actions)
         }
     }
     Column(modifier) {
@@ -367,7 +369,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
 
 /** How many exercises the filters leave, and Clear: on the same line in a [wide] list. The filters themselves show on the Filters button. */
 @Composable
-private fun ActiveFilters(shown: Int, total: Int, wide: Boolean, actions: LibraryActions) {
+private fun ActiveFilters(filtering: Boolean, shown: Int, total: Int, wide: Boolean, actions: LibraryActions) {
     val count: @Composable (Modifier) -> Unit = { modifier ->
         Text(
             stringResource(Res.string.lib_count_of, shown, total), style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText,
@@ -375,7 +377,10 @@ private fun ActiveFilters(shown: Int, total: Int, wide: Boolean, actions: Librar
         )
     }
     val clear: @Composable () -> Unit = {
-        TextButton(onClick = actions.onClearFilters) { Text(stringResource(Res.string.filter_clear), color = LocalClubPalette.current.accent, fontWeight = FontWeight.Bold) }
+        // Kept in its place with no filter on, so the row keeps its height.
+        TextButton(onClick = actions.onClearFilters, enabled = filtering, modifier = Modifier.alpha(if (filtering) 1f else 0f)) {
+            Text(stringResource(Res.string.filter_clear), color = LocalClubPalette.current.accent, fontWeight = FontWeight.Bold)
+        }
     }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
