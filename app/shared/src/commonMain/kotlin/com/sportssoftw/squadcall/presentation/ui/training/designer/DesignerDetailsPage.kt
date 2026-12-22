@@ -42,7 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.sportssoftw.squadcall.model.PLAYERS_NEEDED_MAX
 import com.sportssoftw.squadcall.model.ExerciseTag
 import com.sportssoftw.squadcall.model.ExerciseTagGroup
 import com.sportssoftw.squadcall.model.SportType
@@ -90,21 +89,18 @@ internal fun DesignerDetailsPage(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).then(if (wide) Modifier.readableWidth(1104.dp) else Modifier).screenContentPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            state.editing?.let {
-                Text(stringResource(Res.string.msg_used_in_sessions, it.usedCount), style = MaterialTheme.typography.bodySmall, color = StatsSecondaryText)
-            }
             val details: @Composable ColumnScope.() -> Unit = {
                 DrawingCard(state, enabled, onEditDrawing)
-                DetailsFields(state.form, enabled, onFormChange)
+                DetailsFields(state.form, state.showRules, enabled, onFormChange)
             }
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), content = details)
-                    ClassificationSection(state.form, state.sport, enabled, onFormChange, inDialog = true, Modifier.weight(1f))
+                    ClassificationSection(state.form, state.showRules, state.sport, enabled, onFormChange, inDialog = true, Modifier.weight(1f))
                 }
             } else {
                 details()
-                ClassificationSection(state.form, state.sport, enabled, onFormChange, inDialog = false)
+                ClassificationSection(state.form, state.showRules, state.sport, enabled, onFormChange, inDialog = false)
             }
             footer?.invoke()
         }
@@ -144,10 +140,10 @@ private fun DrawingCard(state: ExerciseDesignerUiState, enabled: Boolean, onClic
 private fun digits(text: String, max: Int): String = text.filter { it in '0'..'9' }.take(max)
 
 @Composable
-private fun DetailsFields(form: ExerciseForm, enabled: Boolean, onChange: (ExerciseForm) -> Unit) {
+private fun DetailsFields(form: ExerciseForm, showRules: Boolean, enabled: Boolean, onChange: (ExerciseForm) -> Unit) {
     // A name not typed yet isn't an error; one typed and taken out is.
     var nameTouched by rememberSaveable { mutableStateOf(false) }
-    val nameMissing = nameTouched && form.name.isBlank()
+    val nameMissing = form.name.isBlank() && (nameTouched || showRules)
     FormTextField(
         value = form.name,
         onValueChange = { nameTouched = true; onChange(form.copy(name = it)) },
@@ -155,7 +151,7 @@ private fun DetailsFields(form: ExerciseForm, enabled: Boolean, onChange: (Exerc
         enabled = enabled,
         keyboardType = KeyboardType.Text,
         isError = nameMissing,
-        supporting = stringResource(if (nameMissing) Res.string.ed_name_missing else Res.string.ed_name_help)
+        supporting = if (nameMissing) stringResource(Res.string.ed_name_missing) else null
     )
     FormTextField(
         value = form.description,
@@ -174,18 +170,20 @@ private fun DetailsFields(form: ExerciseForm, enabled: Boolean, onChange: (Exerc
             label = stringResource(Res.string.ed_duration),
             enabled = enabled,
             keyboardType = KeyboardType.Number,
-            isError = !form.durationValid,
+            isError = showRules && !form.durationValid,
             modifier = fieldModifier
         )
     }
     val players: @Composable (Modifier) -> Unit = { fieldModifier ->
+        val wrong = showRules && !form.playersValid
         FormTextField(
             value = form.playersNeeded,
-            onValueChange = { onChange(form.copy(playersNeeded = it.take(PLAYERS_NEEDED_MAX))) },
+            onValueChange = { onChange(form.copy(playersNeeded = digits(it, 2))) },
             label = stringResource(Res.string.ed_players_needed),
-            placeholder = stringResource(Res.string.ed_players_example),
             enabled = enabled,
-            keyboardType = KeyboardType.Text,
+            keyboardType = KeyboardType.Number,
+            isError = wrong,
+            supporting = if (wrong) stringResource(Res.string.ed_players_wrong) else null,
             modifier = fieldModifier
         )
     }
@@ -214,7 +212,7 @@ private fun DetailsFields(form: ExerciseForm, enabled: Boolean, onChange: (Exerc
                 label = stringResource(Res.string.ed_length),
                 enabled = enabled,
                 keyboardType = KeyboardType.Number,
-                isError = !form.areaValid && (!oneSide || form.areaLength.isBlank()),
+                isError = showRules && !form.areaValid && (!oneSide || form.areaLength.isBlank()),
                 modifier = Modifier.weight(1f)
             )
             Text("×", style = MaterialTheme.typography.titleMedium, color = StatsSecondaryText)
@@ -224,21 +222,12 @@ private fun DetailsFields(form: ExerciseForm, enabled: Boolean, onChange: (Exerc
                 label = stringResource(Res.string.ed_width),
                 enabled = enabled,
                 keyboardType = KeyboardType.Number,
-                isError = !form.areaValid && (!oneSide || form.areaWidth.isBlank()),
+                isError = showRules && !form.areaValid && (!oneSide || form.areaWidth.isBlank()),
                 modifier = Modifier.weight(1f)
             )
             Text(stringResource(Res.string.ed_metres), style = MaterialTheme.typography.bodyMedium, color = StatsSecondaryText)
         }
-        FieldHelp(
-            stringResource(
-                when {
-                    form.areaValid -> Res.string.ed_area_help
-                    oneSide -> Res.string.ed_area_missing
-                    else -> Res.string.ed_area_range
-                }
-            ),
-            isError = !form.areaValid
-        )
+        if (showRules && !form.areaValid) FieldHelp(stringResource(if (oneSide) Res.string.ed_area_missing else Res.string.ed_area_range), isError = true)
     }
     FormTextField(
         value = form.objectives,
@@ -264,7 +253,7 @@ private fun FieldHelp(text: String, isError: Boolean) {
  * chosen. A group opens its tags in a sheet, or [inDialog] on a wide window.
  */
 @Composable
-private fun ClassificationSection(form: ExerciseForm, sport: SportType, enabled: Boolean, onChange: (ExerciseForm) -> Unit, inDialog: Boolean, modifier: Modifier = Modifier) {
+private fun ClassificationSection(form: ExerciseForm, showRules: Boolean, sport: SportType, enabled: Boolean, onChange: (ExerciseForm) -> Unit, inDialog: Boolean, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     var choosing by remember { mutableStateOf<ExerciseTagGroup?>(null) }
     val chosen = form.shownTags(sport)
@@ -289,7 +278,7 @@ private fun ClassificationSection(form: ExerciseForm, sport: SportType, enabled:
                 GroupRow(group, chosen.filter { it.group == group }, enabled) { choosing = group }
                 HorizontalDivider(color = CarbonGray.copy(alpha = 0.08f))
             }
-            FormatAndAges(form, enabled, onChange)
+            FormatAndAges(form, showRules, enabled, onChange)
         }
     }
     choosing?.let { group ->
@@ -354,22 +343,16 @@ private fun GroupRow(group: ExerciseTagGroup, chosen: List<ExerciseTag>, enabled
 }
 
 @Composable
-private fun FormatAndAges(form: ExerciseForm, enabled: Boolean, onChange: (ExerciseForm) -> Unit) {
+private fun FormatAndAges(form: ExerciseForm, showRules: Boolean, enabled: Boolean, onChange: (ExerciseForm) -> Unit) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            FormTextField(
-                value = form.format,
-                onValueChange = { onChange(form.copy(format = it.take(FORMAT_MAX))) },
-                label = stringResource(Res.string.ed_format),
-                placeholder = stringResource(Res.string.ed_format_placeholder),
-                enabled = enabled,
-                keyboardType = KeyboardType.Text
-            )
-            Row {
-                Box(Modifier.weight(1f)) { FieldHelp(stringResource(Res.string.ed_format_help), isError = false) }
-                FieldHelp("${form.format.length}/$FORMAT_MAX", isError = false)
-            }
-        }
+        FormTextField(
+            value = form.format,
+            onValueChange = { onChange(form.copy(format = it.take(FORMAT_MAX))) },
+            label = stringResource(Res.string.ed_format),
+            placeholder = stringResource(Res.string.ed_format_placeholder),
+            enabled = enabled,
+            keyboardType = KeyboardType.Text
+        )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(Res.string.ed_ages), style = MaterialTheme.typography.labelLarge, color = StatsSecondaryText)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -379,7 +362,7 @@ private fun FormatAndAges(form: ExerciseForm, enabled: Boolean, onChange: (Exerc
                     label = stringResource(Res.string.ed_age_from),
                     enabled = enabled,
                     keyboardType = KeyboardType.Number,
-                    isError = !form.agesValid,
+                    isError = showRules && !form.agesValid,
                     modifier = Modifier.weight(1f)
                 )
                 Text("–", style = MaterialTheme.typography.bodyLarge, color = StatsSecondaryText)
@@ -389,13 +372,13 @@ private fun FormatAndAges(form: ExerciseForm, enabled: Boolean, onChange: (Exerc
                     label = stringResource(Res.string.ed_age_to),
                     enabled = enabled,
                     keyboardType = KeyboardType.Number,
-                    isError = !form.agesValid,
+                    isError = showRules && !form.agesValid,
                     imeAction = ImeAction.Done,
                     modifier = Modifier.weight(1f)
                 )
                 Text(stringResource(Res.string.ed_years), style = MaterialTheme.typography.bodyMedium, color = StatsSecondaryText)
             }
-            FieldHelp(stringResource(if (form.agesValid) Res.string.ed_ages_help else Res.string.ed_ages_wrong), isError = !form.agesValid)
+            if (showRules && !form.agesValid) FieldHelp(stringResource(Res.string.ed_ages_wrong), isError = true)
         }
     }
 }

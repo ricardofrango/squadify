@@ -9,7 +9,6 @@ import com.sportssoftw.squadcall.model.ExerciseExtras
 import com.sportssoftw.squadcall.model.ExerciseTag
 import com.sportssoftw.squadcall.model.ExerciseTagGroup
 import com.sportssoftw.squadcall.model.SaveExerciseRequest
-import com.sportssoftw.squadcall.model.PLAYERS_NEEDED_MAX
 import com.sportssoftw.squadcall.model.SportType
 import com.sportssoftw.squadcall.model.TrainingExercise
 import com.sportssoftw.squadcall.model.TrainingSessionDetails
@@ -29,6 +28,9 @@ import squadcall.app.shared.generated.resources.msg_exercise_save_failed
 /** The most characters of an exercise's format ("4v4", "GR+3v2"). */
 internal const val FORMAT_MAX = 20
 
+/** The players needed: a whole number from 1 to this. */
+internal const val PLAYERS_MAX = 99
+
 /**
  * An exercise's details as typed; only the name is required. [tags] has every code the exercise is
  * stored with, also those this app doesn't show ([shownTags]), so saving never drops one.
@@ -47,7 +49,7 @@ data class ExerciseForm(
     val tags: List<String> = emptyList()
 ) {
     val durationValid: Boolean get() = duration.isBlankOr { it > 0 }
-    val playersValid: Boolean get() = playersNeeded.trim().length <= PLAYERS_NEEDED_MAX
+    val playersValid: Boolean get() = playersNeeded.isBlank() || playersNeeded.trim().toIntOrNull()?.let { it in 1..PLAYERS_MAX } == true
 
     /** Both sides or neither. */
     val areaValid: Boolean
@@ -129,6 +131,7 @@ data class ExerciseDesignerUiState(
     val page: DesignerPage = DesignerPage.BOARD,
     val playing: Boolean = false,
     val saving: Boolean = false,
+    val showRules: Boolean = false,
     val error: String? = null
 ) {
     /** Something would be lost by leaving: the drawing or the details aren't what's stored. */
@@ -136,7 +139,7 @@ data class ExerciseDesignerUiState(
         get() = board.toDiagramOrNull() != editing?.diagram || form != (editing?.toForm() ?: ExerciseForm())
 
     // Editing: Save waits for a change.
-    val canSave: Boolean get() = form.valid && !saving && (editing == null || hasChanges)
+    val canSave: Boolean get() = !saving && (editing == null || hasChanges)
 }
 
 /**
@@ -204,6 +207,8 @@ class ExerciseDesignerViewModel(
         val s = _state.value
         val session = session ?: return
         if (!s.canSave) return
+        // An invalid form shows its rules, on the fields, instead of saving.
+        if (!s.form.valid) { _state.update { it.copy(showRules = true) }; return }
         val request = s.form.toRequest(s.board.toDiagramOrNull())
         _state.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {

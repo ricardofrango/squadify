@@ -1382,7 +1382,6 @@
     <string name="label_exercise_description_placeholder">Como funciona, tamanho do espaço, regras</string>
     <string name="label_objectives">Objetivos</string>
     <string name="label_objectives_placeholder">ex. Pressionar no passe atrasado</string>
-    <string name="msg_used_in_sessions">Usado em %1$d sessões. As alterações aplicam-se em todo o lado.</string>
     <string name="msg_exercise_save_failed">Não foi possível guardar o exercício. Tente novamente.</string>
     <string name="msg_library_load_failed">Não foi possível carregar os exercícios</string>
     <string name="msg_library_empty">Ainda sem exercícios. Crie o primeiro com Novo.</string>
@@ -1449,15 +1448,14 @@
     <string name="ed_no_drawing">Sem desenho</string>
     <string name="ed_edit_drawing">Toque para editar o desenho</string>
     <string name="ed_draw_exercise">Toque para desenhar o exercício</string>
-    <string name="ed_name_help">Só o nome é obrigatório. O resto pode ficar para depois.</string>
     <string name="ed_name_missing">Indique o nome do exercício.</string>
     <string name="ed_duration">Duração (min)</string>
     <string name="ed_players_needed">Jogadores necessários</string>
+    <string name="ed_players_wrong">Escreva um número inteiro de 1 a 99.</string>
     <string name="ed_area">Espaço em metros (opcional)</string>
     <string name="ed_length">Comprimento</string>
     <string name="ed_width">Largura</string>
     <string name="ed_metres">m</string>
-    <string name="ed_area_help">Preencha os dois ou deixe os dois em branco.</string>
     <string name="ed_area_missing">Indique o comprimento e a largura, ou deixe os dois em branco.</string>
     <string name="ed_area_range">Cada lado tem de 1 a 200 metros.</string>
     <string name="ed_classification">Classificação</string>
@@ -1471,12 +1469,10 @@
     <string name="ed_add_tags">Adicionar</string>
     <string name="ed_format">Formato</string>
     <string name="ed_format_placeholder">ex. 4v4, GR+3v2</string>
-    <string name="ed_format_help">Jogadores por equipa</string>
     <string name="ed_ages">Idades recomendadas</string>
     <string name="ed_age_from">De</string>
     <string name="ed_age_to">Até</string>
     <string name="ed_years">anos</string>
-    <string name="ed_ages_help">Pode deixar um dos dois em branco.</string>
     <string name="ed_ages_wrong">As idades vão de 3 a 99, e a primeira não pode ser maior do que a segunda.</string>
     <string name="ed_choose_several">Escolha um ou mais.</string>
     <string name="ed_choose_several_futsal">Escolha um ou mais · Futsal</string>
@@ -2098,5 +2094,4 @@
     <string name="player_field_optional">Opcional</string>
     <string name="ed_pitch_none">Sem campo</string>
     <string name="cd_ed_none">Sem campo: relvado simples</string>
-    <string name="ed_players_example">Ex.: 1x1 + GK</string>
 </resources>

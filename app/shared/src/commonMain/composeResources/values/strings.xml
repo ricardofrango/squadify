@@ -1385,7 +1385,6 @@
     <string name="label_exercise_description_placeholder">How it runs, size of the area, rules</string>
     <string name="label_objectives">Objectives</string>
     <string name="label_objectives_placeholder">e.g. Press on the back pass</string>
-    <string name="msg_used_in_sessions">Used in %1$d sessions. Changes apply everywhere it's used.</string>
     <string name="msg_exercise_save_failed">Couldn't save the exercise. Please try again.</string>
     <string name="msg_library_load_failed">Couldn't load the exercises</string>
     <string name="msg_library_empty">No exercises yet. Create the first one with New.</string>
@@ -1452,15 +1451,14 @@
     <string name="ed_no_drawing">No drawing</string>
     <string name="ed_edit_drawing">Tap to edit the drawing</string>
     <string name="ed_draw_exercise">Tap to draw the exercise</string>
-    <string name="ed_name_help">Only the name is required. The rest can wait.</string>
     <string name="ed_name_missing">Enter the name of the exercise.</string>
     <string name="ed_duration">Duration (min)</string>
     <string name="ed_players_needed">Players needed</string>
+    <string name="ed_players_wrong">Enter a whole number from 1 to 99.</string>
     <string name="ed_area">Space in metres (optional)</string>
     <string name="ed_length">Length</string>
     <string name="ed_width">Width</string>
     <string name="ed_metres">m</string>
-    <string name="ed_area_help">Fill in both or leave both empty.</string>
     <string name="ed_area_missing">Enter the length and the width, or leave both empty.</string>
     <string name="ed_area_range">Each side is from 1 to 200 metres.</string>
     <string name="ed_classification">Classification</string>
@@ -1474,12 +1472,10 @@
     <string name="ed_add_tags">Add</string>
     <string name="ed_format">Format</string>
     <string name="ed_format_placeholder">e.g. 4v4, GK+3v2</string>
-    <string name="ed_format_help">Players per team</string>
     <string name="ed_ages">Recommended ages</string>
     <string name="ed_age_from">From</string>
     <string name="ed_age_to">To</string>
     <string name="ed_years">years</string>
-    <string name="ed_ages_help">You can leave one of them empty.</string>
     <string name="ed_ages_wrong">Ages are from 3 to 99, the first not above the second.</string>
     <string name="ed_choose_several">Choose one or more.</string>
     <string name="ed_choose_several_futsal">Choose one or more · Futsal</string>
@@ -2101,5 +2097,4 @@
     <string name="player_field_optional">Optional</string>
     <string name="ed_pitch_none">No pitch</string>
     <string name="cd_ed_none">No pitch: a plain green</string>
-    <string name="ed_players_example">E.g. 1x1 + GK</string>
 </resources>

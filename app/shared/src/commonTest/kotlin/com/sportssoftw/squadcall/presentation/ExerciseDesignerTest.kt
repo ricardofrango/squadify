@@ -3,7 +3,6 @@ package com.sportssoftw.squadcall.presentation
 import com.sportssoftw.squadcall.domain.repository.TrainingSessionRepository
 import com.sportssoftw.squadcall.domain.usecase.GetTrainingSessionUseCase
 import com.sportssoftw.squadcall.domain.usecase.TrainingExercisesUseCase
-import com.sportssoftw.squadcall.model.PLAYERS_NEEDED_MAX
 import com.sportssoftw.squadcall.model.AgeGroup
 import com.sportssoftw.squadcall.model.AgeGroupTrainingStats
 import com.sportssoftw.squadcall.model.CreateTrainingSessionsRequest
@@ -153,13 +152,13 @@ class ExerciseDesignerTest {
     @Test
     fun editingSendsTheExtrasAndStaysOutOfTheSession() {
         val vm = designer("e1")
-        vm.onFormChange(vm.state.value.form.copy(playersNeeded = " 1x1 + GK "))
+        vm.onFormChange(vm.state.value.form.copy(playersNeeded = " 6 "))
         vm.save()
 
         val (id, request) = sessions.updated.single()
         assertEquals("e1", id)
         val extras = assertNotNull(request.extras)
-        assertEquals("1x1 + GK", extras.playersNeeded)
+        assertEquals("6", extras.playersNeeded)
         assertEquals(drawing, extras.diagram)
         assertEquals(listOf("DELAY"), extras.tags)
         assertTrue(sessions.created.isEmpty())
@@ -231,12 +230,23 @@ class ExerciseDesignerTest {
     }
 
     @Test
-    fun playersNeededIsFreeTextUpToThirtyCharacters() {
+    fun playersNeededIsAWholeNumberFrom1To99() {
         fun players(text: String) = ExerciseForm(name = "Rondo", playersNeeded = text).valid
         assertTrue(players(""))
-        assertTrue(players("1x1 + GK"))
-        assertTrue(players("x".repeat(PLAYERS_NEEDED_MAX)))
-        assertFalse(players("x".repeat(PLAYERS_NEEDED_MAX + 1)))
+        assertTrue(players("6"))
+        assertTrue(players("99"))
+        assertFalse(players("0"))
+        assertFalse(players("100"))
+        assertFalse(players("1x1 + GK"))
+    }
+
+    @Test
+    fun savingAnInvalidFormShowsItsRulesAndSendsNothing() {
+        val vm = designer(null)
+        vm.onFormChange(vm.state.value.form.copy(name = "Rondo", playersNeeded = "1x1 + GK"))
+        vm.save()
+        assertTrue(vm.state.value.showRules)
+        assertTrue(sessions.created.isEmpty())
     }
 
     @Test

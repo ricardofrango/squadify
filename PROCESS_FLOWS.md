@@ -2597,7 +2597,7 @@ graph TD
     V -- No --> VE(["Throw ValidationException"])
     V -- Yes --> X{"extras sent?"}
     X -- "No (an app from before the designer)" --> K["Edit: keep the stored extras. Create: none"]
-    X -- Yes --> R{"Players needed at most 30 characters (free text)? Space: both sides or neither, each 1–200? Format at most 20 characters, trimmed? Ages 3–99, from not above to?"}
+    X -- Yes --> R{"Players needed blank or a whole number 1–99? Space: both sides or neither, each 1–200? Format at most 20 characters, trimmed? Ages 3–99, from not above to?"}
     R -- No --> VE
     R -- Yes --> T{"exerciseTagsProblem: every code known, none repeated, at most one difficulty?"}
     T -- No --> VE
@@ -3054,7 +3054,7 @@ erDiagram
         integer duration_minutes "nullable, > 0"
         text objectives "nullable"
         timestamp created_at
-        varchar(30) players_needed "nullable, 1-30 characters (CHECK), free text such as 1x1 + GK -- the columns below: V44 and V45 clubs, V20 and V21 coach"
+        varchar(30) players_needed "nullable, 1-30 characters (CHECK); the app asks for a whole number 1-99 -- the columns below: V44 and V45 clubs, V20 and V21 coach"
         integer area_length_m "nullable, 1-200 (CHECK), set only together with area_width_m"
         integer area_width_m "nullable, 1-200 (CHECK), set only together with area_length_m"
         text diagram "nullable -- the drawing, the JSON of ExerciseDiagram"
